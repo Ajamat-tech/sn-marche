@@ -1,4 +1,4 @@
-const cacheName = "maison-casa-cache-v17";
+const cacheName = "maison-casa-cache-v18";
 const assets = [
   "./",
   "./index.html",
