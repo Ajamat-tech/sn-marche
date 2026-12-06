@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#F7931A" />
+  <title>Suivi de commande – Maison Casa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700<link rel="icon"family=Playfair+Display:wght@700<link rel="icon"display=swap"><link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root { --orange:#F7931A; --orange-d:#d97b0a; --green:#1f9d55; --red:#d64545; --ink:#542000; --muted:#777; --line:#e8e2da; --bg:#FFF3DF; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background: var(--bg); color: var(--ink); }
+    header { background: var(--orange); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+    header img { width: 34px; height: 34px; object-fit: contain; }
+    header a { color: #fff; text-decoration: none; margin-left: auto; font-size: .9rem; }
+    main { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+    h1 { font-size: 1.15rem; margin: 0 0 12px; }
+    label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
+    input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; text-transform: uppercase; }
+    input#tel { text-transform: none; letter-spacing: .3em; }
+    button.go { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 10px; background: var(--orange); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    #msg { color: var(--red); font-size: .9rem; min-height: 1.2em; margin-top: 10px; }
+    .hidden { display: none !important; }
+    i.fa-solid, i.fa-brands { margin-right: .4em; }
+    .num { font-weight: 700; font-size: 1.1rem; }
+    .sub { color: var(--muted); font-size: .85rem; }
+    /* frise */
+    .steps { list-style: none; margin: 18px 0 4px; padding: 0; }
+    .steps li { display: flex; gap: 14px; position: relative; padding-bottom: 22px; color: var(--muted); }
+    .steps li:last-child { padding-bottom: 0; }
+    .steps li::before { content: ""; position: absolute; left: 17px; top: 36px; bottom: 0; width: 2px; background: var(--line); }
+    .steps li:last-child::before { display: none; }
+    .dot { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #eee; display: flex; align-items: center; justify-content: center; }
+    .dot i { margin: 0 !important; }
+    .steps b { display: block; color: var(--ink); }
+    .steps li.done .dot { background: var(--green); color: #fff; }
+    .steps li.done::before { background: var(--green); }
+    .steps li.now .dot { background: var(--orange); color: #fff; box-shadow: 0 0 0 5px rgba(247,147,30,.25); }
+    .steps li.now b { color: var(--orange-d); }
+    .cancelled { background: #fdeaea; border: 1px solid #f0b4b4; color: var(--red); border-radius: 12px; padding: 12px; margin: 12px 0; }
+    .items div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+    .wa { display: block; text-align: center; margin-top: 12px; padding: 12px; border-radius: 10px; border: 1px solid #25d366; color: #14703c; text-decoration: none; font-weight: 600; }
+  h1, h2 { font-family: "Playfair Display", Georgia, serif; }
+</style>
+</head>
+<body>
+  <header>
+    <img src="logo.png" alt="" />
+    <strong>Suivi de commande</strong>
+    <a href="index.html"><i class="fa-solid fa-arrow-left"></i>Boutique</a>
+  </header>
+  <main>
+    <form class="card" id="form" autocomplete="off">
+      <h1><i class="fa-solid fa-location-crosshairs"></i>Où en est ma commande ?</h1>
+      <label for="id">Numéro de commande</label>
+      <input id="id" placeholder="CMD-XXXXXXXX" maxlength="18" required />
+      <label for="tel">4 derniers chiffres de votre téléphone</label>
+      <input id="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required />
+      <button class="go" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Suivre ma commande</button>
+      <div id="msg" role="alert"></div>
+    </form>
+
+    <section class="card hidden" id="result">
+      <div class="num" id="rId"></div>
+      <div class="sub" id="rSub"></div>
+      <div id="rCancel" class="cancelled hidden"><i class="fa-solid fa-ban"></i><span id="rCancelTxt">Cette commande a été annulée.</span></div>
+      <ol class="steps" id="steps"></ol>
+      <div class="items" id="rItems" style="margin-top:14px"></div>
+      <a class="wa" id="wa" href="#" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>Contacter la boutique</a>
+      <div class="sub" style="margin-top:10px" id="rAuto"></div>
+    </section>
+  </main>
+
+<script src="config.js"></script>
+<script>
+const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
+const WA = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "";
+const API_ENABLED = Boolean(API_URL);
+const ETAPES = [
+  { key: "nouvelle",    icon: "fa-receipt",        titre: "Commande reçue",     texte: "Votre commande a bien été enregistrée." },
+  { key: "preparation", icon: "fa-basket-shopping", titre: "En préparation",     texte: "Nous préparons vos produits." },
+  { key: "livraison",   icon: "fa-motorcycle",      titre: "En route",           texte: "Le livreur est en chemin." },
+  { key: "livree",      icon: "fa-circle-check",    titre: "Livrée",             texte: "Bon appétit !" }
+];
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+let timer = null, courant = null;
+
+async function chercher(id, tel, silencieux) {
+  $("msg").textContent = "";
+  try {
+    let data;
+    if (API_ENABLED) {
+      const r = await fetch(`${API_URL}/suivi?id=${encodeURIComponent(id)}&tel=${encodeURIComponent(tel)}`);
+      data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || "Erreur");
+    } else {     // mode local : commandes enregistrées dans ce navigateur
+      const liste = JSON.parse(localStorage.getItem("commandes") || "[]");
+      const c = liste.find(x => x.id === id && String(x.tel).replace(/\D/g, "").slice(-4) === tel);
+      if (!c) throw new Error("Commande introuvable");
+      data = { id: c.id, statut: c.statut, date: c.date, heure: c.heure, total: c.total, articles: c.panier, motif: c.motif || null };
+    }
+    courant = { id, tel };
+    afficher(data);
+    clearInterval(timer);
+    if (!["livree", "annulee"].includes(data.statut)) timer = setInterval(() => chercher(id, tel, true), 20000);
+  } catch (e) {
+    if (!silencieux) { $("result").classList.add("hidden"); $("msg").textContent = e.message === "Failed to fetch" ? "Connexion impossible. Vérifiez internet." : e.message; }
+  }
+}
+function afficher(d) {
+  $("result").classList.remove("hidden");
+  $("rId").textContent = d.id;
+  const dt = new Date(d.date);
+  $("rSub").textContent = `Passée le ${dt.toLocaleDateString("fr-FR")} à ${dt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · Livraison souhaitée ${d.heure} · ${fcfa(d.total)}`;
+  const annulee = d.statut === "annulee";
+  $("rCancel").classList.toggle("hidden", !annulee);
+  $("rCancelTxt").textContent = d.motif ? `Cette commande a été annulée. Motif : ${d.motif}` : "Cette commande a été annulée.";
+  $("steps").classList.toggle("hidden", annulee);
+  const idx = ETAPES.findIndex(e => e.key === d.statut);
+  $("steps").innerHTML = ETAPES.map((e, i) => {
+    const cls = i < idx || d.statut === "livree" ? "done" : i === idx ? "now" : "";
+    return `<li class="${cls}"><span class="dot"><i class="fa-solid ${e.icon}"></i></span><div><b>${e.titre}</b>${i === idx ? e.texte : ""}</div></li>`;
+  }).join("");
+  $("rItems").innerHTML = (d.articles || []).map(a => `<div><span>${esc(a.name)}</span><span>x${esc(a.quantity)}</span></div>`).join("");
+  $("wa").href = WA ? `https://wa.me/${WA}?text=${encodeURIComponent("Bonjour, je souhaite des nouvelles de ma commande " + d.id)}` : "#";
+  $("wa").classList.toggle("hidden", !WA);
+  $("rAuto").textContent = ["livree", "annulee"].includes(d.statut) ? "" : "Cette page se met à jour automatiquement.";
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const p = new URLSearchParams(location.search);
+  let id = (p.get("id") || "").toUpperCase(), tel = "";
+  try { const m = JSON.parse(localStorage.getItem("derniere_commande") || "null"); if (m && (!id || m.id === id)) { id = id || m.id; tel = m.tel4; } } catch {}
+  $("id").value = id; $("tel").value = tel;
+  $("form").addEventListener("submit", e => { e.preventDefault(); chercher($("id").value.trim().toUpperCase(), $("tel").value.trim()); });
+  if (id && /^\d{4}$/.test(tel)) chercher(id, tel);
+});
+</script>
+</body>
+</html>

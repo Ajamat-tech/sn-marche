@@ -1,0 +1,1191 @@
+// === CONFIGURATION ===
+const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
+const API_ENABLED = Boolean(API_URL) && !API_URL.includes("TON-PROJECT-REF");
+const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221781033796";
+const OM_NUMBER = "784079827";
+const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
+const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
+let deliveryFee = DELIVERY_FEES["Zone A"];
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+
+// === MESSAGE BIENVENUE DÉFILANT ===
+function showWelcomeLoop() {
+  const slogans = [
+    "Vos courses sans stress !",
+    "Livraison rapide à Dakar !",
+    "Composez votre panier Maison Casa !",
+    "Des produits frais du marché !",
+    "Commandez et détendez-vous."
+  ];
+  let sloganIndex = 0;
+  setInterval(() => {
+    const welcomeEl = document.getElementById("welcome");
+    if (!welcomeEl) return;
+    welcomeEl.style.opacity = 0;
+    setTimeout(() => {
+      sloganIndex = (sloganIndex + 1) % slogans.length;
+      welcomeEl.textContent = slogans[sloganIndex];
+      welcomeEl.style.opacity = 1;
+    }, 400);
+  }, 5000);
+}
+
+// === DONNÉES PRODUITS ===
+// Catalogue par défaut (hors ligne ou serveur indisponible). Source de vérité en production : table "produits".
+const PRODUITS_DEFAUT = [
+  // Légumes
+  { name: "Oignons", price: 400, category: "legumes", img: "images/oignon.jpg" },
+  { name: "Tomates", price: 600, category: "legumes", img: "images/tomate.png" },
+  { name: "Gombo", price: 800, category: "legumes", img: "images/gombo.png" },
+  { name: "Pomme de terre", price: 700, category: "legumes", img: "images/pomme de terre.jpg" },
+  { name: "Concombre", price: 500, category: "legumes", img: "images/concombre.webp" },
+  { name: "Chou", price: 600, category: "legumes", img: "images/choux.webp" },
+  { name: "Aubergine", price: 500, category: "legumes", img: "images/aubergine.png" },
+  { name: "Nadio", price: 600, category: "legumes", img: "images/nadio.jpg" },
+  { name: "Poivron verts", price: 700, category: "legumes", img: "images/poivron vert.jpg" },
+  { name: "Poivron jaune", price: 700, category: "legumes", img: "images/poivron jaune1.jpg" },
+  { name: "Poivron rouge", price: 700, category: "legumes", img: "images/poivron rouge1.jpg" },
+  { name: "Piment vert", price: 400, category: "legumes", img: "images/piment verts.jpg" },
+  { name: "Haricots verts", price: 800, category: "legumes", img: "images/haricots verts.jpg" },
+  { name: "Navet", price: 600, category: "legumes", img: "images/navet.jpg" },
+  { name: "Betterave", price: 700, category: "legumes", img: "images/betterave.jpg" },
+  { name: "Carottes", price: 500, category: "legumes", img: "images/carottes.jpg" },
+
+  // Fruits
+  { name: "Mangue", price: 300, category: "fruits", img: "images/mangues.webp" },
+  { name: "Papaye", price: 400, category: "fruits", img: "images/papaye.jpg" },
+  { name: "Pastèque", price: 500, category: "fruits", img: "images/pasteque.jpg" },
+  { name: "Goyave", price: 600, category: "fruits", img: "images/goyave.jpg" },
+  { name: "Banane local", price: 300, category: "fruits", img: "images/banane local.jpeg" },
+  { name: "Banane importée", price: 400, category: "fruits", img: "images/banane importé.jpeg" },
+  { name: "Pomme", price: 800, category: "fruits", img: "images/pomme.webp" },
+  { name: "Orange", price: 500, category: "fruits", img: "images/orange.png" },
+  { name: "Clémentine", price: 500, category: "fruits", img: "images/clémentine.webp" },
+  { name: "Raisin", price: 1000, category: "fruits", img: "images/raisin.webp" },
+  { name: "Poire", price: 800, category: "fruits", img: "images/poire.webp" },
+  { name: "Kiwi", price: 900, category: "fruits", img: "images/kiwi.jpg" },
+  { name: "Ananas", price: 700, category: "fruits", img: "images/ananas.jpeg" },
+  { name: "Corossol", price: 800, category: "fruits", img: "images/corossol.jpg" },
+  { name: "Ditakh", price: 300, category: "fruits", img: "images/ditakh.jpg" },
+  { name: "Daqar", price: 300, category: "fruits", img: "images/tamarin.webp" },
+  { name: "Bouye", price: 200, category: "fruits", img: "images/pain de singe.jpg" },
+  { name: "Jujube", price: 400, category: "fruits", img: "images/jujube1.jpeg" },
+  { name: "Noix de coco", price: 500, category: "fruits", img: "images/noix de coco.jpg" },
+  { name: "Citron vert", price: 200, category: "fruits", img: "images/citron-vert.jpg" },
+
+  // Feuilles et herbes
+  { name: "Feuille de manioc", price: 200, category: "feuilles", img: "images/feuille de manioc.jpg" },
+  { name: "Menthe", price: 200, category: "herbes", img: "images/menthe.jpg" },
+  { name: "Persil", price: 200, category: "herbes", img: "images/persil.jpg" },
+  { name: "Bissap", price: 300, category: "feuilles", img: "images/bissap.png" },
+  { name: "Feuille de laurier", price: 100, category: "herbes", img: "images/feuilles de laurier.jpeg" },
+  { name: "Basilic", price: 200, category: "herbes", img: "images/basilic.jpg" },
+  { name: "Kadd", price: 200, category: "herbes", img: "images/kadd.jpg" },
+
+  // Racines
+  { name: "Manioc", price: 600, category: "racines", img: "images/manioc.png" },
+  { name: "Patate douce", price: 500, category: "racines", img: "images/patate.jpeg" },
+  { name: "Igname", price: 800, category: "racines", img: "images/igname.webp" },
+  { name: "Diabéré", price: 700, category: "racines", img: "images/diabéré1.webp" },
+
+  // Poissons
+  { name: "Thiof", price: 3500, category: "poisson", img: "images/thiof.webp" },
+  { name: "Yaboy", price: 1000, category: "poisson", img: "images/yaboy.jpeg" },
+  { name: "Capitaine", price: 3000, category: "poisson", img: "images/capitaine.jpg" },
+  { name: "Sardine", price: 1500, category: "poisson", img: "images/sardine.jpg" },
+  { name: "Sole", price: 2500, category: "poisson", img: "images/sole.jpg" },
+  { name: "Carpe", price: 2200, category: "poisson", img: "images/carpe.jpg" },
+  { name: "Wasse", price: 1800, category: "poisson", img: "images/wasse.webp" },
+  { name: "Dorade", price: 3200, category: "poisson", img: "images/dorade.jpg" },
+
+  // Viandes
+  { name: "Poulet", price: 3000, category: "viande", img: "images/poulet.jpg" },
+  { name: "Bœuf", price: 3500, category: "viande", img: "images/boeuf.jpg" },
+  { name: "Mouton", price: 4000, category: "viande", img: "images/mouton.jpg" },
+  { name: "Dinde", price: 3200, category: "viande", img: "images/dinde.webp" },
+  { name: "Foie de bœuf", price: 2500, category: "viande", img: "images/foie.jpg" },
+  { name: "Pieds de bœuf", price: 1800, category: "viande", img: "images/pieds.jpg" },
+  { name: "Côtelettes", price: 3000, category: "viande", img: "images/cotelettes.webp" },
+
+  // Produits secs
+  { name: "Yétt", price: 2000, category: "secs", img: "images/yétt.jpg" },
+  { name: "Nététou", price: 500, category: "secs", img: "images/nététou.png" },
+  { name: "Kétiakh", price: 500, category: "secs", img: "images/kétiakh.jpg" },
+  { name: "Guedj", price: 500, category: "secs", img: "images/guedj.png" },
+  { name: "Lalo", price: 400, category: "secs", img: "images/lalo.jpg" },
+  { name: "Arachide", price: 700, category: "secs", img: "images/arachide.png" },
+  { name: "Maïs", price: 600, category: "secs", img: "images/maïs.jpg" },
+  { name: "Mil", price: 500, category: "secs", img: "images/mil.jpg" },
+  { name: "Riz brisé local", price: 800, category: "secs", img: "images/riz.jpg" },
+  { name: "Farine de mil", price: 600, category: "secs", img: "images/farine de mil.jpg" }
+];
+
+// === PACKS PRÉDÉFINIS ===
+const PACKS_DEFAUT = [
+  {
+    id: "pack-mafe",
+    name: "Pack Mafé",
+    price: 5000,
+    products: [
+      { name: "Bœuf", qty: 1 },
+      { name: "Carottes", qty: 2 },
+      { name: "Oignons", qty: 1 },
+      { name: "Tomates", qty: 3 },
+      { name: "Aubergine", qty: 1 }
+    ],
+    image: "mafé.webp"
+  },
+  {
+    id: "pack-domoda",
+    name: "Pack Domoda",
+    price: 4500,
+    products: [
+      { name: "Poulet", qty: 1 },
+      { name: "Gombo", qty: 2 },
+      { name: "Oignons", qty: 1 },
+      { name: "Tomates", qty: 3 },
+      { name: "Carottes", qty: 1 }
+    ],
+    image: "domoda1.webp"
+  },
+  {
+    id: "pack-yassa",
+    name: "Pack Yassa",
+    price: 4800,
+    products: [
+      { name: "Poulet", qty: 1 },
+      { name: "Oignons", qty: 2 },
+      { name: "Citron vert", qty: 1 },
+      { name: "Piment vert", qty: 1 },
+      { name: "Tomates", qty: 3 }
+    ],
+    image: "yassa1.webp"
+  },
+  {
+    id: "pack-thieboudienne",
+    name: "Pack Thiéboudienne",
+    price: 5200,
+    products: [
+      { name: "Thiof", qty: 1 },
+      { name: "Riz brisé local", qty: 2 },
+      { name: "Tomates", qty: 3 },
+      { name: "Oignons", qty: 1 },
+      { name: "Carottes", qty: 1 }
+    ],
+    image: "thiéboudienne1.webp"
+  }
+];
+
+// Catalogue actif (remplacé par celui du serveur quand l'API est configurée)
+let produits = PRODUITS_DEFAUT.map(p => ({ ...p, disponible: true }));
+let packs = PACKS_DEFAUT.map(p => ({ ...p, img: "images/" + p.image, disponible: true }));
+
+// État de la boutique (réglé par l'admin) : ouverte/fermée et créneaux de livraison
+let boutique = { ouvert_maintenant: true, message: "", debut: "08:00", fin: "21:00" };
+
+function appliquerBoutique() {
+  const bandeau = document.getElementById("shopClosed");
+  const ferme = !boutique.ouvert_maintenant;
+  document.body.classList.toggle("shop-is-closed", ferme);
+  if (bandeau) {
+    bandeau.classList.toggle("hidden", !ferme);
+    bandeau.textContent = "";
+    if (ferme) {
+      const i = document.createElement("i");
+      i.className = "fa-solid fa-store-slash";
+      bandeau.append(i, boutique.message || "La boutique est fermée pour le moment.");
+    }
+  }
+  const champHeure = document.getElementById("deliveryTime");
+  if (champHeure && boutique.debut && boutique.fin) {
+    champHeure.min = boutique.debut;
+    champHeure.max = boutique.fin;
+    champHeure.title = `Livraison entre ${boutique.debut} et ${boutique.fin}`;
+  }
+}
+
+// Retourne true si on peut commander ; sinon affiche la raison.
+function boutiqueOuverteOuAlerte() {
+  if (boutique.ouvert_maintenant) return true;
+  showToast(boutique.message || "La boutique est fermée pour le moment.", "error");
+  return false;
+}
+
+function appliquerCatalogue(data) {
+  if (!data || !Array.isArray(data.produits)) return;
+  if (data.boutique) boutique = data.boutique;
+  if (data.frais) {
+    DELIVERY_FEES["Zone A"] = data.frais.A;
+    DELIVERY_FEES["Zone B"] = data.frais.B;
+  }
+  produits = data.produits.filter(p => p.kind !== "pack")
+    .map(p => ({ name: p.name, price: p.price, category: p.category, img: p.img, disponible: p.disponible !== false }));
+  packs = data.produits.filter(p => p.kind === "pack")
+    .map(p => ({ id: p.id, name: p.name, price: p.price, products: p.contenu || [], img: p.img, disponible: p.disponible !== false }));
+  rafraichirCatalogue();
+}
+
+function rafraichirCatalogue() {
+  appliquerBoutique();
+  renderFilters(produits);
+  renderProduits(produits);
+  renderPacks();
+  updateDeliveryFee();
+}
+
+async function chargerCatalogue() {
+  if (!API_ENABLED) return;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(`${API_URL}/catalogue`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    try { localStorage.setItem("catalogue_cache", JSON.stringify(data)); } catch (e) { /* ignoré */ }
+    appliquerCatalogue(data);
+  } catch (e) {
+    console.warn("Catalogue serveur indisponible, utilisation du cache local:", e);
+    try { appliquerCatalogue(JSON.parse(localStorage.getItem("catalogue_cache") || "null")); } catch (e2) { /* catalogue par défaut */ }
+  }
+}
+
+function estIndisponible(nom) {
+  const item = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
+  return Boolean(item) && item.disponible === false;
+}
+
+// === GESTION DU PANIER ===
+let panier = [];
+
+function toggleCart() {
+  const cart = document.getElementById("cart");
+  const overlay = document.querySelector(".cart-overlay");
+  cart.classList.toggle("open");
+  if (overlay) {
+    overlay.classList.toggle("active", cart.classList.contains("open"));
+  }
+}
+
+function fermerPanier() {
+  const cart = document.getElementById("cart");
+  const overlay = document.querySelector(".cart-overlay");
+  cart.classList.remove("open");
+  if (overlay) {
+    overlay.classList.remove("active");
+  }
+}
+
+function viderPanier(silencieux = false) {
+  panier = [];
+  saveCartToStorage();
+  updateCartDisplay();
+  if (!silencieux) showToast("Panier vidé", "info");
+}
+
+function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
+  if (estIndisponible(nom)) {
+    showToast(`${nom} est actuellement indisponible`, "warning");
+    return;
+  }
+  const index = panier.findIndex(p => p.name === nom);
+  if (index !== -1) {
+    panier[index].quantity += quantite;
+  } else {
+    panier.push({ name: nom, price: prix, quantity: quantite });
+  }
+  saveCartToStorage();
+  updateCartDisplay();
+  showToast(`${nom} ajouté au panier !`);
+  
+  // Animation de vol vers le panier
+  if (imgSrc && event) {
+    createFlyAnimation(imgSrc, event);
+  }
+  
+  // Animation du bouton panier
+  const cartToggle = document.querySelector('.cart-toggle');
+  if (cartToggle) {
+    cartToggle.classList.add('has-items');
+    setTimeout(() => cartToggle.classList.remove('has-items'), 2000);
+  }
+}
+
+function updateQuantity(index, change) {
+  if (panier[index]) {
+    panier[index].quantity += change;
+    if (panier[index].quantity <= 0) {
+      panier.splice(index, 1);
+    }
+    saveCartToStorage();
+    updateCartDisplay();
+  }
+}
+
+function createFlyAnimation(imgSrc, event) {
+  const img = document.createElement("img");
+  img.src = imgSrc;
+  img.className = "fly-img";
+  img.style.position = "fixed";
+  img.style.zIndex = "1000";
+  img.style.pointerEvents = "none";
+  img.style.width = "50px";
+  img.style.height = "50px";
+  img.style.borderRadius = "50%";
+  img.style.objectFit = "cover";
+  document.body.appendChild(img);
+
+  const cartToggle = document.querySelector('.cart-toggle');
+  const cartRect = cartToggle.getBoundingClientRect();
+  
+  const startX = event.clientX - 25;
+  const startY = event.clientY - 25;
+  const endX = cartRect.left + cartRect.width / 2 - 25;
+  const endY = cartRect.top + cartRect.height / 2 - 25;
+
+  img.style.left = startX + "px";
+  img.style.top = startY + "px";
+  img.style.transition = "all 0.8s cubic-bezier(0.2, 0.8, 0.2, 1.2)";
+  
+  requestAnimationFrame(() => {
+    img.style.left = endX + "px";
+    img.style.top = endY + "px";
+    img.style.opacity = "0";
+    img.style.transform = "scale(0.2)";
+  });
+
+  setTimeout(() => img.remove(), 800);
+}
+
+function updateCartDisplay() {
+  const cartItems = document.getElementById("cart-items");
+  if (!cartItems) return;
+  
+  cartItems.innerHTML = "";
+  let total = 0;
+  let itemCount = 0;
+  
+  if (panier.length === 0) {
+    cartItems.innerHTML = "<p style='text-align: center; color: #999; padding: 20px;'>Votre panier est vide</p>";
+  } else {
+    panier.forEach((item, index) => {
+      const div = document.createElement("div");
+      div.className = "cart-item";
+      div.innerHTML = `
+        <div class="item-info">
+          <div class="item-name">${escapeHtml(item.name)}</div>
+          <div class="item-price">${item.price * item.quantity} FCFA</div>
+        </div>
+        <div class="item-qty">
+          <button onclick="updateQuantity(${index}, -1)" aria-label="Diminuer">-</button>
+          <span>${item.quantity}</span>
+          <button onclick="updateQuantity(${index}, 1)" aria-label="Augmenter">+</button>
+        </div>
+      `;
+      cartItems.appendChild(div);
+      total += item.price * item.quantity;
+      itemCount += item.quantity;
+    });
+  }
+  
+  document.getElementById("total").textContent = `${total} FCFA`;
+  document.getElementById("cart-count").textContent = itemCount;
+  updateDeliveryFee();
+}
+
+function calculerTotal() {
+  return panier.reduce((sum, item) => sum + item.price * item.quantity, 0);
+}
+
+// === STOCKAGE LOCAL ===
+function saveCartToStorage() {
+  try {
+    localStorage.setItem("panier", JSON.stringify(panier));
+  } catch (e) {
+    console.warn("Sauvegarde du panier impossible:", e);
+  }
+}
+
+function restoreCartFromStorage() {
+  let data = null;
+  try {
+    data = localStorage.getItem("panier");
+  } catch (e) {
+    return;
+  }
+  if (!data) return;
+  try {
+    const parsed = JSON.parse(data);
+    panier = Array.isArray(parsed)
+      ? parsed.filter(item =>
+          item &&
+          typeof item.name === "string" &&
+          Number.isFinite(item.price) &&
+          Number.isFinite(item.quantity) &&
+          item.quantity > 0
+        )
+      : [];
+  } catch (e) {
+    console.error("Erreur de restauration du panier:", e);
+    panier = [];
+  }
+  updateCartDisplay();
+}
+
+// === GESTION DES FAVORIS ===
+let favoris = [];
+try {
+  const storedFavoris = JSON.parse(localStorage.getItem("favoris") || "[]");
+  favoris = Array.isArray(storedFavoris) ? storedFavoris.filter(f => typeof f === "string") : [];
+} catch (e) {
+  favoris = [];
+}
+
+function toggleFavorite(nom) {
+  if (favoris.includes(nom)) {
+    favoris = favoris.filter(f => f !== nom);
+    showToast(`${nom} retiré des favoris`, "info");
+  } else {
+    favoris.push(nom);
+    showToast(`${nom} ajouté aux favoris`);
+  }
+  try {
+    localStorage.setItem("favoris", JSON.stringify(favoris));
+  } catch (e) {
+    console.warn("Sauvegarde des favoris impossible:", e);
+  }
+  updateFavButtons();
+}
+
+function updateFavButtons() {
+  document.querySelectorAll("button[data-fav]").forEach(btn => {
+    const isFav = favoris.includes(btn.dataset.fav);
+    btn.style.background = isFav ? "#ff4444" : "#f0f0f0";
+    btn.style.color = isFav ? "white" : "#333";
+    btn.innerHTML = `<i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart"></i> Favori`;
+  });
+}
+
+// === TOAST NOTIFICATION ===
+let toastTimer;
+const TOAST_ICONS = {
+  success: "fa-circle-check",
+  error: "fa-circle-xmark",
+  warning: "fa-triangle-exclamation",
+  info: "fa-circle-info"
+};
+function showToast(msg, type = "success") {
+  const toast = document.getElementById("confirmationToast");
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.textContent = "";
+  const icon = document.createElement("i");
+  icon.className = `fa-solid ${TOAST_ICONS[type] || TOAST_ICONS.info}`;
+  toast.append(icon, " ", msg);
+  toast.classList.remove("hidden");
+  toast.classList.add("visible");
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("visible");
+    toast.classList.add("hidden");
+  }, 3000);
+}
+
+// === GÉOLOCALISATION ===
+function setLocationInfo(icon, text, cls = "map-info") {
+  const el = document.getElementById("location-info");
+  if (!el) return;
+  el.className = cls;
+  el.textContent = "";
+  const i = document.createElement("i");
+  i.className = `fa-solid ${icon}`;
+  el.append(i, " ", text);
+}
+
+function geolocateUser() {
+  const locationInfo = document.getElementById("location-info");
+  if (!locationInfo) return;
+  
+  setLocationInfo("fa-location-dot", "Détection de votre position...");
+  
+  if (!navigator.geolocation) {
+    setLocationInfo("fa-circle-xmark", "Géolocalisation non supportée", "map-info error");
+    return;
+  }
+  
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      document.getElementById("lat").value = latitude;
+      document.getElementById("lng").value = longitude;
+      
+      // Détermination de la zone (exemple pour Dakar)
+      const zone = latitude < 14.72 ? "Zone B" : "Zone A";
+      const mapsLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
+      
+      const addressEl = document.getElementById("clientAddress");
+      if (!addressEl.value.trim() || addressEl.dataset.auto === "1") {
+        addressEl.value = `${zone} - ${mapsLink}`;
+        addressEl.dataset.auto = "1";
+      }
+      updateDeliveryFee(zone);
+      
+      setLocationInfo("fa-circle-check", "Position détectée", "map-info success");
+    },
+    (error) => {
+      console.error("Erreur géolocalisation:", error);
+      setLocationInfo("fa-triangle-exclamation", "Activez votre localisation pour calculer les frais", "map-info error");
+      updateDeliveryFee("Zone A"); // Zone par défaut
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    }
+  );
+}
+
+// === FRAIS DE LIVRAISON ===
+function updateDeliveryFee(zone = null) {
+  const feeEl = document.getElementById("delivery-fee");
+  if (!feeEl) return deliveryFee;
+  
+  let fee = DELIVERY_FEES["Zone A"];
+  
+  if (zone === "Zone B") {
+    fee = DELIVERY_FEES["Zone B"];
+  } else if (!zone) {
+    const lat = parseFloat(document.getElementById("lat")?.value);
+    if (!Number.isNaN(lat) && lat < 14.72) {
+      fee = DELIVERY_FEES["Zone B"];
+    }
+  }
+  
+  deliveryFee = fee;
+  feeEl.textContent = `Frais de livraison : ${fee} FCFA`;
+  const grandEl = document.getElementById("grand-total");
+  const cartTotal = calculerTotal();
+  if (grandEl) grandEl.textContent = `${cartTotal > 0 ? cartTotal + fee : 0} FCFA`;
+  return fee;
+}
+
+// === AFFICHAGE DES PRODUITS ===
+function renderProduits(list) {
+  const container = document.getElementById("menu");
+  if (!container) return;
+  
+  container.innerHTML = "";
+  
+  if (list.length === 0) {
+    container.innerHTML = "<p style='text-align: center; grid-column: 1/-1; padding: 40px; color: #999;'>Aucun produit trouvé</p>";
+    return;
+  }
+  
+  list.forEach(p => {
+    const isFav = favoris.includes(p.name);
+    const div = document.createElement("div");
+    div.className = "item" + (p.disponible === false ? " out" : "");
+    const bouton = p.disponible === false
+      ? `<button type="button" class="btn-rupture" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
+      : `<button data-add="${escapeHtml(p.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter</button>`;
+    div.innerHTML = `
+      <img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
+      <span class="category-badge" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span>
+      <h3>${escapeHtml(p.name)}</h3>
+      <p class="price">${p.price} FCFA</p>
+      ${bouton}
+      <button data-fav="${escapeHtml(p.name)}" onclick="toggleFavorite(this.dataset.fav)" style="background: ${isFav ? '#ff4444' : '#f0f0f0'}; color: ${isFav ? 'white' : '#333'}; margin-top: 4px;">
+        <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i> Favori
+      </button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renderPacks() {
+  const container = document.getElementById("packs");
+  if (!container) return;
+  
+  container.innerHTML = "";
+  
+  packs.forEach(pack => {
+    const div = document.createElement("div");
+    div.className = "item pack-card" + (pack.disponible === false ? " out" : "");
+    const bouton = pack.disponible === false
+      ? `<button type="button" class="btn-rupture" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
+      : `<button data-add="${escapeHtml(pack.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter au panier</button>`;
+    div.innerHTML = `
+      <img src="${escapeHtml(pack.img)}" alt="${escapeHtml(pack.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
+      <h3>${escapeHtml(pack.name)}</h3>
+      <p class="price">${pack.price} FCFA</p>
+      ${bouton}
+      <button data-pack="${escapeHtml(pack.name)}" style="background: #666; margin-top: 4px;"><i class="fa-solid fa-list"></i> Voir contenu</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// === GESTION DES MODALES ===
+function openPackModal(nomPack) {
+  const modal = document.getElementById("packModal");
+  const contenu = document.getElementById("packModalContent");
+  const pack = packs.find(p => p.name === nomPack);
+  
+  if (!modal || !contenu || !pack) return;
+  
+  contenu.innerHTML = `
+    <h2>${escapeHtml(pack.name)}</h2>
+    <div class="pack-items">
+      ${pack.products.map(p => `
+        <div style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee;">
+          <span>${escapeHtml(p.name)}</span>
+          <span style="font-weight: bold;">x${p.qty}</span>
+        </div>
+      `).join("")}
+    </div>
+    <p style="text-align: center; font-size: 1.2em; font-weight: bold; margin: 15px 0; color: #f7931e;">
+      Prix total: ${pack.price} FCFA
+    </p>
+    <div class="modal-actions">
+      <button class="cancel" onclick="closePackModal()">Fermer</button>
+      ${pack.disponible === false
+        ? `<button class="confirm" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
+        : `<button class="confirm" data-add-close="${escapeHtml(pack.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter au panier</button>`}
+    </div>
+  `;
+  modal.classList.add("active");
+}
+
+function closePackModal() {
+  const modal = document.getElementById("packModal");
+  if (modal) modal.classList.remove("active");
+}
+
+function openQrModal() {
+  if (!boutiqueOuverteOuAlerte()) return;
+  if (calculerTotal() <= 0) {
+    showToast("Votre panier est vide", "error");
+    return;
+  }
+  const total = calculerTotal() + deliveryFee;
+  const amount = document.getElementById("qrTotal");
+  if (amount) amount.textContent = `${total} FCFA`;
+  const modal = document.getElementById("qrModal");
+  if (modal) modal.classList.add("active");
+}
+
+function closeQrModal() {
+  const modal = document.getElementById("qrModal");
+  if (modal) modal.classList.remove("active");
+}
+
+function ouvrirPackLibre() {
+  const modal = document.getElementById("customPackModal");
+  const container = document.getElementById("customPackItems");
+  
+  if (!modal || !container) return;
+  
+  container.innerHTML = "";
+  
+  // Grouper par catégorie
+  const categories = {};
+  produits.forEach(prod => {
+    if (!categories[prod.category]) {
+      categories[prod.category] = [];
+    }
+    categories[prod.category].push(prod);
+  });
+  
+  // Créer les sections par catégorie
+  for (const [cat, prods] of Object.entries(categories)) {
+    const catTitle = document.createElement("h3");
+    catTitle.style.cssText = "margin: 15px 0 10px; color: #f7931e; text-transform: uppercase; font-size: 0.9em;";
+    catTitle.textContent = cat;
+    container.appendChild(catTitle);
+    
+    prods.forEach(prod => {
+      const label = document.createElement("label");
+      label.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 10px; margin: 5px 0; background: #f9f9f9; border-radius: 8px; cursor: pointer;";
+      const rupture = prod.disponible === false;
+      label.innerHTML = `
+        <span>${escapeHtml(prod.name)} - ${prod.price} FCFA${rupture ? " (indisponible)" : ""}</span>
+        <input type="number" min="0" max="20" value="0" ${rupture ? "disabled" : ""} data-name="${escapeHtml(prod.name)}" data-price="${prod.price}" style="width: 60px; padding: 5px; border: 1px solid #ddd; border-radius: 5px;">
+      `;
+      container.appendChild(label);
+    });
+  }
+  
+  modal.classList.add("active");
+}
+
+function fermerPackLibre() {
+  const modal = document.getElementById("customPackModal");
+  if (modal) modal.classList.remove("active");
+}
+
+// === GESTION DES FILTRES ===
+function renderFilters(produits) {
+  const categories = [...new Set(produits.map(p => p.category))];
+  const container = document.getElementById("filters");
+  if (!container) return;
+  
+  container.innerHTML = "";
+  
+  // Bouton "Tous"
+  const btnTous = document.createElement("button");
+  btnTous.textContent = "Tous";
+  btnTous.classList.add("selected");
+  btnTous.onclick = () => {
+    document.querySelectorAll("#filters button").forEach(b => b.classList.remove("selected"));
+    btnTous.classList.add("selected");
+    renderProduits(produits);
+  };
+  container.appendChild(btnTous);
+  
+  // Boutons par catégorie
+  categories.forEach(cat => {
+    const btn = document.createElement("button");
+    btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+    btn.onclick = () => {
+      document.querySelectorAll("#filters button").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      const filtered = produits.filter(p => p.category === cat);
+      renderProduits(filtered);
+    };
+    container.appendChild(btn);
+  });
+}
+
+// === GESTION DU FORMULAIRE DE COMMANDE ===
+async function handleOrderSubmit(e) {
+  e.preventDefault();
+  
+  // Récupération des valeurs
+  const nom = document.getElementById("clientName")?.value.trim();
+  const tel = document.getElementById("clientPhone")?.value.trim();
+  const adresse = document.getElementById("clientAddress")?.value.trim();
+  const heure = document.getElementById("deliveryTime")?.value;
+  
+  // Validation
+  if (!nom || !tel || !adresse || !heure) {
+    showToast("Veuillez remplir tous les champs", "error");
+    return;
+  }
+  
+  if (panier.length === 0) {
+    showToast("Votre panier est vide", "error");
+    return;
+  }
+  if (!boutiqueOuverteOuAlerte()) return;
+  if (boutique.debut && boutique.fin && (heure < boutique.debut || heure > boutique.fin)) {
+    showToast(`Livraison possible entre ${boutique.debut} et ${boutique.fin}`, "error");
+    return;
+  }
+
+  // Calcul des totaux
+  const sousTotal = calculerTotal();
+  const fraisLivraison = updateDeliveryFee();
+  const total = sousTotal + fraisLivraison;
+  const date = new Date().toLocaleDateString('fr-FR');
+  
+  const numero = "CMD-" + Date.now().toString(36).toUpperCase();
+
+  // Le paiement déclaré n'est valable que si le montant correspond toujours au panier
+  let paiementValide = paiementDeclare;
+  if (paiementValide && paiementValide.montant !== total) {
+    paiementValide = null;
+    paiementDeclare = null;
+    showToast("Le panier a changé depuis le paiement Wave. Refaites le paiement ou validez sans référence.", "warning");
+    return;
+  }
+
+  // Construction du message WhatsApp
+  const message = `*NOUVELLE COMMANDE - Maison Casa*\n\n` +
+    `*Commande n° :* ${numero}\n` +
+    `*Date :* ${date}\n` +
+    `*Client :* ${nom}\n` +
+    `*Téléphone :* ${tel}\n` +
+    `*Adresse :* ${adresse}\n` +
+    `*Heure souhaitée :* ${heure}\n\n` +
+    `*Contenu de la commande :*\n` +
+    panier.map(p => `  - ${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
+    `\n\n*Sous-total :* ${sousTotal} FCFA` +
+    `\n*Livraison :* ${fraisLivraison} FCFA` +
+    `\n*TOTAL :* ${total} FCFA` +
+    (paiementValide ? `\n*Paiement :* Wave, référence ${paiementValide.ref} (${paiementValide.montant} FCFA)` : "");
+
+  // Commande structurée (utilisée par la vue vendeur)
+  const commande = {
+    id: numero,
+    date: new Date().toISOString(),
+    nom, tel, adresse, heure,
+    lat: document.getElementById("lat")?.value || null,
+    lng: document.getElementById("lng")?.value || null,
+    panier: panier.map(p => ({ name: p.name, price: p.price, quantity: p.quantity })),
+    sousTotal,
+    fraisLivraison,
+    total,
+    statut: "nouvelle",
+    paiement: paiementValide ? { mode: paiementValide.mode, ref: paiementValide.ref } : null
+  };
+
+  const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+
+  // Mode local (sans serveur) : copie dans le navigateur pour tester l'espace vendeur
+  if (!API_ENABLED) {
+    try {
+      const liste = JSON.parse(localStorage.getItem("commandes") || "[]");
+      liste.unshift(commande);
+      localStorage.setItem("commandes", JSON.stringify(liste.slice(0, 200)));
+    } catch (e) {
+      console.warn("Sauvegarde locale de la commande impossible:", e);
+    }
+    window.open(waUrl, "_blank", "noopener");
+    terminerCommande(commande);
+    return;
+  }
+
+  // Mode serveur : la commande est validée (prix, stock, frais) avant l'ouverture de WhatsApp.
+  // On réserve l'onglet maintenant pour que le navigateur ne le bloque pas après l'attente réseau.
+  const submitBtn = document.querySelector("#orderForm button[type=submit]");
+  if (submitBtn) submitBtn.disabled = true;
+  const onglet = window.open("", "_blank");
+  if (onglet) onglet.opener = null;
+  const res = await envoyerCommande(commande);
+  if (submitBtn) submitBtn.disabled = false;
+
+  if (res.refusee) {
+    if (onglet) onglet.close();
+    showToast(res.message, "error");
+    if (["prix_modifies", "frais_modifies", "indisponible", "article_inconnu", "boutique_fermee"].includes(res.code)) {
+      await chargerCatalogue();
+      retirerArticlesIndisponibles();
+    }
+    return;
+  }
+  // WhatsApp reste le canal de secours : la boutique reçoit toujours le message.
+  // Si le serveur n'a pas confirmé, on ne dit PAS "enregistrée" : file d'attente + nouvel essai (même numéro).
+  if (res.echec) ajouterEnAttente(commande);
+  if (onglet) onglet.location.href = waUrl; else window.location.href = waUrl;
+  terminerCommande(commande, !res.echec);
+}
+
+// === FILE D'ATTENTE (commandes pas encore confirmées par le serveur) ===
+const CLE_ATTENTE = "commandes_en_attente";
+function lireAttente() { try { return JSON.parse(localStorage.getItem(CLE_ATTENTE) || "[]"); } catch (e) { return []; } }
+function ecrireAttente(l) { try { localStorage.setItem(CLE_ATTENTE, JSON.stringify(l.slice(0, 20))); } catch (e) { /* ignoré */ } }
+function ajouterEnAttente(c) { const l = lireAttente().filter(x => x.id !== c.id); l.push(c); ecrireAttente(l); }
+let syncEnCours = false;
+async function synchroniserEnAttente() {
+  if (!API_ENABLED || syncEnCours) return;
+  const liste = lireAttente();
+  if (!liste.length) return;
+  syncEnCours = true;
+  try {
+    for (const c of liste) {
+      if (Date.now() - new Date(c.date).getTime() > 24 * 3600 * 1000) { ecrireAttente(lireAttente().filter(x => x.id !== c.id)); continue; }
+      const res = await envoyerCommande(c);
+      if (res.echec) break; // toujours hors ligne : on réessaiera
+      ecrireAttente(lireAttente().filter(x => x.id !== c.id));
+      if (res.ok) {
+        showToast(`Commande ${c.id} enregistrée`, "success");
+        const idEl = document.getElementById("orderDoneId");
+        if (idEl && idEl.textContent === c.id) marquerEnregistree(true);
+      } else {
+        showToast(`Commande ${c.id} refusée par le serveur : ${res.message}. Contactez la boutique par WhatsApp.`, "error");
+      }
+    }
+  } finally { syncEnCours = false; }
+}
+function marquerEnregistree(ok) {
+  const note = document.getElementById("orderDoneNote"), lien = document.getElementById("orderDoneLink"), hint = document.getElementById("orderDoneHint");
+  const titre = document.getElementById("orderDoneTitle");
+  if (note) note.style.display = ok ? "none" : "block";
+  if (lien) lien.style.display = ok ? "" : "none";
+  if (hint) hint.style.display = ok ? "" : "none";
+  if (titre) titre.innerHTML = ok ? '<i class="fa-solid fa-circle-check" style="color:#2e7d32"></i> Commande envoyée' : '<i class="fa-brands fa-whatsapp" style="color:#25d366"></i> Transmise par WhatsApp';
+}
+window.addEventListener("online", synchroniserEnAttente);
+setInterval(synchroniserEnAttente, 30000);
+
+function terminerCommande(commande, enregistree = true) {
+  paiementDeclare = null;
+  showToast(enregistree ? "Commande envoyée avec succès" : "Commande transmise par WhatsApp, enregistrement en attente", enregistree ? "success" : "warning");
+  if (commande) {
+    try { localStorage.setItem("derniere_commande", JSON.stringify({ id: commande.id, tel4: String(commande.tel).replace(/\D/g, "").slice(-4) })); } catch (e) { /* ignoré */ }
+    const idEl = document.getElementById("orderDoneId"), lien = document.getElementById("orderDoneLink"), modal = document.getElementById("orderDoneModal");
+    if (idEl && lien && modal) {
+      idEl.textContent = commande.id;
+      lien.href = `suivi.html?id=${encodeURIComponent(commande.id)}`;
+      marquerEnregistree(enregistree);
+      modal.classList.add("active");
+    }
+  }
+  setTimeout(() => viderPanier(true), 2000);
+}
+
+// Retourne { ok } | { refusee, code, message } (rejet métier) | { echec } (réseau / erreur serveur)
+async function envoyerCommande(commande) {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(`${API_URL}/commande`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(commande),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    if (r.ok) return { ok: true };
+    if (r.status >= 400 && r.status < 500) {
+      const body = await r.json().catch(() => ({}));
+      return { refusee: true, code: body.code, message: body.error || "Commande refusée" };
+    }
+    return { echec: true };
+  } catch (e) {
+    console.error("Erreur API commande:", e);
+    return { echec: true };
+  }
+}
+
+function retirerArticlesIndisponibles() {
+  const avant = panier.length;
+  panier = panier.filter(item => !estIndisponible(item.name));
+  // Aligner les prix du panier sur le catalogue à jour
+  panier.forEach(item => {
+    const ref = produits.find(p => p.name === item.name) || packs.find(p => p.name === item.name);
+    if (ref) item.price = ref.price;
+  });
+  saveCartToStorage();
+  updateCartDisplay();
+  if (panier.length < avant) showToast("Certains articles indisponibles ont été retirés du panier", "warning");
+}
+
+// === PAIEMENT ORANGE MONEY ===
+function handleOrangeMoneyPayment() {
+  if (!boutiqueOuverteOuAlerte()) return;
+  if (calculerTotal() <= 0) {
+    showToast("Votre panier est vide", "error");
+    return;
+  }
+  const total = calculerTotal() + deliveryFee;
+  const ussdCode = `*144*2*1*${OM_NUMBER}*${total}#`;
+  showToast(`Orange Money : ${total} FCFA (livraison incluse)`);
+  window.location.href = `tel:${encodeURIComponent(ussdCode)}`;
+}
+
+// === PAIEMENT WAVE ===
+function handleWavePayment() {
+  if (!boutiqueOuverteOuAlerte()) return;
+  if (calculerTotal() <= 0) {
+    showToast("Votre panier est vide", "error");
+    return;
+  }
+  const total = calculerTotal() + deliveryFee;
+  
+  if (!WAVE_PAYMENT_LINK) {
+    showToast("Lien de paiement Wave bientôt disponible. Commandez via WhatsApp.", "warning");
+    return;
+  }
+  
+  ouvrirModaleWave(total);
+}
+
+// === PAIEMENT WAVE GUIDE : montant exact + référence de transaction ===
+let paiementDeclare = null;   // { mode: "wave", ref, montant }
+
+function ouvrirModaleWave(total) {
+  document.getElementById("waveAmount").textContent = `${total} FCFA`;
+  document.getElementById("waveRef").value = paiementDeclare && paiementDeclare.montant === total ? paiementDeclare.ref : "";
+  document.getElementById("waveModal").dataset.total = String(total);
+  document.getElementById("waveModal").classList.add("active");
+}
+
+function fermerModaleWave() {
+  document.getElementById("waveModal").classList.remove("active");
+}
+
+async function copierMontantWave() {
+  const total = document.getElementById("waveModal").dataset.total;
+  try {
+    await navigator.clipboard.writeText(String(total));
+    showToast(`Montant copié : ${total}`, "success");
+  } catch (e) {
+    showToast(`Saisissez exactement ${total} FCFA dans Wave`, "info");
+  }
+}
+
+function confirmerPaiementWave() {
+  const ref = document.getElementById("waveRef").value.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{4,30}$/.test(ref)) {
+    showToast("Référence invalide : 4 à 30 lettres ou chiffres", "error");
+    return;
+  }
+  paiementDeclare = { mode: "wave", ref, montant: Number(document.getElementById("waveModal").dataset.total) };
+  fermerModaleWave();
+  showToast("Référence enregistrée. Validez maintenant votre commande.", "success");
+}
+
+// === INITIALISATION ===
+document.addEventListener("DOMContentLoaded", () => {
+  console.log("Maison Casa initialisé");
+  
+  const paymentHint = document.getElementById("paymentHint");
+  if (paymentHint) {
+    paymentHint.textContent = WAVE_PAYMENT_LINK
+      ? "Orange Money : montant pré-rempli ou QR. Wave : suivez les étapes pour payer le montant exact."
+      : "Orange Money : montant pré-rempli ou QR. Wave : lien bientôt disponible.";
+  }
+  
+  // Lancer le message de bienvenue
+  showWelcomeLoop();
+  
+  // Rendu initial
+  rafraichirCatalogue();
+  chargerCatalogue();
+  synchroniserEnAttente();
+  restoreCartFromStorage();
+  geolocateUser();
+  fermerPanier();
+  
+  // Créer l'overlay pour le panier
+  const overlay = document.createElement('div');
+  overlay.className = 'cart-overlay';
+  overlay.onclick = fermerPanier;
+  document.body.appendChild(overlay);
+  
+  // Gestionnaire de recherche avec debounce
+  let searchTimeout;
+  const searchBar = document.getElementById("searchBar");
+  if (searchBar) {
+    searchBar.addEventListener("input", function () {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        const term = this.value.toLowerCase().trim();
+        const filtered = term 
+          ? produits.filter(p => 
+              p.name.toLowerCase().includes(term) || 
+              p.category.toLowerCase().includes(term)
+            )
+          : produits;
+        renderProduits(filtered);
+      }, 300);
+    });
+  }
+  
+  // Formulaire de pack libre
+  const customPackForm = document.getElementById("customPackForm");
+  if (customPackForm) {
+    customPackForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const inputs = document.querySelectorAll('#customPackItems input[type="number"]');
+      let added = false;
+      inputs.forEach(input => {
+        const qty = parseInt(input.value);
+        const name = input.dataset.name;
+        const price = parseInt(input.dataset.price);
+        if (qty > 0 && name && price) {
+          addToCart(name, price, qty);
+          added = true;
+        }
+      });
+      if (added) {
+        fermerPackLibre();
+        showToast("Pack personnalisé ajouté au panier !");
+      } else {
+        showToast("Veuillez choisir au moins un produit", "error");
+      }
+    });
+  }
+  
+  // Si le client modifie l'adresse, on ne la remplace plus automatiquement
+  const addressField = document.getElementById("clientAddress");
+  if (addressField) {
+    addressField.addEventListener("input", () => { addressField.dataset.auto = "0"; });
+  }
+
+  // Formulaire de commande
+  const orderForm = document.getElementById("orderForm");
+  if (orderForm) {
+    orderForm.addEventListener("submit", handleOrderSubmit);
+  }
+  
+  // Bouton Orange Money
+  const omBtn = document.getElementById("orangeMoneyBtn");
+  if (omBtn) {
+    omBtn.addEventListener("click", handleOrangeMoneyPayment);
+  }
+  
+  // Bouton Wave
+  const waveBtn = document.getElementById("waveBtn");
+  if (waveBtn) {
+    waveBtn.addEventListener("click", handleWavePayment);
+  }
+  
+  const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+  bind("waveCopy", copierMontantWave);
+  bind("waveOpen", () => window.open(WAVE_PAYMENT_LINK, "_blank", "noopener"));
+  bind("waveConfirm", confirmerPaiementWave);
+  bind("waveClose", fermerModaleWave);
+
+  // Boutons générés dynamiquement (ajout au panier, détail d'un pack)
+  document.addEventListener("click", (e) => {
+    const add = e.target.closest("button[data-add]");
+    if (add) {
+      const nom = add.dataset.add;
+      const item = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
+      if (item) addToCart(item.name, item.price, 1, item.img, e);
+      return;
+    }
+    const pk = e.target.closest("button[data-pack]");
+    if (pk) { openPackModal(pk.dataset.pack); return; }
+    const addClose = e.target.closest("button[data-add-close]");
+    if (addClose) {
+      const pack = packs.find(p => p.name === addClose.dataset.addClose);
+      if (pack) addToCart(pack.name, pack.price);
+      closePackModal();
+    }
+  });
+
+  // Fermer les modales en cliquant à l'extérieur
+  window.addEventListener('click', (e) => {
+    if (e.target.classList.contains('modal')) {
+      e.target.classList.remove('active');
+    }
+  });
+  
+  // Fermer avec la touche Échap
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal.active').forEach(modal => {
+        modal.classList.remove('active');
+      });
+      fermerPanier();
+    }
+  });
+  
+  // Observer les changements de classe du panier pour l'overlay
+  const cart = document.getElementById('cart');
+  if (cart) {
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.target.id === 'cart') {
+          const overlay = document.querySelector('.cart-overlay');
+          if (overlay) {
+            overlay.classList.toggle('active', mutation.target.classList.contains('open'));
+          }
+        }
+      });
+    });
+    
+    observer.observe(cart, { attributes: true, attributeFilter: ['class'] });
+  }
+});

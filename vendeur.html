@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#F7931A" />
+  <title>Espace vendeur – Maison Casa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700<link rel="icon"family=Playfair+Display:wght@700<link rel="icon"display=swap"><link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root {
+      --orange: #F7931A; --orange-d: #d97b0a; --green: #1f9d55; --red: #d64545;
+      --blue: #2f6fdb; --ink: #542000; --muted: #777; --line: #e8e2da; --bg: #FFF3DF; --card: #fff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    button { font: inherit; cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* ---------- Connexion ---------- */
+    #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .login-card { background: var(--card); border-radius: 18px; padding: 28px 22px; width: 100%; max-width: 340px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+    .login-card img { width: 64px; height: 64px; object-fit: contain; }
+    .login-card h1 { font-size: 1.2rem; margin: 10px 0 4px; }
+    .login-card p { color: var(--muted); margin: 0 0 16px; font-size: .9rem; }
+    .dots { display: flex; justify-content: center; gap: 12px; margin: 14px 0; }
+    .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--orange); }
+    .dots i.on { background: var(--orange); }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .keypad button { padding: 16px 0; font-size: 1.3rem; border: 1px solid var(--line); background: #fff; border-radius: 12px; }
+    .keypad button:active { background: #ffe9cf; }
+    .keypad .ok { background: var(--orange); color: #fff; border-color: var(--orange); font-weight: 700; }
+    #loginId { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 1rem; text-align: center; margin: 0 0 6px; }
+    #userName { font-size: .8rem; opacity: .85; margin-left: 6px; font-weight: 500; }
+    #loginMsg { min-height: 1.3em; color: var(--red); font-size: .9rem; margin-top: 12px; }
+
+    /* ---------- Application ---------- */
+    header { background: var(--orange); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
+    header strong { font-size: 1.05rem; }
+    header .right { display: flex; gap: 8px; align-items: center; }
+    header button { background: rgba(255,255,255,.22); border: 0; color: #fff; padding: 8px 12px; border-radius: 10px; }
+    main { max-width: 760px; margin: 0 auto; padding: 14px; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border-radius: 14px; padding: 12px; text-align: center; border: 1px solid var(--line); }
+    .stat b { display: block; font-size: 1.25rem; color: var(--orange-d); }
+    .stat span { font-size: .78rem; color: var(--muted); }
+
+    .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+    .toolbar input { flex: 1; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+    .search-wrap { position: relative; }
+    .search-wrap > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search-wrap input { padding-left: 38px; }
+    button > i, a > i, strong > i { margin-right: .4em; }
+    .keypad button > i, header .right button > i:only-child { margin: 0; }
+    #soundBtn { min-width: 40px; }
+    .login-card .lock { font-size: 1.8rem; color: var(--orange); }
+    .views { display: flex; gap: 8px; margin-bottom: 14px; }
+    .views button { flex: 1; padding: 11px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; }
+    .views button.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .stock-cat { margin: 16px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .stock-row { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .stock-row .nm { flex: 1; min-width: 0; }
+    .stock-row .nm b { display: block; }
+    .stock-row .nm span { font-size: .8rem; color: var(--muted); }
+    .stock-row.off { background: #f6f1ea; }
+    .stock-row.off .nm b { color: var(--muted); text-decoration: line-through; }
+    .sw { border: 1px solid var(--line); background: #fff; padding: 8px 12px; border-radius: 20px; font-size: .85rem; min-width: 118px; }
+    .sw.on { background: #e6f6ec; border-color: #9bd7b1; color: #14703c; }
+    .sw.off { background: #fdeaea; border-color: #f0b4b4; color: var(--red); }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 6px; }
+    .tabs button { white-space: nowrap; border: 1px solid var(--line); background: #fff; padding: 8px 13px; border-radius: 20px; }
+    .tabs button.sel { background: var(--orange); color: #fff; border-color: var(--orange); }
+    .tabs .n { opacity: .75; margin-left: 4px; font-size: .85em; }
+
+    .order { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--orange); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .order.nouvelle { border-left-color: var(--red); }
+    .order.preparation { border-left-color: var(--orange); }
+    .order.livraison { border-left-color: var(--blue); }
+    .order.livree { border-left-color: var(--green); }
+    .order.annulee { border-left-color: #aaa; opacity: .75; }
+    .o-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .o-id { font-weight: 700; }
+    .o-time { color: var(--muted); font-size: .82rem; }
+    .badge { font-size: .75rem; padding: 3px 9px; border-radius: 12px; color: #fff; background: var(--orange); white-space: nowrap; }
+    .badge.nouvelle { background: var(--red); } .badge.livraison { background: var(--blue); }
+    .badge.livree { background: var(--green); } .badge.annulee { background: #aaa; }
+    .o-client { margin: 8px 0 4px; font-size: .95rem; line-height: 1.45; }
+    .o-items { margin: 8px 0; padding: 8px 10px; background: #faf6f0; border-radius: 10px; font-size: .9rem; }
+    .o-items div { display: flex; justify-content: space-between; padding: 2px 0; }
+    .o-total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 6px; }
+    .o-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .o-actions button, .o-actions a { flex: 1 1 auto; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: .9rem; }
+    .o-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+    .o-actions .danger { color: var(--red); }
+    .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+    .banner { background: #fff3cd; border: 1px solid #ffe08a; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; }
+    #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: .9rem; z-index: 20; }
+  h1, h2 { font-family: "Playfair Display", Georgia, serif; }
+</style>
+</head>
+<body>
+
+  <!-- ===== CONNEXION PAR PIN ===== -->
+  <section id="login">
+    <div class="login-card">
+      <img src="logo.png" alt="Maison Casa" />
+      <div class="lock"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
+      <h1>Espace vendeur</h1>
+      <p id="loginHint">Entrez votre identifiant puis votre code PIN</p>
+      <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Identifiant" maxlength="30" />
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <div class="keypad" id="keypad"></div>
+      <div id="loginMsg" role="alert"></div>
+    </div>
+  </section>
+
+  <!-- ===== TABLEAU DE BORD ===== -->
+  <div id="app" class="hidden">
+    <header>
+      <strong><i class="fa-solid fa-basket-shopping"></i> Commandes<span id="userName"></span></strong>
+      <div class="right">
+        <button id="soundBtn" type="button" aria-label="Activer ou couper le son des alertes" title="Son des alertes"><i class="fa-solid fa-volume-high"></i></button>
+        <button id="refreshBtn" type="button" aria-label="Actualiser"><i class="fa-solid fa-rotate"></i></button>
+        <button id="logoutBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Quitter</button>
+      </div>
+    </header>
+    <main>
+      <nav class="views" id="views">
+        <button type="button" class="sel" data-view="commandes"><i class="fa-solid fa-receipt"></i> Commandes</button>
+        <button type="button" data-view="stock"><i class="fa-solid fa-boxes-stacked"></i> Stock</button>
+      </nav>
+      <div id="modeBanner" class="banner hidden"></div>
+      <div id="ordersView">
+      <div class="stats">
+        <div class="stat"><b id="stNew">0</b><span>À traiter</span></div>
+        <div class="stat"><b id="stToday">0</b><span>Commandes du jour</span></div>
+        <div class="stat"><b id="stCA">0</b><span>CA du jour (FCFA)</span></div>
+      </div>
+      <div class="toolbar search-wrap"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="search" type="search" placeholder="Nom, téléphone, n° de commande" aria-label="Rechercher une commande" /></div>
+      <div class="tabs" id="tabs"></div>
+      <div id="orders"></div>
+      </div>
+
+      <!-- ===== STOCK ===== -->
+      <div id="stockView" class="hidden">
+        <div id="stockInfo" class="banner hidden"></div>
+        <div class="toolbar search-wrap"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="stockSearch" type="search" placeholder="Rechercher un produit" aria-label="Rechercher un produit" /></div>
+        <div class="tabs" id="stockTabs">
+          <button type="button" class="sel" data-sf="all">Tous</button>
+          <button type="button" data-sf="rupture">En rupture</button>
+        </div>
+        <div id="stockList"></div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="hidden" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURATION
+   - API_URL vide  -> mode LOCAL : commandes lues dans le navigateur
+                     (test sur le même appareil uniquement).
+   - API_URL rempli -> mode SERVEUR, contrat attendu :
+       POST {API_URL}/vendeur-login   {pin}            -> {token}
+       GET  {API_URL}/vendeur-commandes  (Bearer token) -> [commande, …]
+       POST {API_URL}/vendeur-statut  {id, statut} (Bearer token)
+       GET  {API_URL}/catalogue                        (public, pour le stock)
+       POST {API_URL}/vendeur-stock   {id, disponible} (Bearer token)
+     Le PIN est alors vérifié CÔTÉ SERVEUR (jamais dans ce fichier).
+   ===================================================================== */
+const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
+const API_ENABLED = Boolean(API_URL);
+const LOCAL_PIN = "1234";          // mode local uniquement : À CHANGER
+const PIN_LENGTH = 4;              // longueur du PIN
+const MAX_TRIES = 5, LOCK_SECONDS = 60;
+const REFRESH_MS = 15000;         // actualisation des commandes
+const RAPPEL_MS = 60000;          // rappel sonore tant qu'une commande attend
+
+let produitsStock = [], filtreStock = "all";
+const STATUTS = [
+  { key: "nouvelle",    label: "Nouvelles" },
+  { key: "preparation", label: "En préparation" },
+  { key: "livraison",   label: "En livraison" },
+  { key: "livree",      label: "Livrées" },
+  { key: "annulee",     label: "Annulées" }
+];
+const SUIVANT = { nouvelle: "preparation", preparation: "livraison", livraison: "livree" };
+const LABEL_SUIVANT = {
+  nouvelle: '<i class="fa-solid fa-check"></i> Accepter',
+  preparation: '<i class="fa-solid fa-motorcycle"></i> Envoyer en livraison',
+  livraison: '<i class="fa-solid fa-box"></i> Marquer livrée'
+};
+
+let token = null, pin = "", commandes = [], filtre = "nouvelle", timer = null;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+const store = {
+  get(k, d = null) { try { const v = sessionStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch {} }
+};
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 2500);
+}
+
+/* ---------- PIN ---------- */
+function drawDots() {
+  $("dots").innerHTML = Array.from({ length: PIN_LENGTH }, (_, i) => `<i class="${i < pin.length ? "on" : ""}"></i>`).join("");
+}
+function buildKeypad() {
+  const keys = ["1","2","3","4","5","6","7","8","9","del","0","ok"];
+  const label = k => k === "del" ? '<i class="fa-solid fa-delete-left"></i>' : k === "ok" ? '<i class="fa-solid fa-check"></i>' : k;
+  $("keypad").innerHTML = keys.map(k => `<button type="button" data-k="${k}" aria-label="${k === "del" ? "Effacer" : k === "ok" ? "Valider" : k}" class="${k === "ok" ? "ok" : ""}">${label(k)}</button>`).join("");
+  $("keypad").addEventListener("click", e => {
+    const k = e.target.closest("button")?.dataset.k; if (!k) return;
+    if (k === "del") pin = pin.slice(0, -1);
+    else if (k === "ok") return submitPin();
+    else if (pin.length < PIN_LENGTH) pin += k;
+    drawDots();
+    if (pin.length === PIN_LENGTH && k !== "del") submitPin();
+  });
+  document.addEventListener("keydown", e => {
+    if ($("login").classList.contains("hidden")) return;
+    if (/^\d$/.test(e.key) && pin.length < PIN_LENGTH) { pin += e.key; drawDots(); if (pin.length === PIN_LENGTH) submitPin(); }
+    else if (e.key === "Backspace") { pin = pin.slice(0, -1); drawDots(); }
+    else if (e.key === "Enter") submitPin();
+  });
+}
+function lockedFor() {
+  const until = Number(store.get("lockUntil", 0));
+  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+async function submitPin() {
+  const wait = lockedFor();
+  if (wait > 0) { $("loginMsg").textContent = `Trop d'essais. Réessayez dans ${wait} s.`; pin = ""; drawDots(); return; }
+  if (pin.length !== PIN_LENGTH) { $("loginMsg").textContent = `Le PIN fait ${PIN_LENGTH} chiffres.`; return; }
+  let ok = false;
+  try {
+    if (API_ENABLED) {
+      const r = await fetch(`${API_URL}/vendeur-login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: $("loginId").value.trim(), pin }) });
+      if (r.ok) { const d = await r.json(); token = d.token; store.set("nom", d.nom || ""); ok = Boolean(token); }
+      else if (r.status === 400) { const d = await r.json().catch(() => ({})); $("loginMsg").textContent = d.code === "identifiant_requis" ? "Saisissez votre identifiant." : (d.error || "Données invalides"); pin = ""; drawDots(); return; }
+      else if (r.status === 429) { $("loginMsg").textContent = "Trop d'essais. Réessayez dans quelques minutes."; pin = ""; drawDots(); return; }
+    } else {
+      ok = pin === LOCAL_PIN; token = ok ? "local" : null;
+    }
+  } catch { $("loginMsg").textContent = "Connexion impossible. Vérifiez internet."; pin = ""; drawDots(); return; }
+  pin = ""; drawDots();
+  if (!ok) {
+    const tries = Number(store.get("tries", 0)) + 1;
+    store.set("tries", tries);
+    if (tries >= MAX_TRIES) { store.set("lockUntil", Date.now() + LOCK_SECONDS * 1000); store.set("tries", 0); $("loginMsg").textContent = `Trop d'essais. Bloqué ${LOCK_SECONDS} s.`; }
+    else $("loginMsg").textContent = `PIN incorrect (${MAX_TRIES - tries} essai(s) restant(s)).`;
+    return;
+  }
+  store.del("tries"); store.set("token", token);
+  $("loginMsg").textContent = "";
+  openApp();
+}
+function logout() {
+  token = null; store.del("token"); store.del("nom"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
+  document.title = "Espace vendeur – Maison Casa";
+  $("app").classList.add("hidden"); $("login").classList.remove("hidden"); pin = ""; drawDots();
+}
+
+/* ---------- Alertes nouvelles commandes ---------- */
+let audioCtx = null, vus = null, rappelTimer = null;
+let sonActif = true;
+try { sonActif = localStorage.getItem("vendeurSon") !== "off"; } catch {}
+
+function deverrouillerAudio() {           // les navigateurs exigent un geste de l'utilisateur
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch {}
+}
+function majBoutonSon() {
+  $("soundBtn").innerHTML = `<i class="fa-solid ${sonActif ? "fa-volume-high" : "fa-volume-xmark"}"></i>`;
+  $("soundBtn").setAttribute("aria-pressed", String(sonActif));
+}
+function sonner() {
+  if (!sonActif) return;
+  try { navigator.vibrate?.([200, 100, 200]); } catch {}
+  if (!audioCtx || audioCtx.state !== "running") return;
+  [880, 880, 1175].forEach((freq, i) => {            // trois notes : do-do-sol aigu
+    const t = audioCtx.currentTime + i * 0.24;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.24);
+  });
+}
+function detecterNouvelles() {
+  const attente = commandes.filter(c => c.statut === "nouvelle").length;
+  document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – Maison Casa";
+  if (vus === null) { vus = new Set(commandes.map(c => c.id)); return; }   // premier chargement : pas d'alerte
+  const fraiches = commandes.filter(c => !vus.has(c.id));
+  fraiches.forEach(c => vus.add(c.id));
+  if (fraiches.length) {
+    sonner();
+    toast(fraiches.length === 1 ? "Nouvelle commande reçue" : `${fraiches.length} nouvelles commandes reçues`);
+  }
+}
+function demarrerRappel() {
+  clearInterval(rappelTimer);
+  rappelTimer = setInterval(() => { if (commandes.some(c => c.statut === "nouvelle")) sonner(); }, RAPPEL_MS);
+}
+
+/* ---------- Données ---------- */
+async function chargerCommandes(silencieux) {
+  try {
+    if (API_ENABLED) {
+      const r = await fetch(`${API_URL}/vendeur-commandes`, { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
+      if (!r.ok) throw new Error(r.status);
+      commandes = await r.json();
+    } else {
+      commandes = JSON.parse(localStorage.getItem("commandes") || "[]");
+    }
+  } catch (e) {
+    if (!silencieux) toast("Impossible de charger les commandes");
+    return;
+  }
+  commandes.sort((a, b) => new Date(b.date) - new Date(a.date));
+  detecterNouvelles();
+  render();
+}
+async function changerStatut(id, statut, motif = "") {
+  const c = commandes.find(x => x.id === id); if (!c) return;
+  const ancien = c.statut, ancienMotif = c.motif; c.statut = statut; c.motif = statut === "annulee" && motif ? motif : null; render();
+  try {
+    if (API_ENABLED) {
+      const r = await fetch(`${API_URL}/vendeur-statut`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, statut, motif }) });
+      if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || r.status); }
+    } else {
+      const liste = JSON.parse(localStorage.getItem("commandes") || "[]");
+      const o = liste.find(x => x.id === id); if (o) { o.statut = statut; o.motif = statut === "annulee" && motif ? motif : null; }
+      localStorage.setItem("commandes", JSON.stringify(liste));
+    }
+    toast("Statut mis à jour");
+  } catch (e) { c.statut = ancien; c.motif = ancienMotif; render(); toast(/^\d+$/.test(e.message) ? "Échec de la mise à jour" : e.message); chargerCommandes(true); }
+}
+
+/* ---------- Affichage ---------- */
+function render() {
+  const aujourdhui = new Date().toDateString();
+  const duJour = commandes.filter(c => new Date(c.date).toDateString() === aujourdhui);
+  $("stNew").textContent = commandes.filter(c => c.statut === "nouvelle").length;
+  $("stToday").textContent = duJour.length;
+  $("stCA").textContent = duJour.filter(c => c.statut !== "annulee").reduce((s, c) => s + (c.total || 0), 0).toLocaleString("fr-FR");
+
+  $("tabs").innerHTML = STATUTS.map(s => {
+    const n = commandes.filter(c => c.statut === s.key).length;
+    return `<button type="button" data-f="${s.key}" class="${filtre === s.key ? "sel" : ""}">${s.label}<span class="n">${n}</span></button>`;
+  }).join("");
+
+  const q = $("search").value.toLowerCase().trim();
+  const liste = commandes.filter(c => c.statut === filtre && (!q ||
+    [c.id, c.nom, c.tel].some(v => String(v || "").toLowerCase().includes(q))));
+
+  $("orders").innerHTML = liste.length ? liste.map(carte).join("") : `<div class="empty">Aucune commande ici.</div>`;
+}
+function carte(c) {
+  const d = new Date(c.date);
+  const tel = String(c.tel || "").replace(/[^\d+]/g, "");
+  const waNum = tel.replace(/^\+/, "").replace(/^(7\d{8})$/, "221$1");
+  const maps = c.lat && c.lng ? `https://www.google.com/maps?q=${encodeURIComponent(c.lat)},${encodeURIComponent(c.lng)}` : null;
+  const lbl = STATUTS.find(s => s.key === c.statut)?.label || c.statut;
+  const suiv = SUIVANT[c.statut];
+  return `
+  <article class="order ${esc(c.statut)}">
+    <div class="o-head">
+      <div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", {hour:"2-digit",minute:"2-digit"})} · Livraison souhaitée ${esc(c.heure)}</div></div>
+      <span class="badge ${esc(c.statut)}">${esc(lbl)}</span>
+    </div>
+    <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
+    ${c.statut === "annulee" && c.motif ? `<div class="o-client" style="color:var(--red)"><i class="fa-solid fa-ban"></i> Motif : ${esc(c.motif)}</div>` : ""}
+    ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Paiement Wave déclaré, réf. <b>${esc(c.paiement.ref)}</b> : vérifier ${fcfa(c.total)} dans Wave</div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré (à encaisser à la livraison)</div>`}
+    <div class="o-items">${(c.panier || []).map(p => `<div><span>${esc(p.name)} × ${esc(p.quantity)}</span><span>${fcfa(p.price * p.quantity)}</span></div>`).join("")}
+      <div class="o-total"><span>Livraison</span><span>${fcfa(c.fraisLivraison)}</span></div>
+      <div class="o-total"><span>TOTAL</span><span>${fcfa(c.total)}</span></div>
+    </div>
+    <div class="o-actions">
+      ${suiv ? `<button class="primary" data-act="${suiv}" data-id="${esc(c.id)}">${LABEL_SUIVANT[c.statut]}</button>` : ""}
+      <a href="tel:${esc(tel)}"><i class="fa-solid fa-phone"></i> Appeler</a>
+      <a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+      ${maps ? `<a href="${maps}" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot"></i> Carte</a>` : ""}
+      ${["nouvelle","preparation"].includes(c.statut) ? `<button class="danger" data-act="annulee" data-id="${esc(c.id)}"><i class="fa-solid fa-ban"></i> Annuler</button>` : ""}
+    </div>
+  </article>`;
+}
+
+/* ---------- Stock ---------- */
+async function chargerStock() {
+  const info = $("stockInfo");
+  if (!API_ENABLED) {
+    info.innerHTML = '<i class="fa-solid fa-circle-info"></i> La gestion du stock nécessite le serveur : renseignez <code>API_URL</code> dans <code>config.js</code>.';
+    info.classList.remove("hidden"); $("stockList").innerHTML = ""; return;
+  }
+  info.classList.add("hidden");
+  try {
+    const r = await fetch(`${API_URL}/catalogue`);
+    if (!r.ok) throw new Error(r.status);
+    produitsStock = (await r.json()).produits;
+    renderStock();
+  } catch { toast("Impossible de charger le catalogue"); }
+}
+function renderStock() {
+  const q = $("stockSearch").value.toLowerCase().trim();
+  const liste = produitsStock.filter(p => (filtreStock === "all" || !p.disponible) && (!q || p.name.toLowerCase().includes(q)));
+  const nb = produitsStock.filter(p => !p.disponible).length;
+  $("stockTabs").querySelector('[data-sf="rupture"]').innerHTML = `En rupture<span class="n">${nb}</span>`;
+  if (!liste.length) { $("stockList").innerHTML = '<div class="empty">Aucun produit.</div>'; return; }
+  let html = "", cat = null;
+  for (const p of liste) {
+    if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
+    html += `<div class="stock-row ${p.disponible ? "" : "off"}">
+      <div class="nm"><b>${esc(p.name)}</b><span>${fcfa(p.price)}</span></div>
+      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-id="${esc(p.id)}" role="switch" aria-checked="${p.disponible}">
+        <i class="fa-solid ${p.disponible ? "fa-circle-check" : "fa-ban"}"></i> ${p.disponible ? "Disponible" : "En rupture"}
+      </button></div>`;
+  }
+  $("stockList").innerHTML = html;
+}
+async function basculerStock(id) {
+  const p = produitsStock.find(x => x.id === id); if (!p) return;
+  const nouveau = !p.disponible; p.disponible = nouveau; renderStock();
+  try {
+    const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, disponible: nouveau }) });
+    if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
+    if (!r.ok) throw new Error(r.status);
+    toast(nouveau ? `${p.name} : disponible` : `${p.name} : en rupture`);
+  } catch { p.disponible = !nouveau; renderStock(); toast("Échec de la mise à jour"); }
+}
+function changerVue(v) {
+  $("ordersView").classList.toggle("hidden", v !== "commandes");
+  $("stockView").classList.toggle("hidden", v !== "stock");
+  $("views").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.view === v));
+  if (v === "stock") chargerStock();
+}
+
+function openApp() {
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  { const n = store.get("nom", ""); $("userName").textContent = n ? " - " + n : ""; }
+  const b = $("modeBanner");
+  if (!API_ENABLED) {
+    b.innerHTML = "Mode <b>local</b> : seules les commandes passées depuis ce navigateur apparaissent. Renseignez <code>API_URL</code> dans <code>config.js</code> pour recevoir toutes les commandes.";
+    b.classList.remove("hidden");
+  }
+  chargerCommandes();
+  clearInterval(timer); timer = setInterval(() => chargerCommandes(true), REFRESH_MS);
+  demarrerRappel();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  buildKeypad(); drawDots();
+  if (!API_ENABLED) { $("loginId").style.display = "none"; $("loginHint").textContent = "Entrez votre code PIN"; }
+  $("tabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { filtre = f; render(); } });
+  $("orders").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    let motif = "";
+    if (b.dataset.act === "annulee") {
+      const saisie = prompt("Motif de l'annulation (client injoignable, produit indisponible...)", "");
+      if (saisie === null) return;            // l'utilisateur renonce
+      motif = saisie.trim().slice(0, 200);
+      if (!motif) { toast("Le motif d'annulation est obligatoire"); return; }
+    }
+    changerStatut(b.dataset.id, b.dataset.act, motif);
+  });
+  $("search").addEventListener("input", render);
+  $("views").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.view; if (v) changerVue(v); });
+  $("stockSearch").addEventListener("input", renderStock);
+  $("stockTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.sf; if (!f) return; filtreStock = f; $("stockTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.sf === f)); renderStock(); });
+  $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) basculerStock(b.dataset.id); });
+  $("refreshBtn").addEventListener("click", () => chargerCommandes());
+  $("logoutBtn").addEventListener("click", logout);
+  majBoutonSon();
+  ["click", "touchstart", "keydown"].forEach(ev => document.addEventListener(ev, deverrouillerAudio, { passive: true }));
+  $("soundBtn").addEventListener("click", () => {
+    sonActif = !sonActif; majBoutonSon();
+    try { localStorage.setItem("vendeurSon", sonActif ? "on" : "off"); } catch {}
+    if (sonActif) { deverrouillerAudio(); setTimeout(sonner, 50); toast("Son des alertes activé"); } else toast("Son des alertes coupé");
+  });
+  const t = store.get("token");
+  if (t) { token = t; openApp(); }
+});
+</script>
+</body>
+</html>

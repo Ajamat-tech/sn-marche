@@ -1,0 +1,100 @@
+// POST /commande : enregistre une commande. Prix, stock et frais sont vérifiés côté serveur.
+import { clientIp, json, preflight } from "../_shared/auth.ts";
+import { boutiqueOuverte, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
+
+const MAX_COMMANDES_PAR_IP = 10; // par fenêtre de 10 minutes
+const ZONE_B_LAT_MAX = 14.72;    // règle métier à valider (identique à main.js)
+
+const txt = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const entier = (v: unknown, min: number, max: number): number | null =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null;
+const coord = (v: unknown, lim: number): number | null => {
+  const n = typeof v === "string" ? parseFloat(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= lim ? n : null;
+};
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+
+  // deno-lint-ignore no-explicit-any
+  let b: any;
+  try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
+
+  const nom = txt(b.nom, 100), tel = txt(b.tel, 20), adresse = txt(b.adresse, 300), heure = txt(b.heure, 10);
+  if (!nom || !adresse || !/^[0-9+\s().-]{7,20}$/.test(tel) || !/^\d{2}:\d{2}$/.test(heure)) {
+    return json({ error: "Informations client invalides" }, 400);
+  }
+  if (!Array.isArray(b.panier) || b.panier.length < 1 || b.panier.length > 50) {
+    return json({ error: "Panier invalide" }, 400);
+  }
+
+  const db = getDb();
+  const par = await lireParametres(db);
+  if (!boutiqueOuverte(par)) return json({ error: messageFermeture(par), code: "boutique_fermee" }, 409);
+  if (heure < par.horaire_debut || heure > par.horaire_fin) {
+    return json({ error: `Livraison possible entre ${par.horaire_debut} et ${par.horaire_fin}`, code: "creneau_invalide" }, 400);
+  }
+  const { data: catalogue } = await db.from("produits").select("*").eq("actif", true);
+  // deno-lint-ignore no-explicit-any
+  const parNom = new Map((catalogue ?? []).map((p: any) => [p.name, p]));
+
+  const panier: { name: string; price: number; quantity: number }[] = [];
+  const indisponibles: string[] = [];
+  let prixChanges = false;
+  for (const it of b.panier) {
+    const name = txt(it?.name, 80), quantity = entier(it?.quantity, 1, 100);
+    // deno-lint-ignore no-explicit-any
+    const p: any = parNom.get(name);
+    if (!name || quantity === null || !p) return json({ error: `Article inconnu : ${name || "?"}`, code: "article_inconnu" }, 400);
+    if (!p.disponible) indisponibles.push(name);
+    if (it?.price !== p.price) prixChanges = true;
+    panier.push({ name, price: p.price, quantity }); // le prix vient TOUJOURS de la base
+  }
+  if (indisponibles.length) return json({ error: `Indisponible : ${indisponibles.join(", ")}`, code: "indisponible", articles: indisponibles }, 409);
+  if (prixChanges) return json({ error: "Les prix ont changé. Actualisez la page.", code: "prix_modifies" }, 409);
+
+  // Paiement déclaré par le client (informatif : le vendeur le vérifie dans son application Wave)
+  let paiementMode: string | null = null, paiementRef: string | null = null;
+  if (b.paiement !== undefined && b.paiement !== null) {
+    const ref = txt(b.paiement.ref, 40);
+    if (b.paiement.mode !== "wave" || !/^[A-Za-z0-9_-]{4,30}$/.test(ref)) {
+      return json({ error: "Référence de paiement invalide", code: "paiement_invalide" }, 400);
+    }
+    paiementMode = "wave"; paiementRef = ref.toUpperCase();
+  }
+  // Zone calculée côté serveur depuis la position (même règle que le site : latitude < 14.72 = zone B,
+  // sans position = zone A). Le tarif envoyé par le client doit correspondre, sinon refus.
+  const lat = coord(b.lat, 90);
+  const fraisLivraison = lat !== null && lat < ZONE_B_LAT_MAX ? par.frais_zone_b : par.frais_zone_a;
+  if (entier(b.fraisLivraison, 0, 100_000) !== fraisLivraison) {
+    return json({ error: "Frais de livraison modifiés. Actualisez la page.", code: "frais_modifies" }, 409);
+  }
+
+  const sousTotal = panier.reduce((s, p) => s + p.price * p.quantity, 0);
+  const total = sousTotal + fraisLivraison;
+
+  const ip = clientIp(req);
+  const depuis = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { count } = await db.from("commandes").select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", depuis);
+  if ((count ?? 0) >= MAX_COMMANDES_PAR_IP) return json({ error: "Trop de commandes, réessayez plus tard" }, 429);
+
+  const id = /^CMD-[A-Z0-9]{4,14}$/.test(String(b.id ?? ""))
+    ? String(b.id)
+    : "CMD-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+
+  const { error } = await db.from("commandes").insert({
+    id, nom, tel, adresse, heure,
+    lat, lng: coord(b.lng, 180),
+    panier, sous_total: sousTotal, frais_livraison: fraisLivraison, total, ip,
+    paiement_mode: paiementMode, paiement_ref: paiementRef,
+  });
+  if (error) {
+    // Même numéro renvoyé (nouvel essai du client) : accusé de réception, sans doublon.
+    if (error.code === "23505") return json({ id, total, deja: true }, 200);
+    console.error("Insertion commande :", error.message);
+    return json({ error: "Erreur serveur" }, 500);
+  }
+  return json({ id, total }, 201);
+});

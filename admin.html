@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#2b2118" />
+  <title>Administration – Maison Casa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700<link rel="icon"family=Playfair+Display:wght@700<link rel="icon"display=swap"><link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root { --orange:#F7931A; --orange-d:#d97b0a; --green:#1f9d55; --red:#d64545; --blue:#2f6fdb; --ink:#542000; --muted:#7a7066; --line:#e8e2da; --bg:#FFF3DF; --card:#fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background: var(--bg); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+    i.fa-solid, i.fa-regular, i.fa-brands { pointer-events: none; }
+    button > i, a > i, h2 > i, h3 > i { margin-right: .4em; }
+
+    /* Connexion */
+    #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .login-card { background: var(--card); border-radius: 16px; padding: 30px 24px; width: 100%; max-width: 340px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+    .login-card img { width: 60px; height: 60px; object-fit: contain; }
+    .login-card h1 { font-size: 1.2rem; margin: 10px 0 4px; }
+    .login-card p { color: var(--muted); margin: 0 0 18px; font-size: .9rem; }
+    .login-card input { width: 100%; padding: 13px; border: 1px solid var(--line); border-radius: 10px; font-size: 1.2rem; text-align: center; letter-spacing: .4em; }
+    #loginMsg { min-height: 1.3em; color: var(--red); font-size: .9rem; margin: 10px 0; }
+
+    .btn { padding: 11px 16px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+    .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+    .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .btn.danger { color: var(--red); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .login-card .btn { width: 100%; }
+
+    /* En-tête et navigation */
+    header { background: var(--ink); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
+    header strong { font-size: 1.05rem; }
+    header button { background: rgba(255,255,255,.15); border: 0; color: #fff; padding: 8px 12px; border-radius: 10px; }
+    main { max-width: 900px; margin: 0 auto; padding: 14px; }
+    nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    nav.tabs button { flex: 1 1 0; min-width: 0; white-space: normal; font-size: .88rem; padding: 10px 6px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; }
+    nav.tabs button.sel { background: var(--orange); color: #fff; border-color: var(--orange); }
+    @media (max-width: 599px) { nav.tabs button { flex: 1 1 30%; } }
+    .banner { background: #fff3cd; border: 1px solid #ffe08a; border-radius: 12px; padding: 10px 12px; font-size: .88rem; margin-bottom: 12px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row.between { justify-content: space-between; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; }
+    .chips button { white-space: nowrap; border: 1px solid var(--line); background: #fff; padding: 7px 13px; border-radius: 18px; }
+    .chips button.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    /* Tableau de bord */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .kpi span { font-size: .8rem; color: var(--muted); display: block; }
+    .kpi b { font-size: 1.35rem; color: var(--orange-d); }
+    .bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 10px; }
+    .bar { flex: 1; min-width: 6px; background: var(--orange); border-radius: 4px 4px 0 0; position: relative; }
+    .bar:hover { background: var(--orange-d); }
+    .bar-labels { display: flex; gap: 4px; font-size: .68rem; color: var(--muted); margin-top: 4px; }
+    .bar-labels span { flex: 1; text-align: center; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+
+    /* Catalogue */
+    .search { position: relative; flex: 1; min-width: 180px; }
+    .search > i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; padding: 11px 12px 11px 36px; border: 1px solid var(--line); border-radius: 12px; }
+    .prod { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+    .prod img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; background: #eee; flex: none; }
+    .prod .nm { flex: 1; min-width: 0; }
+    .prod .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .prod .nm span { font-size: .8rem; color: var(--muted); }
+    .prod.arch { opacity: .6; }
+    .tag { display: inline-block; font-size: .7rem; padding: 2px 8px; border-radius: 10px; margin-left: 4px; color: #fff; background: var(--muted); }
+    .tag.red { background: var(--red); } .tag.blue { background: var(--blue); }
+    .prod .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .prod .acts button { padding: 8px 10px; border: 1px solid var(--line); background: #fff; border-radius: 9px; }
+
+    /* Formulaires et modale */
+    label.f { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
+    .inp { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; z-index: 30; }
+    .modal.active { display: flex; }
+    .modal .box { background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 480px; margin: 20px 0; }
+    .modal h2 { margin: 0 0 6px; font-size: 1.1rem; }
+    .pack-line { display: flex; gap: 6px; margin-bottom: 6px; }
+    .pack-line input:first-child { flex: 1; } .pack-line input[type=number] { width: 70px; }
+    .badge-n { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: .72rem; font-weight: 700; }
+    .badge-n:empty { display: none; }
+    .shopbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .shopstate { font-weight: 600; }
+    .shopstate.open i { color: var(--green); } .shopstate.closed i { color: var(--red); }
+    .shopstate small { display: block; font-weight: 400; color: var(--muted); }
+    .alerts { list-style: none; margin: 0; padding: 0; }
+    .alerts li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; border: 1px solid var(--line); }
+    .alerts li.rouge { background: #fdeaea; border-color: #f0b4b4; }
+    .alerts li.orange { background: #fff4e0; border-color: #f6d59b; }
+    .alerts li.go { cursor: pointer; }
+    .alerts li i { margin-top: 3px; }
+    .alerts li.rouge i { color: var(--red); } .alerts li.orange i { color: var(--orange-d); }
+    .alerts .ok { color: var(--green); }
+    .order { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--orange); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .order.nouvelle { border-left-color: var(--red); } .order.livraison { border-left-color: var(--blue); }
+    .order.livree { border-left-color: var(--green); } .order.annulee { border-left-color: #aaa; opacity: .8; }
+    .o-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .o-id { font-weight: 700; } .o-time { color: var(--muted); font-size: .82rem; }
+    .st { font-size: .75rem; padding: 3px 9px; border-radius: 12px; color: #fff; background: var(--orange); white-space: nowrap; }
+    .st.nouvelle { background: var(--red); } .st.livraison { background: var(--blue); } .st.livree { background: var(--green); } .st.annulee { background: #aaa; }
+    .o-client { margin: 8px 0 4px; font-size: .94rem; line-height: 1.5; }
+    .o-motif { color: var(--red); font-size: .9rem; margin: 6px 0; }
+    .o-items { margin: 8px 0; padding: 8px 10px; background: #faf6f0; border-radius: 10px; font-size: .9rem; }
+    .o-items div { display: flex; justify-content: space-between; padding: 2px 0; }
+    .o-items .tot { font-weight: 700; margin-top: 4px; }
+    .o-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .o-actions button, .o-actions a { flex: 1 1 auto; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: .9rem; }
+    .o-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+    .o-actions .danger { color: var(--red); }
+    .days { display: flex; flex-wrap: wrap; gap: 8px; }
+    .days label { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; color: var(--ink); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+    #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: .9rem; z-index: 50; max-width: 90%; }
+    #toast.err { background: var(--red); }
+  h1, h2 { font-family: "Playfair Display", Georgia, serif; }
+</style>
+</head>
+<body>
+
+  <!-- ===== CONNEXION ===== -->
+  <section id="login">
+    <form class="login-card" id="loginForm" autocomplete="off">
+      <img src="logo.png" alt="Maison Casa" />
+      <h1>Administration</h1>
+      <p>Compte principal : laissez l'identifiant vide</p>
+      <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="Identifiant (facultatif)" aria-label="Identifiant" style="font-size:1rem;letter-spacing:0;margin-bottom:8px" />
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Code PIN" aria-label="Code PIN" autocomplete="off" />
+      <div id="loginMsg" role="alert"></div>
+      <button class="btn primary" type="submit"><i class="fa-solid fa-lock"></i> Se connecter</button>
+    </form>
+  </section>
+
+  <!-- ===== APPLICATION ===== -->
+  <div id="app" class="hidden">
+    <header>
+      <strong><i class="fa-solid fa-user-shield"></i> Administration<span id="who" style="font-size:.8rem;opacity:.85;font-weight:500"></span></strong>
+      <button id="logoutBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Quitter</button>
+    </header>
+    <main>
+      <div id="noApi" class="banner hidden"><i class="fa-solid fa-circle-info"></i> L'administration nécessite le serveur : renseignez <code>API_URL</code> dans <code>config.js</code>.</div>
+      <nav class="tabs" id="tabs">
+        <button type="button" class="sel" data-t="dash"><i class="fa-solid fa-chart-line"></i> Tableau de bord<span class="badge-n" id="badgeAlertes"></span></button>
+        <button type="button" data-t="cmd"><i class="fa-solid fa-receipt"></i> Commandes<span class="badge-n" id="badgeCmd"></span></button>
+        <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
+        <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Équipe</button>
+        <button type="button" data-t="set"><i class="fa-solid fa-gear"></i> Paramètres</button>
+      </nav>
+
+      <!-- Tableau de bord -->
+      <section id="t-dash">
+        <div class="card shopbar">
+          <div class="shopstate" id="shopState">Chargement...</div>
+          <button class="btn" id="shopToggle" type="button" disabled>...</button>
+        </div>
+        <div class="card"><h3><i class="fa-solid fa-triangle-exclamation"></i> Alertes</h3><ul class="alerts" id="alerts"></ul></div>
+        <div class="row between">
+          <div class="chips" id="periods">
+            <button type="button" data-p="1">Aujourd'hui</button>
+            <button type="button" class="sel" data-p="7">7 jours</button>
+            <button type="button" data-p="30">30 jours</button>
+            <button type="button" data-p="0">Tout</button>
+          </div>
+          <button class="btn dark" id="csvBtn" type="button"><i class="fa-solid fa-file-csv"></i> Exporter CSV</button>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>Chiffre d'affaires</span><b id="kCA">0</b></div>
+          <div class="kpi"><span>Commandes</span><b id="kN">0</b></div>
+          <div class="kpi"><span>Panier moyen</span><b id="kAvg">0</b></div>
+          <div class="kpi"><span>Annulées</span><b id="kCancel">0</b></div>
+        </div>
+        <div class="card"><h3><i class="fa-solid fa-chart-column"></i> Chiffre d'affaires par jour</h3><div class="bars" id="bars"></div><div class="bar-labels" id="barLabels"></div></div>
+        <div class="card"><h3><i class="fa-solid fa-ranking-star"></i> Produits les plus vendus</h3><div id="top"></div></div>
+      </section>
+
+      <!-- Commandes -->
+      <section id="t-cmd" class="hidden">
+        <div class="row" style="margin-bottom:10px">
+          <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input id="cmdSearch" type="search" placeholder="Nom, téléphone, numéro" aria-label="Rechercher une commande" /></div>
+          <button class="btn" id="cmdRefresh" type="button" aria-label="Actualiser"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="chips" id="cmdFilters" style="margin-bottom:12px"></div>
+        <div id="cmdList"></div>
+      </section>
+
+      <!-- Catalogue -->
+      <section id="t-cat" class="hidden">
+        <div class="row" style="margin-bottom:10px">
+          <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input id="catSearch" type="search" placeholder="Rechercher" aria-label="Rechercher un produit" /></div>
+          <button class="btn primary" id="addBtn" type="button"><i class="fa-solid fa-plus"></i> Ajouter</button>
+        </div>
+        <div class="chips" id="catFilters" style="margin-bottom:12px">
+          <button type="button" class="sel" data-cf="actifs">Actifs</button>
+          <button type="button" data-cf="produit">Produits</button>
+          <button type="button" data-cf="pack">Packs</button>
+          <button type="button" data-cf="rupture">En rupture</button>
+          <button type="button" data-cf="archives">Archivés</button>
+        </div>
+        <div id="catList"></div>
+      </section>
+
+      <!-- Paramètres -->
+      <!-- Equipe -->
+      <section id="t-eq" class="hidden">
+        <div class="card">
+          <h3><i class="fa-solid fa-user-plus"></i> Nouveau compte</h3>
+          <label class="f" for="cNom">Nom</label><input class="inp" id="cNom" maxlength="60" autocomplete="off" />
+          <label class="f" for="cLogin">Identifiant (3 à 30 caractères : lettres, chiffres, . _ -)</label><input class="inp" id="cLogin" maxlength="30" autocapitalize="none" autocomplete="off" />
+          <label class="f" for="cRole">Rôle</label>
+          <select class="inp" id="cRole"><option value="staff">Staff : commandes et stock</option><option value="admin">Administrateur : accès complet</option></select>
+          <label class="f" for="cPin">PIN (4 à 8 chiffres)</label><input class="inp" id="cPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" />
+          <p style="margin:12px 0 0"><button class="btn primary" id="creerCompte" type="button"><i class="fa-solid fa-floppy-disk"></i> Créer le compte</button></p>
+          <p style="font-size:.82rem;color:var(--muted)">Dès qu'un compte staff existe, l'ancien PIN partagé du vendeur est refusé. Un compte désactivé perd l'accès immédiatement.</p>
+        </div>
+        <div class="card"><h3><i class="fa-solid fa-users"></i> Comptes</h3><div id="comptes">Chargement...</div></div>
+        <div class="card">
+          <div class="row between"><h3 style="margin:0"><i class="fa-solid fa-clock-rotate-left"></i> Journal d'activité</h3>
+            <select class="inp" id="jFiltre" style="width:auto"><option value="">Tout</option><option value="commande.statut">Statuts de commande</option><option value="stock.modifie">Stock</option><option value="produit.modifie">Produits</option><option value="parametres.modifie">Réglages</option><option value="connexion">Connexions</option><option value="compte.cree">Comptes créés</option></select></div>
+          <div id="journal" style="margin-top:10px">Chargement...</div>
+        </div>
+      </section>
+
+      <section id="t-set" class="hidden">
+        <div class="card">
+          <h3><i class="fa-solid fa-store"></i> Boutique</h3>
+          <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="chkOuverte" /> Boutique ouverte aux commandes</label>
+          <label class="f" for="msgFermeture">Message affiché aux clients quand elle est fermée</label>
+          <input class="inp" id="msgFermeture" maxlength="200" placeholder="Ex. Fermé pour inventaire, retour demain 8h" />
+          <div class="two">
+            <div><label class="f" for="hDebut">Livraison dès</label><input class="inp" id="hDebut" type="time" /></div>
+            <div><label class="f" for="hFin">Livraison jusqu'à</label><input class="inp" id="hFin" type="time" /></div>
+          </div>
+          <label class="f">Jours de fermeture hebdomadaire</label>
+          <div class="days" id="days">
+            <label><input type="checkbox" value="1" /> Lun</label><label><input type="checkbox" value="2" /> Mar</label><label><input type="checkbox" value="3" /> Mer</label><label><input type="checkbox" value="4" /> Jeu</label><label><input type="checkbox" value="5" /> Ven</label><label><input type="checkbox" value="6" /> Sam</label><label><input type="checkbox" value="0" /> Dim</label>
+          </div>
+          <p style="margin:12px 0 0"><button class="btn primary" id="saveBoutique" type="button"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></p>
+          <p style="font-size:.82rem;color:var(--muted)">Les jours et heures suivent l'heure du Sénégal. Les clients ne peuvent choisir qu'une heure de livraison dans la plage indiquée.</p>
+        </div>
+        <div class="card">
+          <h3><i class="fa-solid fa-truck-fast"></i> Frais de livraison (FCFA)</h3>
+          <label class="f" for="fA">Zone A</label><input class="inp" id="fA" type="number" min="0" max="50000" step="50" />
+          <label class="f" for="fB">Zone B</label><input class="inp" id="fB" type="number" min="0" max="50000" step="50" />
+          <p style="margin:12px 0 0"><button class="btn primary" id="saveFrais" type="button"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></p>
+        </div>
+        <p style="font-size:.82rem;color:var(--muted)">Les PIN des comptes se gèrent dans l'onglet Équipe. Le PIN du compte principal se change avec le script <code>hash-pin.mjs</code> (voir <code>supabase/README.md</code>).</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modale produit -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <form class="box" id="prodForm">
+      <h2 id="mTitle">Produit</h2>
+      <label class="f" for="mKind">Type</label>
+      <select class="inp" id="mKind"><option value="produit">Produit</option><option value="pack">Pack</option></select>
+      <label class="f" for="mName">Nom</label><input class="inp" id="mName" required maxlength="80" />
+      <label class="f" for="mPrice">Prix (FCFA)</label><input class="inp" id="mPrice" type="number" min="1" max="1000000" step="1" required />
+      <label class="f" for="mCat">Catégorie</label><input class="inp" id="mCat" list="cats" required maxlength="30" /><datalist id="cats"></datalist>
+      <label class="f" for="mImg">Image (chemin, ex. images/mangue.jpg)</label><input class="inp" id="mImg" maxlength="200" placeholder="images/placeholder.png" />
+      <div id="packBox" class="hidden">
+        <label class="f">Composition du pack</label>
+        <div id="packLines"></div>
+        <button class="btn" type="button" id="addLine"><i class="fa-solid fa-plus"></i> Ajouter un article</button>
+      </div>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mDispo" checked /> Disponible à la vente</label>
+      <div class="row between" style="margin-top:16px">
+        <button class="btn" type="button" id="mCancel">Annuler</button>
+        <button class="btn primary" type="submit" id="mSave"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
+      </div>
+    </form>
+  </div>
+  <div class="modal" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+    <form class="box" id="cancelForm">
+      <h2 id="cTitle"><i class="fa-solid fa-ban"></i> Annuler la commande</h2>
+      <div class="sub" id="cWho" style="color:var(--muted);font-size:.9rem"></div>
+      <label class="f" for="cReason">Motif</label>
+      <select class="inp" id="cReason">
+        <option>Client injoignable</option><option>Produit indisponible</option><option>Adresse hors zone de livraison</option><option>Demande du client</option><option>Autre</option>
+      </select>
+      <label class="f" for="cNote">Précision (facultatif)</label>
+      <input class="inp" id="cNote" maxlength="120" />
+      <div class="row between" style="margin-top:16px">
+        <button class="btn" type="button" id="cBack">Retour</button>
+        <button class="btn danger" type="submit" id="cOk"><i class="fa-solid fa-ban"></i> Confirmer l'annulation</button>
+      </div>
+    </form>
+  </div>
+  <div id="toast" class="hidden" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+/* ===== CONFIGURATION ===== */
+const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
+const API_ENABLED = Boolean(API_URL);
+const MAX_TRIES = 5, LOCK_SECONDS = 60;
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+const store = {
+  get(k, d = null) { try { const v = sessionStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch {} }
+};
+let token = null, commandes = [], produits = [], periode = 7, filtreCat = "actifs", editId = null;
+let parametres = null, alertesServeur = null, filtreCmd = "nouvelle", annulationId = null, pollTimer = null;
+const SEUIL = { nouvelle: 10, preparation: 90, livraison: 120, ruptureJours: 3, echecsConnexion: 3 };   // minutes / jours / tentatives
+const STATUTS = [
+  { key: "nouvelle", label: "Nouvelles" }, { key: "preparation", label: "En préparation" },
+  { key: "livraison", label: "En livraison" }, { key: "livree", label: "Livrées" }, { key: "annulee", label: "Annulées" }
+];
+const SUIVANT = { nouvelle: "preparation", preparation: "livraison", livraison: "livree" };
+const LABEL_SUIVANT = {
+  nouvelle: '<i class="fa-solid fa-check"></i> Accepter', preparation: '<i class="fa-solid fa-motorcycle"></i> Envoyer en livraison',
+  livraison: '<i class="fa-solid fa-box"></i> Marquer livrée'
+};
+
+function toast(msg, erreur = false) {
+  const t = $("toast"); t.textContent = msg; t.className = erreur ? "err" : "";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 3000);
+}
+async function api(path, method = "GET", body) {
+  const r = await fetch(`${API_URL}/${path}`, {
+    method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if ((r.status === 401 || r.status === 403) && token) { toast("Session expirée", true); logout(); throw new Error("session"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || "Erreur"); e.status = r.status; throw e; }
+  return data;
+}
+
+/* ===== CONNEXION ===== */
+async function connecter(e) {
+  e.preventDefault();
+  const msg = $("loginMsg");
+  const wait = Math.ceil((Number(store.get("lockUntil", 0)) - Date.now()) / 1000);
+  if (wait > 0) { msg.textContent = `Trop d'essais. Réessayez dans ${wait} s.`; return; }
+  const pin = $("pin").value.trim();
+  if (!/^\d{4,8}$/.test(pin)) { msg.textContent = "Le PIN contient de 4 à 8 chiffres."; return; }
+  if (!API_ENABLED) { msg.textContent = "API_URL n'est pas configurée."; return; }
+  try {
+    const data = await api("admin-login", "POST", { pin, login: $("loginId").value.trim() });
+    token = data.token; store.set("admintoken", token); store.set("adminnom", data.nom || ""); store.del("tries");
+    $("pin").value = ""; msg.textContent = ""; ouvrir();
+  } catch (err) {
+    $("pin").value = "";
+    if (err.status === 429) { msg.textContent = "Trop d'essais. Réessayez dans quelques minutes."; return; }
+    if (err.status === 401) {
+      const n = Number(store.get("tries", 0)) + 1; store.set("tries", n);
+      if (n >= MAX_TRIES) { store.set("lockUntil", Date.now() + LOCK_SECONDS * 1000); store.set("tries", 0); msg.textContent = `Trop d'essais. Bloqué ${LOCK_SECONDS} s.`; }
+      else msg.textContent = `PIN incorrect (${MAX_TRIES - n} essai(s) restant(s)).`;
+      return;
+    }
+    msg.textContent = "Connexion impossible. Vérifiez internet.";
+  }
+}
+function logout() {
+  token = null; store.del("admintoken"); store.del("adminnom"); clearInterval(pollTimer);
+  $("app").classList.add("hidden"); $("login").classList.remove("hidden");
+}
+function ouvrir() {
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("who").textContent = store.get("adminnom", "") ? " - " + store.get("adminnom", "") : "";
+  $("noApi").classList.toggle("hidden", API_ENABLED);
+  chargerTout();
+}
+async function chargerTout() {
+  if (!API_ENABLED) return;
+  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes()]);
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { chargerCommandes(true); chargerParametres(true); chargerAlertes(); }, 30000);
+}
+
+/* ===== TABLEAU DE BORD ===== */
+async function chargerCommandes(silencieux) {
+  try { commandes = await api("vendeur-commandes?limit=2000"); renderDash(); renderCmd(); renderAlertes(); }
+  catch (e) { if (!silencieux && e.message !== "session") toast("Impossible de charger les commandes", true); }
+}
+async function chargerAlertes() {
+  try { alertesServeur = await api("admin-alertes"); renderAlertes(); } catch {}
+}
+
+/* ===== ALERTES ET ETAT DE LA BOUTIQUE ===== */
+function boutiqueOuverteMaintenant() {
+  return Boolean(parametres) && parametres.boutique_ouverte && !parametres.jours_fermes.includes(new Date().getUTCDay());
+}
+function renderBoutique() {
+  if (!parametres) return;
+  const ouverte = boutiqueOuverteMaintenant();
+  $("shopState").className = "shopstate " + (ouverte ? "open" : "closed");
+  $("shopState").innerHTML = ouverte
+    ? `<i class="fa-solid fa-store"></i> Boutique ouverte<small>Livraison de ${esc(parametres.horaire_debut)} à ${esc(parametres.horaire_fin)}</small>`
+    : `<i class="fa-solid fa-store-slash"></i> Boutique fermée<small>${parametres.boutique_ouverte ? "Fermeture hebdomadaire aujourd'hui" : esc(parametres.message_fermeture || "Fermée manuellement")}</small>`;
+  const b = $("shopToggle"); b.disabled = false;
+  b.className = "btn " + (parametres.boutique_ouverte ? "danger" : "primary");
+  b.innerHTML = parametres.boutique_ouverte ? '<i class="fa-solid fa-lock"></i> Fermer la boutique' : '<i class="fa-solid fa-lock-open"></i> Rouvrir la boutique';
+}
+function calculerAlertes() {
+  const out = [], maintenant = Date.now();
+  const age = c => (maintenant - new Date(c.date)) / 60000;
+  const retard = (statut, seuil) => commandes.filter(c => c.statut === statut && age(c) > seuil).length;
+  let n = retard("nouvelle", SEUIL.nouvelle);
+  if (n) out.push({ niveau: "rouge", icone: "fa-bell", texte: `${n} commande(s) en attente d'acceptation depuis plus de ${SEUIL.nouvelle} min`, cible: "nouvelle" });
+  n = retard("preparation", SEUIL.preparation);
+  if (n) out.push({ niveau: "orange", icone: "fa-clock", texte: `${n} commande(s) en préparation depuis plus de ${SEUIL.preparation} min`, cible: "preparation" });
+  n = retard("livraison", SEUIL.livraison);
+  if (n) out.push({ niveau: "orange", icone: "fa-motorcycle", texte: `${n} livraison(s) en cours depuis plus de ${SEUIL.livraison} min`, cible: "livraison" });
+  if (alertesServeur) {
+    const longues = alertesServeur.ruptures.filter(r => r.depuis && (maintenant - new Date(r.depuis)) / 86400000 > SEUIL.ruptureJours);
+    if (longues.length) out.push({ niveau: "orange", icone: "fa-boxes-stacked", texte: `En rupture depuis plus de ${SEUIL.ruptureJours} jours : ${longues.slice(0, 4).map(r => r.name).join(", ")}${longues.length > 4 ? "..." : ""}`, onglet: "cat" });
+    const c = alertesServeur.connexions_echouees;
+    if (c.admin >= SEUIL.echecsConnexion) out.push({ niveau: "rouge", icone: "fa-user-lock", texte: `${c.admin} tentative(s) de connexion administrateur échouée(s) sur 24 h` });
+    if (c.vendeur >= SEUIL.echecsConnexion) out.push({ niveau: "orange", icone: "fa-user-lock", texte: `${c.vendeur} tentative(s) de connexion vendeur échouée(s) sur 24 h` });
+  }
+  if (parametres && !boutiqueOuverteMaintenant()) out.push({ niveau: "orange", icone: "fa-store-slash", texte: "La boutique est fermée : aucune commande n'est acceptée", onglet: "set" });
+  return out;
+}
+function renderAlertes() {
+  renderBoutique();
+  const liste = calculerAlertes();
+  $("alerts").innerHTML = liste.length
+    ? liste.map((a, i) => `<li class="${a.niveau} ${a.cible || a.onglet ? "go" : ""}" data-i="${i}"><i class="fa-solid ${a.icone}"></i><span>${esc(a.texte)}</span></li>`).join("")
+    : '<li class="ok"><i class="fa-solid fa-circle-check"></i> Aucune alerte, tout est en ordre.</li>';
+  $("alerts").dataset.items = JSON.stringify(liste.map(a => ({ cible: a.cible, onglet: a.onglet })));
+  $("badgeAlertes").textContent = liste.length || "";
+  $("badgeCmd").textContent = commandes.filter(c => c.statut === "nouvelle").length || "";
+}
+
+/* ===== COMMANDES ===== */
+function renderCmd() {
+  const q = $("cmdSearch").value.toLowerCase().trim();
+  $("cmdFilters").innerHTML = STATUTS.map(s => `<button type="button" data-cs="${s.key}" class="${!q && filtreCmd === s.key ? "sel" : ""}">${s.label} ${commandes.filter(c => c.statut === s.key).length}</button>`).join("");
+  const liste = commandes.filter(c => q
+    ? [c.id, c.nom, c.tel].some(v => String(v || "").toLowerCase().includes(q))
+    : c.statut === filtreCmd);
+  $("cmdList").innerHTML = liste.length ? liste.slice(0, 150).map(carteCmd).join("") : '<div class="empty">Aucune commande.</div>';
+}
+function carteCmd(c) {
+  const d = new Date(c.date), tel = String(c.tel || "").replace(/[^\d+]/g, "");
+  const wa = tel.replace(/^\+/, "").replace(/^(7\d{8})$/, "221$1");
+  const maps = c.lat && c.lng ? `https://www.google.com/maps?q=${encodeURIComponent(c.lat)},${encodeURIComponent(c.lng)}` : null;
+  const suiv = SUIVANT[c.statut];
+  return `<article class="order ${esc(c.statut)}">
+    <div class="o-head"><div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · Livraison souhaitée ${esc(c.heure)}</div></div>
+      <span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div>
+    <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
+    ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Wave déclaré (non vérifié), réf. <b>${esc(c.paiement.ref)}</b></div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré</div>`}
+    ${c.statut === "annulee" && c.motif ? `<div class="o-motif"><i class="fa-solid fa-ban"></i> Motif : ${esc(c.motif)}</div>` : ""}
+    <div class="o-items">${(c.panier || []).map(p => `<div><span>${esc(p.name)} x ${esc(p.quantity)}</span><span>${fcfa(p.price * p.quantity)}</span></div>`).join("")}
+      <div><span>Livraison</span><span>${fcfa(c.fraisLivraison)}</span></div><div class="tot"><span>TOTAL</span><span>${fcfa(c.total)}</span></div></div>
+    <div class="o-actions">
+      ${suiv ? `<button class="primary" data-oa="${suiv}" data-id="${esc(c.id)}">${LABEL_SUIVANT[c.statut]}</button>` : ""}
+      <a href="tel:${esc(tel)}"><i class="fa-solid fa-phone"></i> Appeler</a>
+      <a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+      ${maps ? `<a href="${maps}" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot"></i> Carte</a>` : ""}
+      ${["nouvelle", "preparation"].includes(c.statut) ? `<button class="danger" data-oa="annuler" data-id="${esc(c.id)}"><i class="fa-solid fa-ban"></i> Annuler</button>` : ""}
+      ${c.statut === "annulee" ? `<button data-oa="nouvelle" data-id="${esc(c.id)}"><i class="fa-solid fa-rotate-left"></i> Rétablir</button>` : ""}
+      ${c.statut === "livree" ? `<button data-oa="livraison" data-id="${esc(c.id)}"><i class="fa-solid fa-rotate-left"></i> Remettre en livraison</button>` : ""}
+    </div></article>`;
+}
+async function changerStatut(id, statut, motif = "") {
+  const c = commandes.find(x => x.id === id); if (!c) return;
+  const ancien = { statut: c.statut, motif: c.motif };
+  c.statut = statut; c.motif = statut === "annulee" && motif ? motif : null; renderCmd(); renderAlertes(); renderDash();
+  try { await api("vendeur-statut", "POST", { id, statut, motif }); toast("Statut mis à jour"); }
+  catch (e) { Object.assign(c, ancien); renderCmd(); renderAlertes(); renderDash(); if (e.message !== "session") { toast(e.message || "Échec de la mise à jour", true); chargerCommandes(true); } }
+}
+function ouvrirAnnulation(id) {
+  const c = commandes.find(x => x.id === id); if (!c) return;
+  annulationId = id; $("cWho").textContent = `${c.id} · ${c.nom} · ${fcfa(c.total)}`;
+  $("cReason").selectedIndex = 0; $("cNote").value = ""; $("cancelModal").classList.add("active");
+}
+function confirmerAnnulation(e) {
+  e.preventDefault();
+  const note = $("cNote").value.trim(), raison = $("cReason").value;
+  const motif = note ? `${raison} : ${note}` : raison;
+  $("cancelModal").classList.remove("active");
+  if (annulationId) changerStatut(annulationId, "annulee", motif);
+  annulationId = null;
+}
+function commandesPeriode() {
+  if (!periode) return commandes;
+  const debut = new Date(); debut.setHours(0, 0, 0, 0); debut.setDate(debut.getDate() - (periode - 1));
+  return commandes.filter(c => new Date(c.date) >= debut);
+}
+function renderDash() {
+  const toutes = commandesPeriode();
+  const valides = toutes.filter(c => c.statut !== "annulee");
+  const ca = valides.reduce((s, c) => s + (c.total || 0), 0);
+  $("kCA").textContent = fcfa(ca);
+  $("kN").textContent = valides.length;
+  $("kAvg").textContent = fcfa(valides.length ? Math.round(ca / valides.length) : 0);
+  $("kCancel").textContent = toutes.length - valides.length;
+
+  // CA par jour
+  const jours = periode === 1 ? 1 : periode || 30;
+  const cles = [], map = {};
+  for (let i = jours - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.toISOString().slice(0, 10); cles.push(k); map[k] = 0; }
+  valides.forEach(c => { const k = new Date(c.date).toISOString().slice(0, 10); if (k in map) map[k] += c.total; });
+  const max = Math.max(1, ...Object.values(map));
+  $("bars").innerHTML = cles.map(k => `<div class="bar" title="${k} : ${fcfa(map[k])}" style="height:${Math.max(2, map[k] / max * 100)}%"></div>`).join("");
+  $("barLabels").innerHTML = cles.map((k, i) => `<span>${jours <= 10 || i % Math.ceil(jours / 8) === 0 ? k.slice(8) + "/" + k.slice(5, 7) : ""}</span>`).join("");
+
+  // Top produits
+  const agg = {};
+  valides.forEach(c => (c.panier || []).forEach(p => { const a = agg[p.name] ||= { q: 0, ca: 0 }; a.q += p.quantity; a.ca += p.price * p.quantity; }));
+  const top = Object.entries(agg).sort((a, b) => b[1].q - a[1].q).slice(0, 8);
+  $("top").innerHTML = top.length
+    ? `<table><tr><th>Produit</th><th class="num">Quantité</th><th class="num">CA</th></tr>${top.map(([n, a]) => `<tr><td>${esc(n)}</td><td class="num">${a.q}</td><td class="num">${fcfa(a.ca)}</td></tr>`).join("")}</table>`
+    : '<div class="empty">Aucune vente sur la période.</div>';
+}
+function csvCell(v) {
+  let s = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;            // neutralise les formules Excel
+  return `"${s.replace(/"/g, '""')}"`;
+}
+function exporterCsv() {
+  const lignes = commandesPeriode();
+  if (!lignes.length) { toast("Aucune commande à exporter", true); return; }
+  const tete = ["Numéro", "Date", "Client", "Téléphone", "Adresse", "Heure souhaitée", "Statut", "Articles", "Sous-total", "Livraison", "Total", "Paiement", "Référence paiement"];
+  const corps = lignes.map(c => [c.id, new Date(c.date).toLocaleString("fr-FR"), c.nom, c.tel, c.adresse, c.heure, c.statut,
+    (c.panier || []).map(p => `${p.name} x${p.quantity}`).join(" | "), c.sousTotal, c.fraisLivraison, c.total, c.paiement ? "Wave" : "Non déclaré", c.paiement ? c.paiement.ref : ""]);
+  const csv = "﻿" + [tete, ...corps].map(l => l.map(csvCell).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `commandes-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ===== CATALOGUE ===== */
+async function chargerCatalogue() {
+  try { produits = await api("admin-produits"); renderCat(); }
+  catch (e) { if (e.message !== "session") toast("Impossible de charger le catalogue", true); }
+}
+function renderCat() {
+  const q = $("catSearch").value.toLowerCase().trim();
+  const liste = produits.filter(p => {
+    if (q && !p.name.toLowerCase().includes(q) && !p.category.includes(q)) return false;
+    switch (filtreCat) {
+      case "actifs": return p.actif;
+      case "produit": return p.actif && p.kind === "produit";
+      case "pack": return p.actif && p.kind === "pack";
+      case "rupture": return p.actif && !p.disponible;
+      case "archives": return !p.actif;
+    }
+  });
+  $("cats").innerHTML = [...new Set(produits.map(p => p.category))].map(c => `<option value="${esc(c)}">`).join("");
+  $("catList").innerHTML = liste.length ? liste.map(p => `
+    <div class="prod ${p.actif ? "" : "arch"}">
+      <img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
+      <div class="nm"><b>${esc(p.name)}${p.kind === "pack" ? '<span class="tag blue">Pack</span>' : ""}${!p.disponible ? '<span class="tag red">Rupture</span>' : ""}${!p.actif ? '<span class="tag">Archivé</span>' : ""}</b>
+        <span>${esc(p.category)} · ${fcfa(p.price)}</span></div>
+      <div class="acts">
+        ${p.actif ? `<button type="button" data-a="stock" data-id="${esc(p.id)}" title="${p.disponible ? "Mettre en rupture" : "Remettre en stock"}"><i class="fa-solid ${p.disponible ? "fa-toggle-on" : "fa-toggle-off"}"></i></button>` : ""}
+        <button type="button" data-a="edit" data-id="${esc(p.id)}" title="Modifier"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" data-a="arch" data-id="${esc(p.id)}" title="${p.actif ? "Archiver" : "Restaurer"}"><i class="fa-solid ${p.actif ? "fa-box-archive" : "fa-rotate-left"}"></i></button>
+      </div>
+    </div>`).join("") : '<div class="empty">Aucun produit.</div>';
+}
+async function enregistrerProduit(p) {
+  await api("admin-produits", "POST", p);
+}
+const versPayload = (p, patch = {}) => ({ id: p.id, name: p.name, price: p.price, category: p.category, img: p.img, kind: p.kind, contenu: p.contenu, disponible: p.disponible, actif: p.actif, sort: p.sort, ...patch });
+
+async function actionProduit(a, id) {
+  const p = produits.find(x => x.id === id); if (!p) return;
+  if (a === "edit") return ouvrirModale(p);
+  try {
+    if (a === "stock") await enregistrerProduit(versPayload(p, { disponible: !p.disponible }));
+    if (a === "arch") {
+      if (p.actif && !confirm(`Archiver « ${p.name} » ? Il disparaîtra du site (récupérable à tout moment).`)) return;
+      await enregistrerProduit(versPayload(p, { actif: !p.actif }));
+    }
+    toast("Catalogue mis à jour"); await chargerCatalogue();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+
+/* Modale */
+function ligneComposition(c = { name: "", qty: 1 }) {
+  const d = document.createElement("div"); d.className = "pack-line";
+  d.innerHTML = `<input class="inp" placeholder="Article" value="${esc(c.name)}" maxlength="80" /><input class="inp" type="number" min="1" max="50" value="${esc(c.qty)}" /><button type="button" class="btn danger" aria-label="Retirer"><i class="fa-solid fa-xmark"></i></button>`;
+  d.querySelector("button").onclick = () => d.remove();
+  $("packLines").appendChild(d);
+}
+function majType() { $("packBox").classList.toggle("hidden", $("mKind").value !== "pack"); }
+function ouvrirModale(p = null) {
+  editId = p ? p.id : null;
+  $("mTitle").textContent = p ? "Modifier" : "Nouveau produit";
+  $("mKind").value = p ? p.kind : "produit"; $("mKind").disabled = Boolean(p);
+  $("mName").value = p?.name ?? ""; $("mPrice").value = p?.price ?? ""; $("mCat").value = p?.category ?? "";
+  $("mImg").value = p?.img ?? ""; $("mDispo").checked = p ? p.disponible : true;
+  $("packLines").innerHTML = ""; (p?.contenu?.length ? p.contenu : [{ name: "", qty: 1 }]).forEach(ligneComposition);
+  majType(); $("modal").classList.add("active"); $("mName").focus();
+}
+async function sauverModale(e) {
+  e.preventDefault();
+  const kind = $("mKind").value;
+  const ancien = editId ? produits.find(x => x.id === editId) : null;
+  const payload = {
+    ...(editId ? { id: editId } : {}),
+    name: $("mName").value.trim(), price: parseInt($("mPrice").value, 10), category: $("mCat").value.trim(),
+    img: $("mImg").value.trim() || "images/placeholder.png", kind, disponible: $("mDispo").checked,
+    actif: ancien ? ancien.actif : true, sort: ancien ? ancien.sort : 1000
+  };
+  if (kind === "pack") {
+    payload.contenu = [...$("packLines").children].map(l => ({ name: l.children[0].value.trim(), qty: parseInt(l.children[1].value, 10) })).filter(c => c.name);
+  }
+  $("mSave").disabled = true;
+  try { await enregistrerProduit(payload); $("modal").classList.remove("active"); toast("Enregistré"); await chargerCatalogue(); }
+  catch (err) { if (err.message !== "session") toast(err.message, true); }
+  finally { $("mSave").disabled = false; }
+}
+
+/* ===== PARAMETRES ===== */
+async function chargerParametres(silencieux) {
+  try {
+    parametres = await api("admin-parametres");
+    if (!silencieux || !document.activeElement || !document.activeElement.closest("#t-set")) remplirParametres();
+    renderAlertes();
+  } catch {}
+}
+function remplirParametres() {
+  const p = parametres;
+  $("fA").value = p.frais_zone_a; $("fB").value = p.frais_zone_b;
+  $("chkOuverte").checked = p.boutique_ouverte; $("msgFermeture").value = p.message_fermeture;
+  $("hDebut").value = p.horaire_debut; $("hFin").value = p.horaire_fin;
+  $("days").querySelectorAll("input").forEach(i => { i.checked = p.jours_fermes.includes(Number(i.value)); });
+}
+async function sauverBoutique() {
+  const jours = [...$("days").querySelectorAll("input:checked")].map(i => Number(i.value));
+  try {
+    await api("admin-parametres", "POST", { boutique_ouverte: $("chkOuverte").checked, message_fermeture: $("msgFermeture").value.trim(), horaire_debut: $("hDebut").value, horaire_fin: $("hFin").value, jours_fermes: jours });
+    toast("Réglages de la boutique enregistrés"); await chargerParametres();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function basculerBoutique() {
+  if (!parametres) return;
+  const fermer = parametres.boutique_ouverte;
+  if (fermer && !confirm("Fermer la boutique ? Les clients ne pourront plus commander jusqu'à la réouverture.")) return;
+  try { await api("admin-parametres", "POST", { boutique_ouverte: !fermer }); toast(fermer ? "Boutique fermée" : "Boutique rouverte"); await chargerParametres(); }
+  catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function sauverFrais() {
+  try { await api("admin-parametres", "POST", { frais_zone_a: parseInt($("fA").value, 10), frais_zone_b: parseInt($("fB").value, 10) }); toast("Frais enregistrés"); }
+  catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+/* ===== EQUIPE ET JOURNAL ===== */
+const ROLES = { admin: "Administrateur", staff: "Staff", partner: "Partenaire", livreur: "Livreur" };
+const ACTIONS = {
+  "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié",
+  "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
+  "compte.active": "Compte activé", "compte.desactive": "Compte désactivé"
+};
+let comptes = [];
+async function chargerEquipe() {
+  try { comptes = await api("admin-comptes"); renderComptes(); } catch (e) { if (e.message !== "session") $("comptes").textContent = "Chargement impossible"; }
+  chargerJournal();
+}
+function renderComptes() {
+  if (!comptes.length) { $("comptes").innerHTML = '<p style="color:var(--muted)">Aucun compte nominatif. Le compte principal et l\'ancien PIN partagé du vendeur restent utilisables.</p>'; return; }
+  $("comptes").innerHTML = comptes.map(c => `<div class="row between" style="padding:10px 0;border-top:1px solid var(--line)">
+    <div><b>${esc(c.nom)}</b> <span style="color:var(--muted)">(${esc(c.login)})</span><br>
+      <span style="font-size:.82rem;color:var(--muted)">${esc(ROLES[c.role] || c.role)} · ${c.actif ? "Actif" : "Désactivé"} · ${c.derniere_connexion ? "Dernière connexion " + new Date(c.derniere_connexion).toLocaleString("fr-FR") : "Jamais connecté"}</span></div>
+    <div class="row"><button class="btn" data-ca="pin" data-id="${esc(c.id)}"><i class="fa-solid fa-key"></i> PIN</button>
+      <button class="btn ${c.actif ? "danger" : ""}" data-ca="actif" data-id="${esc(c.id)}"><i class="fa-solid ${c.actif ? "fa-user-slash" : "fa-user-check"}"></i> ${c.actif ? "Désactiver" : "Activer"}</button></div>
+  </div>`).join("");
+}
+async function creerCompte() {
+  const nom = $("cNom").value.trim(), login = $("cLogin").value.trim().toLowerCase(), role = $("cRole").value, pin = $("cPin").value.trim();
+  if (!nom || !login) return toast("Nom et identifiant obligatoires", true);
+  if (!/^\d{4,8}$/.test(pin)) return toast("Le PIN doit contenir de 4 à 8 chiffres", true);
+  try {
+    await api("admin-comptes", "POST", { action: "creer", nom, login, role, pin });
+    $("cNom").value = $("cLogin").value = $("cPin").value = ""; toast("Compte créé"); chargerEquipe();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function actionCompte(a, id) {
+  const c = comptes.find(x => x.id === id); if (!c) return;
+  try {
+    if (a === "pin") {
+      const pin = prompt(`Nouveau PIN pour ${c.nom} (4 à 8 chiffres)`, "");
+      if (pin === null) return;
+      if (!/^\d{4,8}$/.test(pin.trim())) return toast("Le PIN doit contenir de 4 à 8 chiffres", true);
+      await api("admin-comptes", "POST", { action: "pin", id, pin: pin.trim() }); toast("PIN réinitialisé");
+    } else {
+      if (c.actif && !confirm(`Désactiver le compte de ${c.nom} ? L'accès est coupé immédiatement.`)) return;
+      await api("admin-comptes", "POST", { action: "actif", id, actif: !c.actif }); toast(c.actif ? "Compte désactivé" : "Compte activé");
+    }
+    chargerEquipe();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+function resumeJournal(j) {
+  const av = j.avant || {}, ap = j.apres || {};
+  switch (j.action) {
+    case "commande.statut": return `${j.ressource_id} : ${av.statut} -> ${ap.statut}${ap.motif ? " (" + ap.motif + ")" : ""}`;
+    case "stock.modifie": return `${j.ressource_id} : ${ap.disponible ? "remis en stock" : "mis en rupture"}`;
+    case "produit.cree": case "produit.modifie": return `${ap.name || j.ressource_id}${av.price !== undefined && av.price !== ap.price ? " : prix " + av.price + " -> " + ap.price : ""}`;
+    case "parametres.modifie": return Object.keys(ap).join(", ");
+    case "compte.cree": return `${ap.nom} (${ap.login}), ${ROLES[ap.role] || ap.role}`;
+    case "compte.pin": case "compte.active": case "compte.desactive": return ap.login || "";
+    default: return "";
+  }
+}
+async function chargerJournal() {
+  const f = $("jFiltre").value;
+  try {
+    const l = await api("admin-journal?limit=100" + (f ? "&action=" + encodeURIComponent(f) : ""));
+    $("journal").innerHTML = l.length ? l.map(j => `<div style="padding:8px 0;border-top:1px solid var(--line);font-size:.88rem">
+      <b>${esc(ACTIONS[j.action] || j.action)}</b> <span style="color:var(--muted)">${esc(resumeJournal(j))}</span><br>
+      <span style="font-size:.78rem;color:var(--muted)">${new Date(j.created_at).toLocaleString("fr-FR")} · ${esc(j.acteur_nom)}</span></div>`).join("") : '<p style="color:var(--muted)">Aucune entrée.</p>';
+  } catch (e) { if (e.message !== "session") $("journal").textContent = "Chargement impossible"; }
+}
+
+/* ===== INITIALISATION ===== */
+function onglet(t) {
+  if (t === "eq" && API_ENABLED) chargerEquipe();
+  ["dash", "cmd", "cat", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
+}
+document.addEventListener("DOMContentLoaded", () => {
+  $("loginForm").addEventListener("submit", connecter);
+  $("logoutBtn").addEventListener("click", logout);
+  $("creerCompte").addEventListener("click", creerCompte);
+  $("jFiltre").addEventListener("change", chargerJournal);
+  $("comptes").addEventListener("click", e => { const b = e.target.closest("button[data-ca]"); if (b) actionCompte(b.dataset.ca, b.dataset.id); });
+  $("tabs").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.t; if (t) onglet(t); });
+  $("periods").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; periode = Number(b.dataset.p); $("periods").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); renderDash(); });
+  $("csvBtn").addEventListener("click", exporterCsv);
+  $("catSearch").addEventListener("input", renderCat);
+  $("catFilters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filtreCat = b.dataset.cf; $("catFilters").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); renderCat(); });
+  $("catList").addEventListener("click", e => { const b = e.target.closest("button[data-a]"); if (b) actionProduit(b.dataset.a, b.dataset.id); });
+  $("addBtn").addEventListener("click", () => ouvrirModale());
+  $("mKind").addEventListener("change", majType);
+  $("addLine").addEventListener("click", () => ligneComposition());
+  $("mCancel").addEventListener("click", () => $("modal").classList.remove("active"));
+  $("prodForm").addEventListener("submit", sauverModale);
+  $("saveFrais").addEventListener("click", sauverFrais);
+  $("saveBoutique").addEventListener("click", sauverBoutique);
+  $("shopToggle").addEventListener("click", basculerBoutique);
+  $("cmdSearch").addEventListener("input", renderCmd);
+  $("cmdRefresh").addEventListener("click", () => chargerCommandes());
+  $("cmdFilters").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cs; if (f) { filtreCmd = f; $("cmdSearch").value = ""; renderCmd(); } });
+  $("cmdList").addEventListener("click", e => {
+    const b = e.target.closest("button[data-oa]"); if (!b) return;
+    if (b.dataset.oa === "annuler") ouvrirAnnulation(b.dataset.id); else changerStatut(b.dataset.id, b.dataset.oa);
+  });
+  $("cancelForm").addEventListener("submit", confirmerAnnulation);
+  $("cBack").addEventListener("click", () => $("cancelModal").classList.remove("active"));
+  $("alerts").addEventListener("click", e => {
+    const li = e.target.closest("li[data-i]"); if (!li) return;
+    const it = JSON.parse($("alerts").dataset.items || "[]")[Number(li.dataset.i)]; if (!it) return;
+    if (it.cible) { filtreCmd = it.cible; $("cmdSearch").value = ""; renderCmd(); onglet("cmd"); } else if (it.onglet) onglet(it.onglet);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); } });
+  const t = store.get("admintoken");
+  if (t && API_ENABLED) { token = t; ouvrir(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# À fusionner dans supabase/config.toml (créé par `supabase init`).
+# Ces fonctions gèrent elles-mêmes l'authentification (PIN + jeton signé).
+[functions.catalogue]
+verify_jwt = false
+[functions.commande]
+verify_jwt = false
+[functions.vendeur-login]
+verify_jwt = false
+[functions.vendeur-commandes]
+verify_jwt = false
+[functions.vendeur-statut]
+verify_jwt = false
+[functions.vendeur-stock]
+verify_jwt = false
+[functions.admin-login]
+verify_jwt = false
+[functions.admin-produits]
+verify_jwt = false
+[functions.admin-parametres]
+verify_jwt = false
+[functions.admin-comptes]
+verify_jwt = false
+[functions.admin-journal]
+verify_jwt = false
+[functions.suivi]
+verify_jwt = false
+[functions.admin-alertes]
+verify_jwt = false
