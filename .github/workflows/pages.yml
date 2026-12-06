@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -29,24 +29,6 @@ jobs:
           cp index.html main.js style.css config.js manifest.json sw.js offline.html vendeur.html admin.html suivi.html logo.png logo.webp _site/
           cp -r icons images _site/
 
-      - name: Activer Pages
-        id: activate
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          set +e
-          code=$(curl -s -o resp.json -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPO/pages" \
-            -d '{"build_type":"workflow"}')
-          echo "http=$code" >> "$GITHUB_OUTPUT"
-          echo "reponse=$(tr '\n' ' ' < resp.json)" >> "$GITHUB_OUTPUT"
-          echo "HTTP $code"
-          cat resp.json
-
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
@@ -55,31 +37,3 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v4
-
-      - name: Rapport de statut
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          ACTIVATE_HTTP: ${{ steps.activate.outputs.http }}
-          ACTIVATE_RESPONSE: ${{ steps.activate.outputs.reponse }}
-          DEPLOY_OUTCOME: ${{ steps.deployment.outcome }}
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          mkdir -p /tmp/report
-          {
-            echo "date: $(date -u +%FT%TZ)"
-            echo "commit: ${{ github.sha }}"
-            echo "activate_http: $ACTIVATE_HTTP"
-            echo "activate_response: $ACTIVATE_RESPONSE"
-            echo "deploy_outcome: $DEPLOY_OUTCOME"
-            echo "job_status: $JOB_STATUS"
-          } > /tmp/report/status.txt
-          cd /tmp/report
-          git init -q
-          git checkout -q -b ci-status
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git add status.txt
-          git commit -q -m "Statut CI"
-          git push -f "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" ci-status
