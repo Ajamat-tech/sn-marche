@@ -1,6 +1,6 @@
 // POST /commande : enregistre une commande. Prix, stock et frais sont vérifiés côté serveur.
 import { clientIp, json, preflight } from "../_shared/auth.ts";
-import { boutiqueOuverte, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
+import { boutiqueOuverte, boutiqueParDefaut, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
 
 const MAX_COMMANDES_PAR_IP = 10; // par fenêtre de 10 minutes
 const ZONE_B_LAT_MAX = 14.72;    // règle métier à valider (identique à main.js)
@@ -40,6 +40,22 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const parNom = new Map((catalogue ?? []).map((p: any) => [p.name, p]));
 
+  // Une offre active de la boutique principale doit être disponible. Si aucune offre n'existe
+  // encore (base historique), on conserve le comportement legacy base sur `produits.disponible`.
+  const boutiqueId = await boutiqueParDefaut(db);
+  // deno-lint-ignore no-explicit-any
+  const offresParProduit = new Map<string, any[]>();
+  if (boutiqueId) {
+    const { data: offres } = await db.from("offres_boutique")
+      .select("produit_id,est_disponible,gestion_stock,stock_disponible,statut")
+      .eq("boutique_id", boutiqueId).eq("statut", "active");
+    // deno-lint-ignore no-explicit-any
+    for (const o of (offres ?? []) as any[]) {
+      const liste = offresParProduit.get(o.produit_id) ?? [];
+      liste.push(o); offresParProduit.set(o.produit_id, liste);
+    }
+  }
+
   const panier: { name: string; price: number; quantity: number }[] = [];
   const indisponibles: string[] = [];
   let prixChanges = false;
@@ -48,7 +64,11 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const p: any = parNom.get(name);
     if (!name || quantity === null || !p) return json({ error: `Article inconnu : ${name || "?"}`, code: "article_inconnu" }, 400);
-    if (!p.disponible) indisponibles.push(name);
+    const listeOffres = offresParProduit.get(p.id) ?? [];
+    const offreDisponible = listeOffres.length === 0
+      || listeOffres.some((o) => o.est_disponible === true
+        && (o.gestion_stock !== true || Number(o.stock_disponible ?? 0) > 0));
+    if (!p.disponible || !offreDisponible) indisponibles.push(name);
     if (it?.price !== p.price) prixChanges = true;
     panier.push({ name, price: p.price, quantity }); // le prix vient TOUJOURS de la base
   }
@@ -85,7 +105,7 @@ Deno.serve(async (req) => {
     : "CMD-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
 
   const { error } = await db.from("commandes").insert({
-    id, nom, tel, adresse, heure,
+    id, nom, tel, adresse, heure, boutique_id: boutiqueId,
     lat, lng: coord(b.lng, 180),
     panier, sous_total: sousTotal, frais_livraison: fraisLivraison, total, ip,
     paiement_mode: paiementMode, paiement_ref: paiementRef,

@@ -15,6 +15,9 @@
   <header>
     <img src="logo.webp" alt="Logo Maison Casa" />
     <strong>Maison Casa</strong>
+    <button type="button" class="account-link" id="accountBtn" aria-haspopup="dialog">
+      <i class="fa-regular fa-user"></i> <span id="accountLabel">Compte</span>
+    </button>
     <a href="suivi.html" class="track-link"><i class="fa-solid fa-location-crosshairs"></i> Suivi</a>
   </header>
 
@@ -147,6 +150,77 @@
       <div class="modal-actions">
         <a class="qr-download" href="images/qr-orange-money.png" download="QR-Orange-Money-Ajamat.png">Enregistrer</a>
         <button type="button" class="cancel" onclick="closeQrModal()">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE COMPTE CLIENT -->
+  <div id="accountModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <div class="modal-content account-modal">
+      <h2 id="accountTitle"><i class="fa-regular fa-user"></i> Mon compte</h2>
+      <button type="button" class="account-close" id="accountClose" aria-label="Fermer">&times;</button>
+
+      <div id="accountLoggedOut">
+        <div class="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
+          <button type="button" id="authTabConnexion" class="active" role="tab" aria-selected="true">Connexion</button>
+          <button type="button" id="authTabInscription" role="tab" aria-selected="false">Créer un compte</button>
+        </div>
+        <form id="authForm">
+          <label for="authName" id="authNameLabel" hidden>Nom complet</label>
+          <input type="text" id="authName" autocomplete="name" minlength="2" maxlength="60" hidden>
+          <label for="authPhone">Téléphone</label>
+          <input type="tel" id="authPhone" autocomplete="tel" inputmode="tel" required placeholder="77 000 00 00">
+          <label for="authPassword">Mot de passe</label>
+          <input type="password" id="authPassword" autocomplete="current-password" minlength="6" maxlength="72" required>
+          <p class="auth-help" id="authHelp">6 caractères minimum. Aucun SMS n'est envoyé.</p>
+          <p class="auth-message" id="authMessage" role="alert" hidden></p>
+          <button type="submit" class="checkout" id="authSubmit">Se connecter</button>
+        </form>
+      </div>
+
+      <div id="accountLoggedIn" hidden>
+        <p class="account-hello">Bonjour <strong id="accountName"></strong></p>
+        <p class="account-phone" id="accountPhone"></p>
+
+        <section class="account-section" aria-labelledby="accountOrdersTitle">
+          <div class="account-section-head">
+            <h3 id="accountOrdersTitle"><i class="fa-solid fa-receipt"></i> Mes commandes</h3>
+            <button type="button" class="account-link-btn" id="accountOrdersRefresh">Actualiser</button>
+          </div>
+          <div id="accountOrders" class="account-orders" aria-live="polite">
+            <p class="account-empty">Chargement…</p>
+          </div>
+        </section>
+
+        <section class="account-section" aria-labelledby="accountAddressesTitle">
+          <div class="account-section-head">
+            <h3 id="accountAddressesTitle"><i class="fa-solid fa-location-dot"></i> Mes adresses</h3>
+            <button type="button" class="account-link-btn" id="accountAddressAdd">Ajouter</button>
+          </div>
+          <div id="accountAddresses" class="account-addresses" aria-live="polite">
+            <p class="account-empty">Chargement…</p>
+          </div>
+          <form id="accountAddressForm" class="account-address-form" hidden>
+            <label for="addressLibelle">Libellé</label>
+            <input type="text" id="addressLibelle" maxlength="40" placeholder="Maison, bureau…">
+            <label for="addressText">Adresse</label>
+            <textarea id="addressText" rows="2" maxlength="200" required placeholder="Rue, quartier, repère"></textarea>
+            <label for="addressVille">Ville</label>
+            <input type="text" id="addressVille" maxlength="60" placeholder="Dakar">
+            <label for="addressInstructions">Instructions</label>
+            <input type="text" id="addressInstructions" maxlength="200" placeholder="Appeler avant, portail…">
+            <p class="auth-message" id="accountAddressMessage" role="alert" hidden></p>
+            <div class="modal-actions">
+              <button type="button" class="cancel" id="accountAddressCancel">Annuler</button>
+              <button type="submit" class="confirm">Enregistrer</button>
+            </div>
+          </form>
+        </section>
+
+        <div class="modal-actions">
+          <button type="button" class="cancel" id="accountLogout">Se déconnecter</button>
+          <button type="button" class="confirm" id="accountCloseBottom">Fermer</button>
+        </div>
       </div>
     </div>
   </div>

@@ -42,3 +42,14 @@ export function boutiqueOuverte(p: Parametres, now = new Date()): boolean {
 export function messageFermeture(p: Parametres): string {
   return p.message_fermeture || (p.boutique_ouverte ? "La boutique est fermée aujourd'hui." : "La boutique est fermée pour le moment.");
 }
+
+/** Boutique principale (Maison Casa) utilisée comme repli pour les comptes historiques. */
+// deno-lint-ignore no-explicit-any
+export async function boutiqueParDefaut(db: any): Promise<string | null> {
+  const { data } = await db.from("boutiques").select("id").eq("slug", "maison-casa").maybeSingle();
+  return data?.id ?? null;
+}
+
+/** Client « anon » : sert uniquement à vérifier un mot de passe client auprès de Supabase Auth. */
+export const getAnon = () =>
+  createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });

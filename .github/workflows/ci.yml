@@ -1,0 +1,106 @@
+name: Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntaxe JavaScript
+        run: |
+          for fichier in *.js; do
+            node --check "$fichier"
+          done
+          python3 tests/check-inline-js.py
+
+      - name: Edge Functions
+        run: |
+          for fichier in supabase/functions/*/index.ts; do
+            npx --yes esbuild@0.28.2 "$fichier" --bundle --platform=neutral --format=esm --external:https://* --outfile=/dev/null
+          done
+
+      - name: Tests backend
+        run: |
+          bash tests/prepare.sh
+          cd tests
+          npx --yes tsx@4.23.15 run2.ts ../main.js
+          npx --yes tsx@4.23.15 marketplace.ts ../main.js
+
+      - name: Migrations
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          dossier = pathlib.Path("supabase/migrations")
+          vus = {}
+          erreurs = []
+          for fichier in sorted(dossier.glob("*.sql")):
+              correspondance = re.match(r"^(\d{14})_[a-z0-9_]+\.sql$", fichier.name)
+              if not correspondance:
+                  erreurs.append(f"nom invalide: {fichier.name}")
+                  continue
+              horodatage = correspondance.group(1)
+              if horodatage in vus:
+                  erreurs.append(f"horodatage duplique: {horodatage}")
+              vus[horodatage] = fichier.name
+
+          if erreurs:
+              print("\n".join(erreurs))
+              sys.exit(1)
+          print(f"{len(vus)} migration(s) valide(s)")
+          PY
+
+  schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Client PostgreSQL
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+
+      - name: Valider la baseline SQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin noinherit;
+          create role authenticated nologin noinherit;
+          create role service_role nologin noinherit bypassrls;
+          create schema auth;
+          create table auth.users(id uuid primary key);
+          SQL
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "33"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"

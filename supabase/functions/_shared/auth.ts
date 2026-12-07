@@ -95,7 +95,7 @@ const hmacKey = (usages: KeyUsage[]) =>
 
 /** Profils actifs : admin (tout) et staff (commandes + stock). partner et livreur sont réservés pour la suite. */
 export type Profil = "staff" | "admin";
-export type Acteur = { sub: string; nom: string; role: Profil };
+export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null };
 
 /** Compte principal (PIN en secret d'environnement) et PIN partagé hérité (tant qu'aucun compte staff n'existe). */
 export const ACTEUR_ROOT = "root";
@@ -124,7 +124,7 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any): Pr
     const d = JSON.parse(new TextDecoder().decode(fromB64u(payload)));
     if (typeof d.exp !== "number" || d.exp <= Date.now() / 1000) return null;
     if (typeof d.sub !== "string" || !allowed.includes(d.role)) return null;
-    const acteur: Acteur = { sub: d.sub, nom: String(d.nom ?? ""), role: d.role };
+    const acteur: Acteur = { sub: d.sub, nom: String(d.nom ?? ""), role: d.role, boutique_id: typeof d.boutique_id === "string" ? d.boutique_id : null };
     if (d.sub === ACTEUR_ROOT) return acteur.role === "admin" ? acteur : null;
     if (d.sub === ACTEUR_HERITE) {
       const { data } = await db.from("comptes").select("id").eq("role", "staff").eq("actif", true);
@@ -132,7 +132,7 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any): Pr
     }
     const { data } = await db.from("comptes").select("*").eq("id", d.sub);
     const c = data?.[0];
-    return c && c.actif && c.role === d.role ? { sub: c.id, nom: c.nom, role: c.role } : null;
+    return c && c.actif && c.role === d.role ? { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null } : null;
   } catch {
     return null;
   }

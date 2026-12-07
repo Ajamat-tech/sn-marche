@@ -1,8 +1,10 @@
 // GET /suivi?id=CMD-XXXX&tel=1234 : statut d'une commande pour le client (public).
+// Accepte aussi les références marketplace MC-… (commande principale) et SMC-… (sous-commande).
 // Le client doit connaître le numéro de commande ET les 4 derniers chiffres de son téléphone.
 // Réponse minimale : aucune adresse ni nom n'est renvoyé.
 import { clientIp, json, preflight } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
+import { statutAffiche, statutCommande } from "../_shared/statuts.ts";
 
 const MAX_REQUETES = 30; // par adresse IP et par 10 minutes
 
@@ -14,7 +16,7 @@ Deno.serve(async (req) => {
   const q = new URL(req.url).searchParams;
   const id = (q.get("id") ?? "").trim().toUpperCase();
   const tel = (q.get("tel") ?? "").trim();
-  if (!/^CMD-[A-Z0-9]{4,14}$/.test(id) || !/^\d{4}$/.test(tel)) {
+  if (!/^(CMD|MC|SMC)-[A-Z0-9]{4,14}$/.test(id) || !/^\d{4}$/.test(tel)) {
     return json({ error: "Numéro de commande ou 4 derniers chiffres invalides" }, 400);
   }
 
@@ -24,6 +26,10 @@ Deno.serve(async (req) => {
   const { count } = await db.from("login_attempts").select("id", { count: "exact", head: true }).eq("ip", cle).gte("created_at", depuis);
   if ((count ?? 0) >= MAX_REQUETES) return json({ error: "Trop de recherches. Réessayez dans quelques minutes." }, 429);
   await db.from("login_attempts").insert({ ip: cle });
+
+  if (id.startsWith("MC-") || id.startsWith("SMC-")) {
+    return await suiviMarketplace(db, id, tel);
+  }
 
   const { data } = await db.from("commandes").select("*").eq("id", id);
   const c = data && data[0];
@@ -37,3 +43,57 @@ Deno.serve(async (req) => {
     articles: (c.panier ?? []).map((p: any) => ({ name: p.name, quantity: p.quantity })),
   });
 });
+
+// deno-lint-ignore no-explicit-any
+async function suiviMarketplace(db: any, id: string, tel: string): Promise<Response> {
+  // deno-lint-ignore no-explicit-any
+  let sousCommande: any = null;
+  // deno-lint-ignore no-explicit-any
+  let parent: any = null;
+
+  if (id.startsWith("SMC-")) {
+    const { data } = await db.from("sous_commandes").select("*").eq("reference", id);
+    sousCommande = data?.[0] ?? null;
+    if (!sousCommande) return json({ error: "Commande introuvable" }, 404);
+    const { data: ps } = await db.from("commandes_principales").select("*").eq("id", sousCommande.commande_principale_id);
+    parent = ps?.[0] ?? null;
+  } else {
+    const { data: ps } = await db.from("commandes_principales").select("*").eq("reference", id);
+    parent = ps?.[0] ?? null;
+    if (!parent) return json({ error: "Commande introuvable" }, 404);
+  }
+
+  const chiffres = parent ? String(parent.client_telephone ?? "").replace(/\D/g, "") : "";
+  if (!parent || chiffres.slice(-4) !== tel) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
+
+  // deno-lint-ignore no-explicit-any
+  let sousCommandes: any[] = [];
+  if (sousCommande) {
+    sousCommandes = [sousCommande];
+  } else {
+    const { data } = await db.from("sous_commandes").select("*").eq("commande_principale_id", parent.id);
+    sousCommandes = data ?? [];
+  }
+
+  const ids = sousCommandes.map((s: { id: string }) => s.id);
+  // deno-lint-ignore no-explicit-any
+  const lignes: any[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await db.from("sous_commande_lignes")
+      .select("sous_commande_id,nom_produit_snapshot,prix_unitaire_xof,quantite")
+      .in("sous_commande_id", ids.slice(i, i + 100));
+    if (data) lignes.push(...data);
+  }
+
+  const statut = sousCommande ? statutAffiche(sousCommande.statut) : statutCommande(sousCommandes.map((s: { statut: string }) => s.statut));
+  return json({
+    id: sousCommande ? sousCommande.reference : parent.reference,
+    statut,
+    date: sousCommande ? sousCommande.created_at : parent.created_at,
+    heure: null,
+    total: sousCommande ? sousCommande.total_a_payer_xof : parent.total_commande_xof,
+    motif: statut === "annulee" ? "Commande annulée" : null,
+    // deno-lint-ignore no-explicit-any
+    articles: lignes.map((l: any) => ({ name: l.nom_produit_snapshot, quantity: l.quantite })),
+  });
+}

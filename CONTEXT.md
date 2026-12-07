@@ -27,8 +27,9 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 | `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), frais, PIN vendeur, export CSV |
 | `sw.js` | Service worker (cache `maison-casa-cache-vN`, **incrémenter N à chaque déploiement**) |
 | `offline.html`, `manifest.json`, `icons/`, `images/` | PWA et médias |
-| `supabase/` | Backend : `schema.sql`, `seed.sql`, `functions/` (13 fonctions + `_shared/`), `scripts/hash-pin.mjs`, `README.md` (déploiement pas à pas) |
-| `tests/` | Tests : base simulée + serveur local des vraies fonctions (`prepare.sh`, `run2.ts`, `e2e.cjs`). Voir l'en-tête de `prepare.sh` |
+| `supabase/` | Backend : `schema.sql` (baseline live v9), `seed.sql`, `functions/` (16 fonctions + `_shared/`), `migrations/`, `scripts/hash-pin.mjs`, `scripts/audit-securite.sql`, `scripts/generate-schema.py`, `scripts/validate-schema.py`, `README.md` |
+| `tests/` | Tests : base simulée + serveur local (`prepare.sh`, `run2.ts`, `marketplace.ts`, `e2e.cjs`) ; backend et marketplace v9 couverts |
+| `.github/workflows/` | `pages.yml` (déploiement) et `ci.yml` (syntaxe JS, scripts inline, Edge Functions, migrations) |
 
 ## Constantes clés (`main.js`)
 - `API_URL` (vide = mode local sans serveur) ; `API_ENABLED` en découle.
@@ -42,9 +43,10 @@ Statuts : `nouvelle` → `preparation` → `livraison` → `livree` (ou `annulee
 
 ## API (Edge Functions Supabase)
 Base : `API_URL` = `https://<ref>.supabase.co/functions/v1`, renseignée **uniquement dans `config.js`** (vide = mode local).
-- Public : `GET /catalogue`, `POST /commande` (prix, stock et frais vérifiés côté serveur), `GET /suivi?id=&tel=` (4 derniers chiffres).
-- Vendeur ou admin (Bearer) : `GET /vendeur-commandes?limit=`, `POST /vendeur-statut`, `POST /vendeur-stock {id, disponible}`.
-- Admin (Bearer) : `GET|POST /admin-comptes` (créer, pin, actif), `GET /admin-journal?limit=&action=`, `GET|POST /admin-produits`, `GET|POST /admin-parametres` (frais, boutique_ouverte, message_fermeture, horaire_debut/fin, jours_fermes ; POST partiel), `GET /admin-alertes`.
+- Public : `GET /catalogue`, `POST /commande` (historique, prix/stock/frais vérifiés), `GET /suivi?id=&tel=` (4 derniers chiffres), `POST /client-compte` (inscription/connexion/session/profil/adresses).
+- Client connecté (Bearer) : `GET|POST /client-compte`, `GET /client-compte?commandes=1` (profil, adresses, 20 dernières commandes), `POST /commande-marketplace` (RPC v9, paiement déclaré).
+- Vendeur ou admin (Bearer) : `GET /vendeur-commandes?limit=`, `POST /vendeur-statut`, `POST /vendeur-stock {id, disponible}`, `POST /paiement-verifier {paiement_id, statut, motif?}`.
+- Admin (Bearer) : `GET|POST /admin-comptes` (créer, pin, actif, boutique), `GET /admin-journal?limit=&action=`, `GET|POST /admin-produits`, `GET|POST /admin-parametres`, `GET /admin-alertes`.
 - `POST /vendeur-statut {id, statut, motif?}` : le motif n'est conservé que pour `annulee` et est renvoyé par `/vendeur-commandes` et `/suivi`.
 - `GET /catalogue` renvoie aussi `boutique {ouvert_maintenant, message, debut, fin, jours_fermes}` ; `POST /commande` refuse (409 `boutique_fermee`, 400 `creneau_invalide`) selon ces réglages. Jours et heures = heure du Sénégal (UTC).
 - Connexion : `POST /vendeur-login {login, pin}` et `POST /admin-login {login?, pin}` -> `{token, nom, role}`. Jeton = {sub, nom, role} ; le compte est revérifié en base à chaque appel (désactivation immédiate). Sans `login` : admin = compte principal (PIN en secret), vendeur = ancien PIN partagé, valable seulement tant qu'aucun compte staff n'existe.
@@ -71,11 +73,11 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 5. Une seule livraison finale (zip) par lot de modifications.
 
 ## Comptes, rôles, journal, statuts (v13, audit P1)
-- Schéma v5 : tables `comptes` (login, nom, role staff|admin, PIN haché, actif) et `journal` (append-only par déclencheur). Rôles `partner` et `livreur` réservés, non actifs.
+- Schéma live v9 : 33 tables, 3 vues, 10 fonctions ; `comptes` (login, nom, role staff|admin, PIN haché, actif) et `journal` (append-only par déclencheur). Rôles `partner` et `livreur` réservés, non actifs.
 - Profils : `staff` (commandes, statuts, stock), `admin` (tout). `verifyActeur(req, roles, db)` remplace l'ancien `verifyToken`. `journaliser()` dans `_shared/journal.ts` : appelé par statut, stock, produits, réglages, comptes, connexions.
 - Machine à états (`vendeur-statut`) : nouvelle > préparation > livraison > livrée ; annulation avant livraison avec motif obligatoire ; retours en arrière et rétablissement : admin seulement ; mise à jour conditionnelle (409 `conflit`).
 - Admin : onglet Équipe (comptes + journal). Vendeur : champ identifiant + PIN, nom affiché. `admin-pin` supprimé.
-- Tests : `run2.ts` (backend) et `e2e.cjs` (navigateur) mis à jour et passent.
+- Tests : `run2.ts` (backend historique) et `marketplace.ts` (RPC v9, paiements, suivi, historique client, adresses) passent sur la base simulée ; `e2e.cjs` couvre le navigateur. `schema.sql` est validé localement par `scripts/validate-schema.py`.
 
 ## Audit V11 : correctifs P0 appliqués (v12)
 - Serveur injoignable : WhatsApp part quand même, mais la modale dit "Transmise par WhatsApp" (pas "enregistrée"), sans lien de suivi ; la commande est mise en file (`localStorage.commandes_en_attente`, même numéro) et renvoyée toutes les 30 s / au retour du réseau, puis la modale passe à "Commande envoyée".
@@ -84,19 +86,22 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 - CORS : `ALLOWED_ORIGIN` obligatoire, sinon aucun navigateur autorisé (`ALLOW_ANY_ORIGIN=1` réservé aux tests).
 - Paiement Wave affiché "déclaré (non vérifié)". P1 fait (voir ci-dessus). Reste P2 à P5 : partenaires, livreurs, collaborateurs, finance.
 
-## État (2026-12-05, fin de session 5)
-Fait et testé (backend avec base simulée : plus de 85 vérifications ; navigateur client + vendeur + admin + suivi + Wave : 60) :
-- Site client : catalogue dynamique, ruptures, commande validée par le serveur, numéro de commande, bandeau "boutique fermée", heure de livraison limitée, lien "Suivi".
-- **Paiement Wave guidé** : le bouton Wave ouvre une modale (montant exact, bouton Copier, bouton Ouvrir Wave via `WAVE_PAYMENT_LINK`, saisie de la référence de transaction). La référence est envoyée avec la commande (`paiement {mode:"wave", ref}`), écartée si le panier change, affichée au vendeur et à l'admin, exportée dans le CSV. Le vendeur vérifie le montant dans son application Wave. Colonnes `paiement_mode` / `paiement_ref` (schéma v4).
-- Vendeur : PIN, commandes, statuts, stock, alerte sonore, motif d'annulation.
-- Suivi client avec motif d'annulation.
-- Admin centre de contrôle : tableau de bord (boutique, alertes, KPI), commandes (annulation avec motif), catalogue, paramètres (boutique, horaires, jours fermés, frais, PIN vendeur), export CSV.
-
-Paiement Wave automatique (non fait) : nécessite une clé d'API Wave Business (portail, section développeur) ; le lien marchand seul ne permet ni montant pré-rempli (non documenté par Wave) ni confirmation automatique. Prévoir 2 fonctions (création de session de paiement `POST https://api.wave.com/v1/checkout/sessions`, réception de la confirmation), clé stockée en secret Supabase, jamais dans le site.
-
-Reste à faire par l'utilisateur : créer le projet Supabase, `schema.sql` (v1 à v4) puis `seed.sql`, générer les PIN, déployer les 12 fonctions, mettre `API_URL` dans `config.js` (voir `supabase/README.md`). Jamais exécuté sur un vrai Supabase.
+## État (2026-12-07)
+Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pages.
+- **Phase 1 en cours de clôture** : auth staff/admin, isolation boutique, machine à états, stock, journal, vérification manuelle des paiements Wave, marketplace multi-boutiques et espace client sont en place.
+- **Fonctions live** : 16 Edge Functions, dont `commande`, `commande-marketplace`, `client-compte`, `catalogue`, `paiement-verifier`, `vendeur-*`, `admin-*`, `suivi`. Toutes en `verify_jwt=false` avec authentification applicative.
+- **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
+- **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
+- **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
+- **Migrations** : `20261207190000_phase1_paiement_verification.sql` et `20261207193000_phase1_legacy_boutique.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
+- **CI** : `.github/workflows/ci.yml` vérifie la syntaxe JS, les scripts inline, les Edge Functions, les tests backend/marketplace et les noms de migrations.
+- **Baseline schéma** : `supabase/schema.sql` reconstruit l'état live v9 (33 tables, 3 vues, 10 fonctions, 61 FK, 94 index, 9 triggers), généré par `scripts/generate-schema.py` et validé localement par `scripts/validate-schema.py` (PostgreSQL jetable).
+- **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
+- **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
+- **Phase 2 Client (en cours, local)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; cache SW v24 ; fonction `client-compte` et interface non déployées.
+- **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
-- Petit : journal d'activité ; fiche client par téléphone ; renommer les images sans accents (et la colonne `img`).
+- Petit : fiche client par téléphone ; renommer les images sans accents (et la colonne `img`).
 - Moyen : rapports avancés ; codes promo ; envoi d'images produits (Storage) ; quantités au poids (kg).
-- Gros : comptes multiples avec droits ; message WhatsApp automatique (API WhatsApp Business) ; notifications push ; paiement Wave automatique (clé d'API).
+- Gros : comptes Partner/Delivery ; message WhatsApp automatique ; notifications push ; paiement Wave automatique (clé d'API).

@@ -94,6 +94,14 @@
     .o-actions button, .o-actions a { flex: 1 1 auto; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: .9rem; }
     .o-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
     .o-actions .danger { color: var(--red); }
+    .o-actions button:disabled { opacity: .5; cursor: not-allowed; }
+    .pay-badge { display: inline-block; font-size: .72rem; padding: 2px 8px; border-radius: 10px; background: #fff3cd; color: #8a6100; white-space: nowrap; }
+    .pay-badge.paye { background: #e6f6ec; color: #14703c; }
+    .pay-badge.rejete { background: #fdeaea; color: var(--red); }
+    .pay-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .pay-actions button { flex: 1 1 auto; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: .9rem; }
+    .pay-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+    .pay-actions .danger { color: var(--red); }
     .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
     .banner { background: #fff3cd; border: 1px solid #ffe08a; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; }
     #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: .9rem; z-index: 20; }
@@ -244,7 +252,7 @@ async function submitPin() {
   try {
     if (API_ENABLED) {
       const r = await fetch(`${API_URL}/vendeur-login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: $("loginId").value.trim(), pin }) });
-      if (r.ok) { const d = await r.json(); token = d.token; store.set("nom", d.nom || ""); ok = Boolean(token); }
+      if (r.ok) { const d = await r.json(); token = d.token; store.set("nom", d.nom || ""); store.set("boutiqueId", d.boutique_id || ""); store.set("role", d.role || ""); ok = Boolean(token); }
       else if (r.status === 400) { const d = await r.json().catch(() => ({})); $("loginMsg").textContent = d.code === "identifiant_requis" ? "Saisissez votre identifiant." : (d.error || "Données invalides"); pin = ""; drawDots(); return; }
       else if (r.status === 429) { $("loginMsg").textContent = "Trop d'essais. Réessayez dans quelques minutes."; pin = ""; drawDots(); return; }
     } else {
@@ -264,7 +272,7 @@ async function submitPin() {
   openApp();
 }
 function logout() {
-  token = null; store.del("token"); store.del("nom"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
+  token = null; store.del("token"); store.del("nom"); store.del("boutiqueId"); store.del("role"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
   document.title = "Espace vendeur – Maison Casa";
   $("app").classList.add("hidden"); $("login").classList.remove("hidden"); pin = ""; drawDots();
 }
@@ -350,6 +358,28 @@ async function changerStatut(id, statut, motif = "") {
     toast("Statut mis à jour");
   } catch (e) { c.statut = ancien; c.motif = ancienMotif; render(); toast(/^\d+$/.test(e.message) ? "Échec de la mise à jour" : e.message); chargerCommandes(true); }
 }
+async function verifierPaiement(paiementId, statut) {
+  if (!paiementId || !["confirme", "echec"].includes(statut)) return;
+  let motif = "";
+  if (statut === "echec") {
+    const saisie = prompt("Motif du rejet du paiement (référence introuvable, montant incorrect...)", "");
+    if (saisie === null) return;
+    motif = saisie.trim().slice(0, 200);
+    if (!motif) { toast("Le motif de rejet est obligatoire"); return; }
+  }
+  try {
+    const r = await fetch(`${API_URL}/paiement-verifier`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ paiement_id: paiementId, statut, motif }),
+    });
+    if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || r.status);
+    toast(statut === "confirme" ? "Paiement vérifié" : "Paiement rejeté");
+    await chargerCommandes(true);
+  } catch (e) { toast(/^\d+$/.test(e.message) ? "Échec de la vérification" : e.message); }
+}
 
 /* ---------- Affichage ---------- */
 function render() {
@@ -377,6 +407,26 @@ function carte(c) {
   const maps = c.lat && c.lng ? `https://www.google.com/maps?q=${encodeURIComponent(c.lat)},${encodeURIComponent(c.lng)}` : null;
   const lbl = STATUTS.find(s => s.key === c.statut)?.label || c.statut;
   const suiv = SUIVANT[c.statut];
+  const p = c.paiement;
+  const paye = p && p.statut === "confirme";
+  const attente = p && ["initie", "en_attente"].includes(p.statut);
+  const rejete = p && ["echec", "annule"].includes(p.statut);
+  const bloque = p && p.mode !== "especes_livraison" && !paye && c.source === "marketplace" && store.get("role") !== "admin";
+  let paiement = `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré (à encaisser à la livraison)</div>`;
+  if (p) {
+    const libelle = p.statut === "confirme" ? "Paiement vérifié" : p.statut === "echec" ? "Paiement rejeté" : "Paiement déclaré, à vérifier";
+    const classe = p.statut === "confirme" ? "paye" : p.statut === "echec" ? "rejete" : "attente";
+    paiement = `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> ${p.mode === "wave" ? "Wave" : esc(p.mode || "Paiement")} · réf. <b>${esc(p.ref)}</b> · ${fcfa(c.total)} <span class="pay-badge ${classe}">${libelle}</span>${rejete && p.motif_rejet ? `<br><span style="color:var(--red)"><i class="fa-solid fa-circle-xmark"></i> Motif : ${esc(p.motif_rejet)}</span>` : ""}</div>`;
+  }
+  const actions = [];
+  if (attente) {
+    actions.push(`<button type="button" class="primary" data-pay="confirme" data-pay-id="${esc(p.id)}"><i class="fa-solid fa-circle-check"></i> Paiement reçu</button>`);
+    actions.push(`<button type="button" class="danger" data-pay="echec" data-pay-id="${esc(p.id)}"><i class="fa-solid fa-circle-xmark"></i> Rejeter</button>`);
+  }
+  if (rejete && store.get("role") === "admin") {
+    actions.push(`<button type="button" class="primary" data-pay="confirme" data-pay-id="${esc(p.id)}"><i class="fa-solid fa-rotate-left"></i> Rouvrir et vérifier</button>`);
+  }
+  const paiementActions = actions.length ? `<div class="pay-actions">${actions.join("")}</div>` : "";
   return `
   <article class="order ${esc(c.statut)}">
     <div class="o-head">
@@ -385,13 +435,15 @@ function carte(c) {
     </div>
     <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
     ${c.statut === "annulee" && c.motif ? `<div class="o-client" style="color:var(--red)"><i class="fa-solid fa-ban"></i> Motif : ${esc(c.motif)}</div>` : ""}
-    ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Paiement Wave déclaré, réf. <b>${esc(c.paiement.ref)}</b> : vérifier ${fcfa(c.total)} dans Wave</div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré (à encaisser à la livraison)</div>`}
+    ${paiement}
+    ${paiementActions}
     <div class="o-items">${(c.panier || []).map(p => `<div><span>${esc(p.name)} × ${esc(p.quantity)}</span><span>${fcfa(p.price * p.quantity)}</span></div>`).join("")}
       <div class="o-total"><span>Livraison</span><span>${fcfa(c.fraisLivraison)}</span></div>
       <div class="o-total"><span>TOTAL</span><span>${fcfa(c.total)}</span></div>
     </div>
     <div class="o-actions">
-      ${suiv ? `<button class="primary" data-act="${suiv}" data-id="${esc(c.id)}">${LABEL_SUIVANT[c.statut]}</button>` : ""}
+      ${suiv ? `<button class="primary" data-act="${suiv}" data-id="${esc(c.id)}" ${bloque ? 'disabled title="Vérifiez le paiement Wave avant d\'avancer"' : ""}>${LABEL_SUIVANT[c.statut]}</button>` : ""}
+      ${bloque ? `<div class="o-client" style="flex:1 1 100%;color:var(--red)"><i class="fa-solid fa-triangle-exclamation"></i> Vérifiez le paiement Wave pour débloquer les étapes suivantes.</div>` : ""}
       <a href="tel:${esc(tel)}"><i class="fa-solid fa-phone"></i> Appeler</a>
       <a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
       ${maps ? `<a href="${maps}" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot"></i> Carte</a>` : ""}
@@ -411,7 +463,14 @@ async function chargerStock() {
   try {
     const r = await fetch(`${API_URL}/catalogue`);
     if (!r.ok) throw new Error(r.status);
-    produitsStock = (await r.json()).produits;
+    const data = await r.json();
+    const boutiqueId = store.get("boutiqueId", "");
+    produitsStock = (data.produits || []).map(p => {
+      const offres = p.offres_toutes || p.offres || [];
+      const offre = boutiqueId ? offres.find(o => o.boutique_id === boutiqueId) : (p.offres?.[0] || offres[0]);
+      if (boutiqueId && !offre) return null;
+      return { ...p, disponible: offre ? offre.est_disponible !== false : p.disponible, offre_id: offre?.offre_id || p.offre_id || null };
+    }).filter(Boolean);
     renderStock();
   } catch { toast("Impossible de charger le catalogue"); }
 }
@@ -426,21 +485,21 @@ function renderStock() {
     if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
     html += `<div class="stock-row ${p.disponible ? "" : "off"}">
       <div class="nm"><b>${esc(p.name)}</b><span>${fcfa(p.price)}</span></div>
-      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-id="${esc(p.id)}" role="switch" aria-checked="${p.disponible}">
+      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-id="${esc(p.id)}" data-offre="${esc(p.offre_id || "")}" role="switch" aria-checked="${p.disponible}">
         <i class="fa-solid ${p.disponible ? "fa-circle-check" : "fa-ban"}"></i> ${p.disponible ? "Disponible" : "En rupture"}
       </button></div>`;
   }
   $("stockList").innerHTML = html;
 }
-async function basculerStock(id) {
+async function basculerStock(id, offreId) {
   const p = produitsStock.find(x => x.id === id); if (!p) return;
   const nouveau = !p.disponible; p.disponible = nouveau; renderStock();
   try {
-    const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, disponible: nouveau }) });
+    const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, disponible: nouveau, offre_id: offreId || p.offre_id || "" }) });
     if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || r.status); }
     toast(nouveau ? `${p.name} : disponible` : `${p.name} : en rupture`);
-  } catch { p.disponible = !nouveau; renderStock(); toast("Échec de la mise à jour"); }
+  } catch (e) { p.disponible = !nouveau; renderStock(); toast(/^\d+$/.test(e.message) ? "Échec de la mise à jour" : e.message); }
 }
 function changerVue(v) {
   $("ordersView").classList.toggle("hidden", v !== "commandes");
@@ -467,6 +526,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!API_ENABLED) { $("loginId").style.display = "none"; $("loginHint").textContent = "Entrez votre code PIN"; }
   $("tabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { filtre = f; render(); } });
   $("orders").addEventListener("click", e => {
+    const p = e.target.closest("button[data-pay]");
+    if (p) { verifierPaiement(p.dataset.payId, p.dataset.pay); return; }
     const b = e.target.closest("button[data-act]"); if (!b) return;
     let motif = "";
     if (b.dataset.act === "annulee") {
@@ -481,7 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("views").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.view; if (v) changerVue(v); });
   $("stockSearch").addEventListener("input", renderStock);
   $("stockTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.sf; if (!f) return; filtreStock = f; $("stockTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.sf === f)); renderStock(); });
-  $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) basculerStock(b.dataset.id); });
+  $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) basculerStock(b.dataset.id, b.dataset.offre); });
   $("refreshBtn").addEventListener("click", () => chargerCommandes());
   $("logoutBtn").addEventListener("click", logout);
   majBoutonSon();

@@ -127,14 +127,15 @@ r = await call("suivi?id=CMD-OPN006&tel=4567"); ck("motif ignoré hors annulatio
 r = await call("admin-alertes"); ck("alertes : anonyme refusé", r.s === 401);
 r = await call("admin-alertes", "GET", undefined, V2); ck("alertes : vendeur refusé", r.s === 401);
 r = await call("vendeur-stock", "POST", { id: "mangue", disponible: false }, V2);
-const t1 = mock.tables.produits.find((p: any) => p.id === "mangue").rupture_depuis; ck("rupture_depuis renseignée", !!t1);
+const offreMangue = () => mock.tables.offres_boutique.find((o: any) => o.produit_id === "mangue" && o.boutique_id === "360bce3b-d8e8-492f-a76e-be92deb44d5e");
+const t1 = offreMangue().updated_at; ck("offre mangue marquée indisponible", offreMangue().est_disponible === false && !!t1);
 await new Promise(res => setTimeout(res, 15));
 await call("vendeur-stock", "POST", { id: "mangue", disponible: false }, V2);
-ck("rupture_depuis conservée si déjà en rupture", mock.tables.produits.find((p: any) => p.id === "mangue").rupture_depuis === t1);
+ck("date de rupture conservée si déjà indisponible", offreMangue().updated_at === t1);
 r = await call("admin-alertes", "GET", undefined, A); ck("alertes : rupture listée avec date", r.s === 200 && r.b.ruptures.some((x: any) => x.id === "mangue" && x.depuis === t1));
 ck("alertes : échecs de connexion admin comptés", r.b.connexions_echouees.admin >= 5, JSON.stringify(r.b.connexions_echouees));
 await call("vendeur-stock", "POST", { id: "mangue", disponible: true }, V2);
-r = await call("admin-alertes", "GET", undefined, A); ck("alertes : plus de rupture après remise en stock", !r.b.ruptures.some((x: any) => x.id === "mangue") && mock.tables.produits.find((p: any) => p.id === "mangue").rupture_depuis === null);
+r = await call("admin-alertes", "GET", undefined, A); ck("alertes : plus de rupture après remise en stock", !r.b.ruptures.some((x: any) => x.id === "mangue") && offreMangue().est_disponible === true);
 await call("admin-produits", "POST", { id: "mangue", name: "Mangue", price: 300, category: "fruits", disponible: false, actif: true }, A);
 ck("admin-produits renseigne rupture_depuis", !!mock.tables.produits.find((p: any) => p.id === "mangue").rupture_depuis);
 await call("admin-produits", "POST", { id: "mangue", name: "Mangue", price: 300, category: "fruits", disponible: true, actif: true }, A);

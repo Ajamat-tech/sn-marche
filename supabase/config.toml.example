@@ -4,6 +4,12 @@
 verify_jwt = false
 [functions.commande]
 verify_jwt = false
+[functions.commande-marketplace]
+verify_jwt = false
+[functions.client-compte]
+verify_jwt = false
+[functions.paiement-verifier]
+verify_jwt = false
 [functions.vendeur-login]
 verify_jwt = false
 [functions.vendeur-commandes]

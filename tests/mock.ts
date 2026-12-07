@@ -1,37 +1,273 @@
-export let tables: Record<string, any[]> = { commandes: [], login_attempts: [], produits: [], parametres: [{cle:"frais_zone_a",valeur:1000},{cle:"frais_zone_b",valeur:1500}], acces: [], comptes: [], journal: [] };
-export const reset = (seed: any[]) => { tables = { commandes: [], login_attempts: [], produits: seed.map(p => ({ disponible: true, actif: true, ...p })), parametres: [{cle:"frais_zone_a",valeur:1000},{cle:"frais_zone_b",valeur:1500}], acces: [], comptes: [], journal: [] }; };
-const pk: Record<string,string> = { commandes: "id", produits: "id", parametres: "cle", acces: "role", login_attempts: "id", comptes: "id", journal: "id" };
+const BOUTIQUE_ID = "360bce3b-d8e8-492f-a76e-be92deb44d5e";
+
+const boutique = () => ({
+  id: BOUTIQUE_ID,
+  slug: "maison-casa",
+  nom_public: "Maison Casa",
+  quartier: "Sicap",
+  whatsapp: "221781234567",
+  wave_link: "https://pay.wave.com/m/maison-casa",
+  om_numero: "770000000",
+  statut: "active",
+  est_boutique_proprietaire: true,
+  accepte_commandes: true,
+  ouverte: true,
+  message_fermeture: "",
+  horaire_debut: "00:00",
+  horaire_fin: "23:59",
+  jours_fermes: [],
+  modes_livraison: ["plateforme", "boutique"],
+  frais_zone_a: 1000,
+  frais_zone_b: 1500,
+  ordre: 1,
+  plan_code: "standard",
+  organisation_id: "11111111-1111-4111-8111-111111111111",
+});
+
+const offres = (produits: any[]) => produits.map((p) => ({
+  id: crypto.randomUUID(),
+  boutique_id: BOUTIQUE_ID,
+  produit_id: p.id,
+  prix_xof: p.price,
+  prix_promotionnel_xof: null,
+  gestion_stock: true,
+  stock_disponible: 100,
+  est_disponible: true,
+  statut: "active",
+}));
+
+const initial = (produits: any[] = []) => ({
+  boutiques: [boutique()],
+  plans_boutiques: [{ code: "standard", nom: "Standard", commission_pct: 10, prix_mensuel_xof: 0 }],
+  offres_boutique: offres(produits),
+  produits,
+  commandes: [],
+  commandes_principales: [],
+  sous_commandes: [],
+  sous_commande_lignes: [],
+  sous_commande_evenements: [],
+  paiements: [],
+  profils: [],
+  adresses_clients: [],
+  stocks_mouvements: [],
+  parametres: [{ cle: "frais_zone_a", valeur: 1000 }, { cle: "frais_zone_b", valeur: 1500 }],
+  acces: [],
+  comptes: [],
+  journal: [],
+  login_attempts: [],
+});
+
+export let tables: Record<string, any[]> = initial();
+export const reset = (seed: any[]) => {
+  tables = initial(seed.map((p) => ({ disponible: true, actif: true, ...p })));
+};
+
+const pk: Record<string, string> = {
+  boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
+  commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
+  sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
+  stocks_mouvements: "id", parametres: "cle", acces: "role", login_attempts: "id",
+  comptes: "id", journal: "id",
+};
 let seq = 0;
 class Q {
-  op = "select"; payload: any; filters: ((r:any)=>boolean)[] = []; opts: any = {}; _order: any; _limit = 1e9; _res: any; opt2: any;
+  op = "select"; payload: any; filters: ((r: any) => boolean)[] = []; opts: any = {}; _order: any; _limit = 1e9; _res: any; _single = false;
   constructor(public t: string) {}
   select(_c?: string, o?: any) { if (this.op === "select") this.opts = o ?? {}; return this; }
-  insert(p: any) { const r: any = { created_at: new Date().toISOString(), ...(this.t === "commandes" ? { statut: "nouvelle" } : {}), ...p };
-    if (this.t === "comptes" || this.t === "journal") r.id = this.t === "comptes" ? "uuid-" + (++seq) : ++seq;
-    if (this.t === "comptes" && tables.comptes.some(x => x.login === r.login)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+  insert(p: any) {
+    const r: any = { created_at: new Date().toISOString(), ...(this.t === "commandes" ? { statut: "nouvelle" } : {}), ...p };
+    if (this.t === "comptes") r.id = "uuid-" + (++seq);
+    if (this.t === "journal") r.id = ++seq;
+    if (this.t !== "comptes" && this.t !== "journal" && !r.id && pk[this.t] === "id") r.id = crypto.randomUUID();
+    if (this.t === "comptes" && tables.comptes.some((x) => x.login === r.login)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t === "comptes") { r.actif ??= true; r.derniere_connexion ??= null; }
-    if (tables[this.t].some(x => pk[this.t] !== "id" || this.t !== "login_attempts" ? x[pk[this.t]] === r[pk[this.t]] && this.t !== "login_attempts" : false)) this._res = { error: { code: "23505", message: "dup" } };
-    else { tables[this.t].push(r); this._res = { data: [{ ...r }], error: null }; } return this; }
-  upsert(p: any, o: any) { const rows = Array.isArray(p) ? p : [p]; const k = pk[this.t];
+    if (this.t !== "login_attempts" && pk[this.t] && tables[this.t].some((x) => x[pk[this.t]] === r[pk[this.t]])) {
+      this._res = { error: { code: "23505", message: "dup" } };
+    } else {
+      tables[this.t].push(r); this._res = { data: [{ ...r }], error: null };
+    }
+    return this;
+  }
+  upsert(p: any, _o: any) {
+    const rows = Array.isArray(p) ? p : [p]; const k = pk[this.t];
     for (const r of rows) {
-      if (this.t === "produits" && tables.produits.some(x => x.name === r.name && x.id !== r.id)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
-      const i = tables[this.t].findIndex(x => x[k] === r[k]); if (i >= 0) Object.assign(tables[this.t][i], r); else tables[this.t].push({ ...r });
-    } this._res = { error: null }; return this; }
+      if (this.t === "produits" && tables.produits.some((x) => x.name === r.name && x.id !== r.id)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+      const i = tables[this.t].findIndex((x) => x[k] === r[k]);
+      if (i >= 0) Object.assign(tables[this.t][i], r); else tables[this.t].push({ ...r });
+    }
+    this._res = { error: null }; return this;
+  }
   update(p: any) { this.op = "update"; this.payload = p; return this; }
   delete() { this.op = "delete"; return this; }
-  eq(k: string, v: any) { this.filters.push(r => r[k] === v); return this; }
-  gte(k: string, v: any) { this.filters.push(r => r[k] >= v); return this; }
+  eq(k: string, v: any) { this.filters.push((r) => r[k] === v); return this; }
+  neq(k: string, v: any) { this.filters.push((r) => r[k] !== v); return this; }
+  in(k: string, v: any[]) { this.filters.push((r) => v.includes(r[k])); return this; }
+  gte(k: string, v: any) { this.filters.push((r) => r[k] >= v); return this; }
+  lte(k: string, v: any) { this.filters.push((r) => r[k] <= v); return this; }
+  or(expr: string) {
+    const parts = expr.split(",");
+    this.filters.push((r) => parts.some((part) => {
+      const [k, op, v] = part.split(".");
+      if (op === "eq") return String(r[k]) === v;
+      if (op === "neq") return String(r[k]) !== v;
+      return false;
+    }));
+    return this;
+  }
   order(k: string, o: any) { this._order = [k, o?.ascending !== false]; return this; }
   limit(n: number) { this._limit = n; return this; }
+  maybeSingle() { this._single = true; this._limit = 1; return this; }
+  single() { this._single = true; this._limit = 1; return this; }
   then(res: any, rej?: any) { return Promise.resolve(this.run()).then(res, rej); }
   run() {
     if (this._res) return this._res;
-    const m = tables[this.t].filter(r => this.filters.every(f => f(r)));
-    if (this.op === "update") { m.forEach(r => Object.assign(r, this.payload)); return { data: m.map(r => ({ ...r })), error: null }; }
-    if (this.op === "delete") { tables[this.t] = tables[this.t].filter(r => !m.includes(r)); return { error: null }; }
+    const m = tables[this.t].filter((r) => this.filters.every((f) => f(r)));
+    if (this.op === "update") { m.forEach((r) => Object.assign(r, this.payload)); return { data: m.map((r) => ({ ...r })), error: null }; }
+    if (this.op === "delete") { tables[this.t] = tables[this.t].filter((r) => !m.includes(r)); return { error: null }; }
     if (this.opts.count) return { count: m.length, error: null };
-    let out = [...m]; if (this._order) { const [k, asc] = this._order; out.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (asc ? 1 : -1)); }
-    return { data: out.slice(0, this._limit).map(r => ({ ...r })), error: null };
+    let out = [...m];
+    if (this._order) { const [k, asc] = this._order; out.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (asc ? 1 : -1)); }
+    out = out.slice(0, this._limit);
+    if (this._single) return { data: out[0] ?? null, error: null };
+    return { data: out.map((r) => ({ ...r })), error: null };
   }
 }
-export const createClient = () => ({ from: (t: string) => new Q(t) });
+const rpcCreerCommande = (p: any) => {
+  const existante = tables.commandes_principales.find((c) => c.cle_idempotence === p.cle_idempotence);
+  if (existante) {
+    if (existante.client_user_id !== p.client_user_id) return { data: null, error: { message: "CLE_UTILISEE" } };
+    return {
+      data: {
+        deja: true, reference: existante.reference, total: existante.total_commande_xof,
+        sous_commandes: tables.sous_commandes
+          .filter((s) => s.commande_principale_id === existante.id)
+          .map((s) => ({ reference: s.reference, boutique_id: s.boutique_id, total: s.total_a_payer_xof })),
+      },
+      error: null,
+    };
+  }
+  const maintenant = new Date().toISOString();
+  const cp: any = {
+    id: crypto.randomUUID(),
+    reference: "MC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase(),
+    client_user_id: p.client_user_id,
+    client_nom: p.client_nom,
+    client_telephone: p.client_telephone,
+    adresse_livraison: p.adresse_livraison,
+    ville_livraison: p.ville_livraison ?? null,
+    instructions_livraison: p.instructions_livraison ?? null,
+    latitude: p.latitude ?? null,
+    longitude: p.longitude ?? null,
+    cle_idempotence: p.cle_idempotence,
+    sous_total_produits_xof: 0,
+    total_livraison_xof: 0,
+    total_commande_xof: 0,
+    total_remises_xof: 0,
+    created_at: maintenant,
+  };
+  tables.commandes_principales.push(cp);
+
+  const sorties: any[] = [];
+  let totalBrut = 0, totalLivraison = 0, totalCommande = 0;
+  const vues = new Set<string>();
+  for (const raw of p.sous_commandes) {
+    const bq = tables.boutiques.find((b) => b.id === raw.boutique_id);
+    if (!bq || bq.statut !== "active" || !bq.accepte_commandes) return { data: null, error: { message: "BOUTIQUE_INDISPONIBLE" } };
+    if (vues.has(raw.boutique_id)) return { data: null, error: { message: "BOUTIQUE_EN_DOUBLE" } };
+    vues.add(raw.boutique_id);
+    const modes = Array.isArray(bq.modes_livraison) ? bq.modes_livraison : [];
+    if (!raw.mode_livraison || !modes.includes(raw.mode_livraison)) return { data: null, error: { message: "MODE_LIVRAISON_INVALIDE" } };
+    const frais = Number(raw.frais_livraison_xof ?? 0);
+    if (!Number.isInteger(frais) || frais < 0) return { data: null, error: { message: "FRAIS_INVALIDES" } };
+
+    const sc: any = {
+      id: crypto.randomUUID(),
+      reference: "SMC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase(),
+      commande_principale_id: cp.id,
+      boutique_id: bq.id,
+      statut: "nouvelle",
+      paiement_statut: "en_attente",
+      mode_livraison: raw.mode_livraison,
+      frais_livraison_beneficiaire: frais > 0 ? raw.mode_livraison : null,
+      frais_livraison_xof: frais,
+      sous_total_brut_xof: 0,
+      remise_boutique_xof: 0,
+      remise_plateforme_xof: 0,
+      montant_produits_xof: 0,
+      base_commission_xof: 0,
+      total_a_payer_xof: frais,
+      plan_code_snapshot: bq.plan_code ?? "standard",
+      commission_pct_snapshot: 0,
+      devise: "XOF",
+      created_at: maintenant,
+      updated_at: maintenant,
+    };
+    tables.sous_commandes.push(sc);
+    let sousTotal = 0;
+    for (const ligne of raw.lignes) {
+      const offre = tables.offres_boutique.find((o) => o.id === ligne.offre_id);
+      if (!offre || offre.boutique_id !== bq.id) return { data: null, error: { message: "OFFRE_INCONNUE" } };
+      const prod = tables.produits.find((x) => x.id === offre.produit_id);
+      if (!prod || prod.actif !== true) return { data: null, error: { message: "OFFRE_INCONNUE" } };
+      if (offre.statut !== "active" || offre.est_disponible !== true) return { data: null, error: { message: "INDISPONIBLE" } };
+      const prix = Number(offre.prix_promotionnel_xof ?? offre.prix_xof);
+      if (ligne.prix_attendu !== undefined && ligne.prix_attendu !== null && ligne.prix_attendu !== prix) {
+        return { data: null, error: { message: "PRIX_MODIFIES" } };
+      }
+      if (offre.gestion_stock === true) {
+        if (Number(offre.stock_disponible ?? 0) < ligne.quantite) return { data: null, error: { message: "STOCK_INSUFFISANT" } };
+        const avant = Number(offre.stock_disponible);
+        offre.stock_disponible = avant - ligne.quantite;
+        offre.updated_at = maintenant;
+        tables.stocks_mouvements.push({ id: crypto.randomUUID(), offre_id: offre.id, type_mouvement: "reservation", variation: -ligne.quantite, stock_avant: avant, stock_apres: offre.stock_disponible, motif: "Commande client", reference_type: "sous_commande", reference_id: sc.id, created_at: maintenant });
+      }
+      tables.sous_commande_lignes.push({
+        id: crypto.randomUUID(), sous_commande_id: sc.id, offre_id: offre.id, produit_id: prod.id,
+        nom_produit_snapshot: prod.name, sku_snapshot: offre.sku_boutique ?? prod.id,
+        prix_unitaire_xof: prix, quantite: ligne.quantite,
+        remise_boutique_xof: 0, remise_plateforme_xof: 0, created_at: maintenant,
+      });
+      sousTotal += prix * ligne.quantite;
+    }
+    sc.sous_total_brut_xof = sousTotal;
+    sc.montant_produits_xof = sousTotal;
+    sc.base_commission_xof = sousTotal;
+    sc.total_a_payer_xof = sousTotal + frais;
+    if (raw.paiement) {
+      tables.paiements.push({
+        id: crypto.randomUUID(), sous_commande_id: sc.id, nature: "produits", beneficiaire_type: "boutique",
+        beneficiaire_organisation_id: bq.organisation_id, mode_paiement: raw.paiement.mode,
+        prestataire: raw.paiement.mode, reference_prestataire: raw.paiement.reference ? String(raw.paiement.reference).toUpperCase() : null,
+        cle_idempotence: `cmd:${sc.id}:produits`, montant_xof: sousTotal, devise: "XOF", statut: "initie",
+        metadata: {}, created_at: maintenant, updated_at: maintenant,
+      });
+    }
+    tables.sous_commande_evenements.push({
+      id: crypto.randomUUID(), sous_commande_id: sc.id, acteur_user_id: p.client_user_id, acteur_type: "client",
+      evenement: "creation", ancien_statut: null, nouveau_statut: "nouvelle",
+      details: { mode_livraison: raw.mode_livraison, total: sc.total_a_payer_xof }, created_at: maintenant,
+    });
+    totalBrut += sousTotal; totalLivraison += frais; totalCommande += sc.total_a_payer_xof;
+    sorties.push({ reference: sc.reference, boutique_id: bq.id, total: sc.total_a_payer_xof });
+  }
+  cp.sous_total_produits_xof = totalBrut;
+  cp.total_livraison_xof = totalLivraison;
+  cp.total_commande_xof = totalCommande;
+  return { data: { deja: false, reference: cp.reference, total: totalCommande, sous_commandes: sorties }, error: null };
+};
+
+export const createClient = () => ({
+  from: (t: string) => new Q(t),
+  auth: {
+    getUser: async (token: string) => {
+      const id = token.startsWith("client:") ? token.slice(7) : "";
+      return id
+        ? { data: { user: { id } }, error: null }
+        : { data: { user: null }, error: { message: "jeton invalide" } };
+    },
+  },
+  rpc: async (nom: string, params: any) => {
+    if (nom === "creer_commande_marketplace") return rpcCreerCommande(params.p);
+    return { data: null, error: { message: "rpc inconnue" } };
+  },
+});

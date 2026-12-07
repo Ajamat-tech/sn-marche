@@ -34,7 +34,25 @@ header img {
   filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5));
 }
 
-.track-link { margin-left: auto; color: white; text-decoration: none; font-weight: 600; font-size: 0.9em; }
+.account-link {
+  margin-left: auto;
+  color: white;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 20px;
+  padding: 0.35em 0.8em;
+  font-family: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.account-link:hover { background: rgba(0, 0, 0, 0.32); }
+
+.track-link { margin-left: 0.4em; color: white; text-decoration: none; font-weight: 600; font-size: 0.9em; }
 
 /* === HERO === */
 .hero {
@@ -492,6 +510,263 @@ form textarea:focus {
 .modal-actions .cancel:hover {
   background-color: #c05e17;
 }
+[hidden] { display: none !important; }
+
+.account-modal {
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+}
+
+.account-close {
+  position: absolute;
+  top: 0.6em;
+  right: 0.7em;
+  border: none;
+  background: transparent;
+  color: #8a5a00;
+  font-size: 1.5em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.15em 0.35em;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 0.5em;
+  margin-bottom: 1em;
+}
+
+.auth-tabs button {
+  flex: 1;
+  padding: 0.55em;
+  border: none;
+  border-radius: 8px;
+  background: #f0f0f0;
+  color: #542000;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-tabs button.active {
+  background: #F7931A;
+  color: white;
+}
+
+.auth-help {
+  margin-top: 0.7em;
+  color: #777;
+  font-size: 0.85em;
+}
+
+.auth-message {
+  margin-top: 0.8em;
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #b71c1c;
+  font-size: 0.9em;
+}
+
+.account-hello {
+  font-size: 1.05em;
+  margin-bottom: 0.3em;
+}
+
+.account-phone {
+  color: #666;
+  margin-bottom: 0.6em;
+}
+
+.account-help {
+  color: #777;
+  font-size: 0.9em;
+}
+
+.account-section {
+  margin-top: 1em;
+  padding-top: 0.9em;
+  border-top: 1px solid #f0e6d8;
+}
+
+.account-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+
+.account-section-head h3 {
+  font-size: 0.95em;
+  margin: 0;
+  color: #542000;
+}
+
+.account-link-btn {
+  border: 0;
+  background: transparent;
+  color: #d97b0a;
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.2em 0.1em;
+}
+
+.account-link-btn:hover {
+  text-decoration: underline;
+}
+
+.account-link-btn.danger {
+  color: #b71c1c;
+}
+
+.account-orders,
+.account-addresses {
+  display: grid;
+  gap: 0.6em;
+  margin-top: 0.6em;
+}
+
+.account-empty {
+  color: #888;
+  font-size: 0.88em;
+  margin: 0.2em 0;
+}
+
+.account-order {
+  border: 1px solid #f0e6d8;
+  border-radius: 10px;
+  padding: 0.7em;
+  background: #fffdf9;
+}
+
+.account-order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.9em;
+}
+
+.account-order-meta {
+  color: #777;
+  font-size: 0.8em;
+  margin: 0.25em 0 0.5em;
+}
+
+.account-status {
+  font-size: 0.72em;
+  font-weight: 700;
+  padding: 0.2em 0.5em;
+  border-radius: 999px;
+  background: #eee;
+  color: #555;
+  white-space: nowrap;
+}
+
+.account-status.nouvelle { background: #fff3cd; color: #8a5a00; }
+.account-status.preparation { background: #e3f2fd; color: #1565c0; }
+.account-status.livraison { background: #ede7f6; color: #5e35b1; }
+.account-status.livree { background: #e8f5e9; color: #2e7d32; }
+.account-status.annulee { background: #fdecea; color: #b71c1c; }
+
+.account-suborder {
+  border-top: 1px dashed #eee;
+  padding-top: 0.45em;
+  margin-top: 0.45em;
+  font-size: 0.86em;
+}
+
+.account-suborder ul {
+  list-style: none;
+  margin: 0.3em 0;
+  padding: 0;
+}
+
+.account-suborder li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  color: #555;
+}
+
+.account-subtotal {
+  text-align: right;
+  font-weight: 700;
+  color: #542000;
+  margin: 0.2em 0 0;
+}
+
+.account-payment {
+  display: inline-block;
+  margin-top: 0.25em;
+  font-size: 0.78em;
+  color: #8a5a00;
+}
+
+.account-order-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 0.5em;
+  font-size: 0.82em;
+  font-weight: 600;
+  color: #d97b0a;
+  text-decoration: none;
+}
+
+.account-address {
+  border: 1px solid #f0e6d8;
+  border-radius: 10px;
+  padding: 0.6em 0.7em;
+  background: #fffdf9;
+  font-size: 0.88em;
+}
+
+.account-address p {
+  margin: 0.2em 0;
+}
+
+.account-address-meta {
+  color: #777;
+  font-size: 0.85em;
+}
+
+.account-badge {
+  margin-left: 0.4em;
+  font-size: 0.68em;
+  font-weight: 700;
+  color: #2e7d32;
+  background: #e8f5e9;
+  padding: 0.15em 0.4em;
+  border-radius: 999px;
+}
+
+.account-address-actions {
+  display: flex;
+  gap: 0.8em;
+  margin-top: 0.35em;
+}
+
+.account-address-form {
+  margin-top: 0.7em;
+  padding: 0.7em;
+  border: 1px solid #f0e6d8;
+  border-radius: 10px;
+  background: #fffdf9;
+}
+
+.account-address-form label {
+  margin-top: 0.5em;
+}
+
+.account-address-form label:first-child {
+  margin-top: 0;
+}
+
 .qr-modal-content {
   text-align: center;
   max-width: 420px;
@@ -554,6 +829,10 @@ form textarea:focus {
   header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .account-link {
+    margin-left: 0;
   }
 
   .item img {

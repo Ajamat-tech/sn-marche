@@ -7,6 +7,14 @@ const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
 let deliveryFee = DELIVERY_FEES["Zone A"];
 
+// Boutique marketplace active (offres et frais par boutique).
+let boutiqueMarketplace = null;
+const SESSION_KEY = "client_session";
+let sessionClient = null;
+let modeAuth = "connexion";
+let adressesClient = [];
+let espaceClientEnCours = false;
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -222,15 +230,40 @@ function boutiqueOuverteOuAlerte() {
 
 function appliquerCatalogue(data) {
   if (!data || !Array.isArray(data.produits)) return;
-  if (data.boutique) boutique = data.boutique;
-  if (data.frais) {
-    DELIVERY_FEES["Zone A"] = data.frais.A;
-    DELIVERY_FEES["Zone B"] = data.frais.B;
+  const boutiques = Array.isArray(data.boutiques) ? data.boutiques : [];
+  boutiqueMarketplace = boutiques.find(b => b && b.est_boutique_proprietaire) || boutiques[0] || null;
+  if (boutiqueMarketplace) {
+    boutique = {
+      ouvert_maintenant: boutiqueMarketplace.ouvert_maintenant,
+      message: boutiqueMarketplace.message_fermeture || "",
+      debut: boutiqueMarketplace.horaire_debut || "08:00",
+      fin: boutiqueMarketplace.horaire_fin || "21:00"
+    };
+  } else if (data.boutique) {
+    boutique = data.boutique;
   }
-  produits = data.produits.filter(p => p.kind !== "pack")
-    .map(p => ({ name: p.name, price: p.price, category: p.category, img: p.img, disponible: p.disponible !== false }));
-  packs = data.produits.filter(p => p.kind === "pack")
-    .map(p => ({ id: p.id, name: p.name, price: p.price, products: p.contenu || [], img: p.img, disponible: p.disponible !== false }));
+  const frais = boutiqueMarketplace?.frais || data.frais;
+  if (frais) {
+    DELIVERY_FEES["Zone A"] = frais.A;
+    DELIVERY_FEES["Zone B"] = frais.B;
+  }
+  const normaliser = p => ({
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    category: p.category,
+    img: p.img,
+    disponible: p.disponible !== false,
+    offre_id: p.offre_id || null,
+    boutique_id: p.boutique_id || null,
+    offres: Array.isArray(p.offres) ? p.offres : []
+  });
+  produits = data.produits.filter(p => p.kind !== "pack").map(normaliser);
+  packs = data.produits.filter(p => p.kind === "pack").map(p => ({
+    ...normaliser(p),
+    products: p.contenu || []
+  }));
+  enrichirPanier();
   rafraichirCatalogue();
 }
 
@@ -257,6 +290,32 @@ async function chargerCatalogue() {
     console.warn("Catalogue serveur indisponible, utilisation du cache local:", e);
     try { appliquerCatalogue(JSON.parse(localStorage.getItem("catalogue_cache") || "null")); } catch (e2) { /* catalogue par défaut */ }
   }
+}
+
+function offrePourArticle(article) {
+  if (!article) return null;
+  const liste = Array.isArray(article.offres) ? article.offres : [];
+  const trouvee = liste.find(o => o && o.offre_id && o.boutique_id);
+  if (trouvee) return trouvee;
+  if (article.offre_id && article.boutique_id) {
+    return { offre_id: article.offre_id, boutique_id: article.boutique_id };
+  }
+  return null;
+}
+
+function enrichirPanier() {
+  let modifie = false;
+  panier.forEach(item => {
+    if (item.offre_id && item.boutique_id) return;
+    const fiche = produits.find(p => p.name === item.name) || packs.find(p => p.name === item.name);
+    const offre = offrePourArticle(fiche);
+    if (offre) {
+      item.offre_id = offre.offre_id;
+      item.boutique_id = offre.boutique_id;
+      modifie = true;
+    }
+  });
+  if (modifie) saveCartToStorage();
 }
 
 function estIndisponible(nom) {
@@ -297,11 +356,19 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
     showToast(`${nom} est actuellement indisponible`, "warning");
     return;
   }
-  const index = panier.findIndex(p => p.name === nom);
+  const fiche = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
+  const offre = offrePourArticle(fiche);
+  const index = panier.findIndex(p => offre ? p.offre_id === offre.offre_id : p.name === nom);
   if (index !== -1) {
     panier[index].quantity += quantite;
   } else {
-    panier.push({ name: nom, price: prix, quantity: quantite });
+    panier.push({
+      name: nom,
+      price: prix,
+      quantity: quantite,
+      offre_id: offre?.offre_id || null,
+      boutique_id: offre?.boutique_id || null
+    });
   }
   saveCartToStorage();
   updateCartDisplay();
@@ -432,7 +499,13 @@ function restoreCartFromStorage() {
           Number.isFinite(item.price) &&
           Number.isFinite(item.quantity) &&
           item.quantity > 0
-        )
+        ).map(item => ({
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          offre_id: typeof item.offre_id === "string" ? item.offre_id : null,
+          boutique_id: typeof item.boutique_id === "string" ? item.boutique_id : null
+        }))
       : [];
   } catch (e) {
     console.error("Erreur de restauration du panier:", e);
@@ -764,6 +837,531 @@ function renderFilters(produits) {
   });
 }
 
+
+// === COMPTE CLIENT (marketplace) ===
+function lireSessionClient() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (!s || typeof s.access_token !== "string" || typeof s.refresh_token !== "string") return null;
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
+function ecrireSessionClient(session) {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch (e) { /* stockage indisponible */ }
+}
+
+function fusionnerSessionSession(data, precedent = null) {
+  const expiresIn = Number(data.expires_in);
+  const expiresAt = Number.isFinite(expiresIn) && expiresIn > 0
+    ? Date.now() + Math.max(30, expiresIn - 60) * 1000
+    : (precedent && precedent.expires_at) || null;
+  return {
+    ...(precedent || {}),
+    ...data,
+    client: data.client || (precedent && precedent.client) || null,
+    expires_at: expiresAt
+  };
+}
+
+function appliquerSessionClient(session, remplacerChamps = false) {
+  sessionClient = session;
+  ecrireSessionClient(session);
+  updateAccountUI();
+  if (session && session.client) preremplirClient(remplacerChamps);
+}
+
+function clientConnecte() {
+  return Boolean(sessionClient && sessionClient.access_token);
+}
+
+function deconnecterClient(silencieux = false) {
+  sessionClient = null;
+  adressesClient = [];
+  ecrireSessionClient(null);
+  updateAccountUI();
+  if (!silencieux) showToast("Vous êtes déconnecté", "info");
+}
+
+function updateAccountUI() {
+  const connecte = Boolean(sessionClient && sessionClient.access_token);
+  const label = document.getElementById("accountLabel");
+  if (label) {
+    const prenom = connecte && sessionClient.client && sessionClient.client.nom
+      ? String(sessionClient.client.nom).trim().split(/\s+/)[0]
+      : "";
+    label.textContent = connecte ? (prenom || "Mon compte") : "Compte";
+  }
+  const deconnecte = document.getElementById("accountLoggedOut");
+  const connecteBloc = document.getElementById("accountLoggedIn");
+  if (deconnecte) deconnecte.hidden = connecte;
+  if (connecteBloc) connecteBloc.hidden = !connecte;
+  const nomEl = document.getElementById("accountName");
+  const telEl = document.getElementById("accountPhone");
+  if (nomEl) nomEl.textContent = connecte && sessionClient.client ? (sessionClient.client.nom || "") : "";
+  if (telEl) telEl.textContent = connecte && sessionClient.client ? (sessionClient.client.tel || "") : "";
+}
+
+function preremplirClient(forcer = false) {
+  if (!sessionClient || !sessionClient.client) return;
+  const nom = document.getElementById("clientName");
+  const tel = document.getElementById("clientPhone");
+  if (nom && sessionClient.client.nom && (forcer || !nom.value.trim())) nom.value = sessionClient.client.nom;
+  if (tel && sessionClient.client.tel && (forcer || !tel.value.trim())) tel.value = sessionClient.client.tel;
+}
+
+function afficherMessageAuth(message) {
+  const el = document.getElementById("authMessage");
+  if (!el) return;
+  el.textContent = message || "";
+  el.hidden = !message;
+}
+
+function setModeAuth(mode) {
+  modeAuth = mode === "inscription" ? "inscription" : "connexion";
+  const inscription = modeAuth === "inscription";
+  const nom = document.getElementById("authName");
+  const nomLabel = document.getElementById("authNameLabel");
+  const mdp = document.getElementById("authPassword");
+  const submit = document.getElementById("authSubmit");
+  const aide = document.getElementById("authHelp");
+  const tabC = document.getElementById("authTabConnexion");
+  const tabI = document.getElementById("authTabInscription");
+  if (nom) { nom.hidden = !inscription; nom.required = inscription; }
+  if (nomLabel) nomLabel.hidden = !inscription;
+  if (mdp) mdp.autocomplete = inscription ? "new-password" : "current-password";
+  if (submit) submit.textContent = inscription ? "Créer mon compte" : "Se connecter";
+  if (aide) aide.textContent = inscription
+    ? "6 caractères minimum. Aucun SMS n'est envoyé."
+    : "Entrez votre numéro et votre mot de passe.";
+  if (tabC) { tabC.classList.toggle("active", !inscription); tabC.setAttribute("aria-selected", String(!inscription)); }
+  if (tabI) { tabI.classList.toggle("active", inscription); tabI.setAttribute("aria-selected", String(inscription)); }
+  afficherMessageAuth("");
+}
+
+function ouvrirCompte(mode = "connexion") {
+  setModeAuth(mode);
+  updateAccountUI();
+  const modal = document.getElementById("accountModal");
+  if (modal) modal.classList.add("active");
+  if (clientConnecte()) chargerEspaceClient();
+  setTimeout(() => {
+    const champ = document.getElementById(modeAuth === "inscription" ? "authName" : "authPhone");
+    if (champ) champ.focus();
+  }, 50);
+}
+
+function fermerCompte() {
+  const modal = document.getElementById("accountModal");
+  if (modal) modal.classList.remove("active");
+}
+
+async function appelClientCompte(body = null, jeton = null, methode = "POST", requete = "") {
+  if (!API_ENABLED) return { ok: false, status: 0, data: { error: "Service indisponible" } };
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    const headers = {};
+    if (body) headers["Content-Type"] = "application/json";
+    if (jeton) headers.Authorization = `Bearer ${jeton}`;
+    const r = await fetch(`${API_URL}/client-compte${requete}`, {
+      method: methode,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { error: "Connexion impossible. Vérifiez votre réseau." } };
+  }
+}
+
+async function connexionClient(tel, motDePasse) {
+  const res = await appelClientCompte({ action: "connexion", tel, mot_de_passe: motDePasse });
+  if (!res.ok || !res.data.access_token) {
+    return { ok: false, message: res.data.error || "Connexion impossible", code: res.data.code };
+  }
+  appliquerSessionClient(fusionnerSessionSession(res.data), true);
+  return { ok: true };
+}
+
+async function inscriptionClient(nom, tel, motDePasse) {
+  const res = await appelClientCompte({ action: "inscription", nom, tel, mot_de_passe: motDePasse });
+  if (!res.ok || !res.data.access_token) {
+    return { ok: false, message: res.data.error || "Inscription impossible", code: res.data.code };
+  }
+  appliquerSessionClient(fusionnerSessionSession(res.data), true);
+  return { ok: true };
+}
+
+async function rafraichirSessionClient() {
+  if (!sessionClient || !sessionClient.refresh_token) return false;
+  const res = await appelClientCompte({ action: "rafraichir", refresh_token: sessionClient.refresh_token });
+  if (!res.ok || !res.data.access_token) {
+    deconnecterClient(true);
+    return false;
+  }
+  sessionClient = fusionnerSessionSession(res.data, sessionClient);
+  ecrireSessionClient(sessionClient);
+  updateAccountUI();
+  return true;
+}
+
+async function obtenirJetonClient() {
+  if (!sessionClient) return null;
+  const expiration = Number(sessionClient.expires_at) || 0;
+  if (expiration - Date.now() > 30000) return sessionClient.access_token;
+  if (await rafraichirSessionClient()) return sessionClient.access_token;
+  return null;
+}
+
+async function verifierSessionClient() {
+  if (!sessionClient) return;
+  const res = await appelClientCompte(null, sessionClient.access_token, "GET");
+  if (res.ok && res.data && res.data.client) {
+    sessionClient = { ...sessionClient, client: res.data.client };
+    ecrireSessionClient(sessionClient);
+    updateAccountUI();
+    preremplirClient();
+    return;
+  }
+  if (res.status === 401) {
+    if (!(await rafraichirSessionClient())) deconnecterClient(true);
+  }
+}
+
+function formaterFcfa(montant) {
+  return Number(montant || 0).toLocaleString("fr-FR") + " FCFA";
+}
+
+function libelleStatut(statut) {
+  const libelles = {
+    nouvelle: "Reçue",
+    preparation: "En préparation",
+    livraison: "En livraison",
+    livree: "Livrée",
+    annulee: "Annulée"
+  };
+  return libelles[statut] || "Reçue";
+}
+
+function libellePaiement(statut) {
+  if (statut === "confirme") return "";
+  if (statut === "echec") return "Paiement refusé";
+  if (statut === "annule") return "Paiement annulé";
+  return "Paiement à vérifier";
+}
+
+function dateCourte(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function renderAccountOrders(commandes) {
+  const el = document.getElementById("accountOrders");
+  if (!el) return;
+  if (!Array.isArray(commandes) || commandes.length === 0) {
+    el.innerHTML = '<p class="account-empty">Aucune commande pour le moment.</p>';
+    return;
+  }
+  el.innerHTML = commandes.map(c => {
+    const sous = (c.sous_commandes || []).map(sc => {
+      const articles = (sc.articles || []).map(a =>
+        `<li><span>${escapeHtml(a.nom)}</span><span>x${escapeHtml(a.quantite)}</span></li>`
+      ).join("");
+      const paiement = libellePaiement(sc.paiement_statut);
+      return `<div class="account-suborder">
+        <div><strong>${escapeHtml(sc.boutique || "Boutique")}</strong> <span class="account-status ${escapeHtml(sc.statut)}">${libelleStatut(sc.statut)}</span></div>
+        <ul>${articles}</ul>
+        <p class="account-subtotal">${formaterFcfa(sc.total)}</p>
+        ${paiement ? `<span class="account-payment"><i class="fa-solid fa-clock"></i> ${paiement}</span>` : ""}
+      </div>`;
+    }).join("");
+    return `<article class="account-order">
+      <div class="account-order-head"><strong>${escapeHtml(c.reference)}</strong><span class="account-status ${escapeHtml(c.statut)}">${libelleStatut(c.statut)}</span></div>
+      <p class="account-order-meta">${dateCourte(c.date)} · ${formaterFcfa(c.total)}</p>
+      ${sous}
+      <a class="account-order-link" href="suivi.html?id=${encodeURIComponent(c.reference)}">Suivre cette commande <i class="fa-solid fa-arrow-right"></i></a>
+    </article>`;
+  }).join("");
+}
+
+function renderAccountAddresses(adresses) {
+  const el = document.getElementById("accountAddresses");
+  if (!el) return;
+  adressesClient = Array.isArray(adresses) ? adresses : [];
+  if (adressesClient.length === 0) {
+    el.innerHTML = '<p class="account-empty">Aucune adresse enregistrée.</p>';
+    return;
+  }
+  el.innerHTML = adressesClient.map(a => `<div class="account-address">
+    <div><strong>${escapeHtml(a.libelle || "Adresse")}</strong>${a.principale ? '<span class="account-badge">Principale</span>' : ""}</div>
+    <p>${escapeHtml(a.adresse)}</p>
+    ${a.ville ? `<p class="account-address-meta">${escapeHtml(a.ville)}</p>` : ""}
+    <div class="account-address-actions">
+      <button type="button" class="account-link-btn" data-address-use="${escapeHtml(a.id)}">Utiliser</button>
+      <button type="button" class="account-link-btn danger" data-address-delete="${escapeHtml(a.id)}">Supprimer</button>
+    </div>
+  </div>`).join("");
+}
+
+function afficherMessageAdresse(message) {
+  const el = document.getElementById("accountAddressMessage");
+  if (!el) return;
+  el.textContent = message || "";
+  el.hidden = !message;
+}
+
+async function chargerEspaceClient(forcer = false) {
+  if (!clientConnecte() || espaceClientEnCours) return;
+  espaceClientEnCours = true;
+  const ordersEl = document.getElementById("accountOrders");
+  if (ordersEl && forcer) ordersEl.innerHTML = '<p class="account-empty">Chargement…</p>';
+  try {
+    const jeton = await obtenirJetonClient();
+    if (!jeton) {
+      if (ordersEl) ordersEl.innerHTML = '<p class="account-empty">Session expirée. Reconnectez-vous.</p>';
+      return;
+    }
+    const res = await appelClientCompte(null, jeton, "GET", "?commandes=1");
+    if (res.status === 401) {
+      deconnecterClient(true);
+      return;
+    }
+    if (!res.ok) {
+      if (ordersEl) ordersEl.innerHTML = '<p class="account-empty">Impossible de charger vos commandes.</p>';
+      return;
+    }
+    if (res.data.client) {
+      sessionClient = { ...sessionClient, client: res.data.client };
+      ecrireSessionClient(sessionClient);
+      updateAccountUI();
+    }
+    renderAccountAddresses(res.data.adresses || []);
+    renderAccountOrders(res.data.commandes || []);
+  } finally {
+    espaceClientEnCours = false;
+  }
+}
+
+async function enregistrerAdresseClient(e) {
+  e.preventDefault();
+  const adresse = document.getElementById("addressText")?.value.trim() || "";
+  if (adresse.length < 5) {
+    afficherMessageAdresse("Adresse trop courte.");
+    return;
+  }
+  const jeton = await obtenirJetonClient();
+  if (!jeton) {
+    afficherMessageAdresse("Session expirée. Reconnectez-vous.");
+    return;
+  }
+  const bouton = e.target.querySelector('button[type="submit"]');
+  if (bouton) bouton.disabled = true;
+  afficherMessageAdresse("");
+  const res = await appelClientCompte({
+    action: "adresse_enregistrer",
+    libelle: document.getElementById("addressLibelle")?.value.trim() || "",
+    adresse,
+    ville: document.getElementById("addressVille")?.value.trim() || "",
+    instructions: document.getElementById("addressInstructions")?.value.trim() || "",
+    principale: adressesClient.length === 0
+  }, jeton);
+  if (bouton) bouton.disabled = false;
+  if (!res.ok) {
+    afficherMessageAdresse(res.data.error || "Enregistrement impossible.");
+    return;
+  }
+  const form = document.getElementById("accountAddressForm");
+  if (form) { form.reset(); form.hidden = true; }
+  showToast("Adresse enregistrée");
+  await chargerEspaceClient(true);
+}
+
+async function supprimerAdresseClient(id) {
+  if (!id || !window.confirm("Supprimer cette adresse ?")) return;
+  const jeton = await obtenirJetonClient();
+  if (!jeton) return;
+  const res = await appelClientCompte({ action: "adresse_supprimer", id }, jeton);
+  if (!res.ok) {
+    showToast(res.data.error || "Suppression impossible", "error");
+    return;
+  }
+  showToast("Adresse supprimée", "info");
+  await chargerEspaceClient(true);
+}
+
+async function soumettreAuth(e) {
+  e.preventDefault();
+  const tel = document.getElementById("authPhone")?.value.trim();
+  const mdp = document.getElementById("authPassword")?.value || "";
+  const nom = document.getElementById("authName")?.value.trim() || "";
+  if (!tel || !mdp) { afficherMessageAuth("Numéro et mot de passe requis."); return; }
+  if (modeAuth === "inscription" && nom.length < 2) { afficherMessageAuth("Indiquez votre nom complet."); return; }
+  const bouton = document.getElementById("authSubmit");
+  if (bouton) bouton.disabled = true;
+  afficherMessageAuth("");
+  const res = modeAuth === "inscription"
+    ? await inscriptionClient(nom, tel, mdp)
+    : await connexionClient(tel, mdp);
+  if (bouton) bouton.disabled = false;
+  if (!res.ok) {
+    if (res.code === "connexion_requise") setModeAuth("connexion");
+    afficherMessageAuth(res.message);
+    return;
+  }
+  const mdpEl = document.getElementById("authPassword");
+  if (mdpEl) mdpEl.value = "";
+  fermerCompte();
+  showToast(sessionClient && sessionClient.client ? `Bienvenue ${sessionClient.client.nom || ""}` : "Connexion réussie");
+}
+
+// === MARKETPLACE ===
+function marketplaceDisponible() {
+  return Boolean(API_ENABLED && boutiqueMarketplace && boutiqueMarketplace.id) &&
+    panier.length > 0 &&
+    panier.every(item => item.offre_id && item.boutique_id);
+}
+
+function modeLivraisonMarketplace() {
+  const modes = boutiqueMarketplace && Array.isArray(boutiqueMarketplace.modes_livraison)
+    ? boutiqueMarketplace.modes_livraison
+    : [];
+  return modes.includes("plateforme") ? "plateforme" : (modes[0] || "plateforme");
+}
+
+function construirePayloadMarketplace(commande) {
+  const groupes = new Map();
+  panier.forEach(item => {
+    if (!item.offre_id || !item.boutique_id) return;
+    if (!groupes.has(item.boutique_id)) groupes.set(item.boutique_id, []);
+    groupes.get(item.boutique_id).push({
+      offre_id: item.offre_id,
+      quantite: item.quantity,
+      prix_attendu: item.price
+    });
+  });
+  const lat = Number.parseFloat(commande.lat);
+  const lng = Number.parseFloat(commande.lng);
+  return {
+    adresse: commande.adresse,
+    ville: "",
+    instructions: "",
+    heure: commande.heure,
+    lat: Number.isFinite(lat) ? lat : null,
+    lng: Number.isFinite(lng) ? lng : null,
+    cle_idempotence: commande.id,
+    sous_commandes: [...groupes.entries()].map(([boutique_id, lignes]) => ({
+      boutique_id,
+      mode_livraison: modeLivraisonMarketplace(),
+      lignes,
+      paiement: paiementDeclare
+        ? { mode: paiementDeclare.mode, reference: paiementDeclare.ref }
+        : null
+    }))
+  };
+}
+
+async function envoyerCommandeMarketplace(payload, jeton = null) {
+  const token = jeton || await obtenirJetonClient();
+  if (!token) return { refusee: true, code: "connexion_requise", message: "Connectez-vous pour commander" };
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    const r = await fetch(`${API_URL}/commande-marketplace`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) return { ok: true, ...data };
+    if (r.status >= 400 && r.status < 500) {
+      return { refusee: true, code: data.code, message: data.error || "Commande refusée" };
+    }
+    return { echec: true };
+  } catch (e) {
+    console.error("Erreur API marketplace:", e);
+    return { echec: true };
+  }
+}
+
+function construireMessageMarketplace(commande) {
+  const date = new Date(commande.date).toLocaleDateString("fr-FR");
+  return `*NOUVELLE COMMANDE MARKETPLACE - Maison Casa*\n\n` +
+    `*Commande n° :* ${commande.id}\n` +
+    `*Date :* ${date}\n` +
+    `*Client :* ${commande.nom}\n` +
+    `*Téléphone :* ${commande.tel}\n` +
+    `*Adresse :* ${commande.adresse}\n` +
+    `*Heure souhaitée :* ${commande.heure}\n\n` +
+    `*Contenu de la commande :*\n` +
+    commande.panier.map(p => `  - ${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
+    `\n\n*Sous-total :* ${commande.sousTotal} FCFA` +
+    `\n*Livraison :* ${commande.fraisLivraison} FCFA` +
+    `\n*TOTAL :* ${commande.total} FCFA` +
+    (commande.paiement ? `\n*Paiement :* ${commande.paiement.mode}, référence ${commande.paiement.ref}` : "");
+}
+
+async function finaliserCommandeMarketplace(commande) {
+  if (!clientConnecte()) {
+    ouvrirCompte("connexion");
+    showToast("Connectez-vous pour finaliser votre commande", "info");
+    return;
+  }
+  const submitBtn = document.querySelector("#orderForm button[type=submit]");
+  if (submitBtn) submitBtn.disabled = true;
+  const onglet = window.open("", "_blank");
+  if (onglet) onglet.opener = null;
+  const jeton = await obtenirJetonClient();
+  if (!jeton) {
+    if (onglet) onglet.close();
+    if (submitBtn) submitBtn.disabled = false;
+    ouvrirCompte("connexion");
+    showToast("Votre session a expiré. Reconnectez-vous.", "warning");
+    return;
+  }
+  const payload = construirePayloadMarketplace(commande);
+  const res = await envoyerCommandeMarketplace(payload, jeton);
+  if (submitBtn) submitBtn.disabled = false;
+
+  if (res.refusee) {
+    if (onglet) onglet.close();
+    showToast(res.message, "error");
+    if (res.code === "connexion_requise") ouvrirCompte("connexion");
+    if (["prix_modifies", "frais_modifies", "indisponible", "article_inconnu", "boutique_fermee", "stock_insuffisant"].includes(res.code)) {
+      await chargerCatalogue();
+      retirerArticlesIndisponibles();
+    }
+    return;
+  }
+  if (res.echec) {
+    ajouterEnAttente({ ...commande, marketplace: true, payload });
+  } else {
+    if (res.reference) commande.id = res.reference;
+    if (res.total) {
+      commande.total = res.total;
+      const fraisServeur = res.total - commande.sousTotal;
+      if (fraisServeur >= 0) commande.fraisLivraison = fraisServeur;
+    }
+    commande.statut = "nouvelle";
+    commande.mode = "marketplace";
+    commande.sousCommandes = res.sous_commandes || [];
+  }
+  const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(construireMessageMarketplace(commande))}`;
+  if (onglet) onglet.location.href = waUrl; else window.location.href = waUrl;
+  terminerCommande(commande, !res.echec);
+}
+
 // === GESTION DU FORMULAIRE DE COMMANDE ===
 async function handleOrderSubmit(e) {
   e.preventDefault();
@@ -837,6 +1435,12 @@ async function handleOrderSubmit(e) {
     paiement: paiementValide ? { mode: paiementValide.mode, ref: paiementValide.ref } : null
   };
 
+  // Marketplace : la commande est rattachée au compte client et validée par le serveur.
+  if (marketplaceDisponible()) {
+    finaliserCommandeMarketplace(commande);
+    return;
+  }
+
   const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
   // Mode local (sans serveur) : copie dans le navigateur pour tester l'espace vendeur
@@ -892,13 +1496,22 @@ async function synchroniserEnAttente() {
   try {
     for (const c of liste) {
       if (Date.now() - new Date(c.date).getTime() > 24 * 3600 * 1000) { ecrireAttente(lireAttente().filter(x => x.id !== c.id)); continue; }
-      const res = await envoyerCommande(c);
+      const res = c.marketplace
+        ? (c.payload ? await envoyerCommandeMarketplace(c.payload) : { echec: true })
+        : await envoyerCommande(c);
       if (res.echec) break; // toujours hors ligne : on réessaiera
+      if (res.refusee && res.code === "connexion_requise") break;
       ecrireAttente(lireAttente().filter(x => x.id !== c.id));
       if (res.ok) {
-        showToast(`Commande ${c.id} enregistrée`, "success");
+        const reference = res.reference || c.id;
+        showToast(`Commande ${reference} enregistrée`, "success");
         const idEl = document.getElementById("orderDoneId");
-        if (idEl && idEl.textContent === c.id) marquerEnregistree(true);
+        if (idEl && idEl.textContent === c.id) {
+          idEl.textContent = reference;
+          const lien = document.getElementById("orderDoneLink");
+          if (lien) lien.href = `suivi.html?id=${encodeURIComponent(reference)}`;
+          marquerEnregistree(true);
+        }
       } else {
         showToast(`Commande ${c.id} refusée par le serveur : ${res.message}. Contactez la boutique par WhatsApp.`, "error");
       }
@@ -1037,7 +1650,12 @@ function confirmerPaiementWave() {
 // === INITIALISATION ===
 document.addEventListener("DOMContentLoaded", () => {
   console.log("Maison Casa initialisé");
-  
+
+  sessionClient = lireSessionClient();
+  updateAccountUI();
+  preremplirClient();
+  if (sessionClient) verifierSessionClient();
+
   const paymentHint = document.getElementById("paymentHint");
   if (paymentHint) {
     paymentHint.textContent = WAVE_PAYMENT_LINK
@@ -1053,6 +1671,7 @@ document.addEventListener("DOMContentLoaded", () => {
   chargerCatalogue();
   synchroniserEnAttente();
   restoreCartFromStorage();
+  enrichirPanier();
   geolocateUser();
   fermerPanier();
   
@@ -1117,6 +1736,60 @@ document.addEventListener("DOMContentLoaded", () => {
   if (orderForm) {
     orderForm.addEventListener("submit", handleOrderSubmit);
   }
+
+  // Compte client
+  const accountBtn = document.getElementById("accountBtn");
+  if (accountBtn) accountBtn.addEventListener("click", () => ouvrirCompte("connexion"));
+  const authForm = document.getElementById("authForm");
+  if (authForm) authForm.addEventListener("submit", soumettreAuth);
+  const authTabConnexion = document.getElementById("authTabConnexion");
+  if (authTabConnexion) authTabConnexion.addEventListener("click", () => setModeAuth("connexion"));
+  const authTabInscription = document.getElementById("authTabInscription");
+  if (authTabInscription) authTabInscription.addEventListener("click", () => setModeAuth("inscription"));
+  const accountClose = document.getElementById("accountClose");
+  if (accountClose) accountClose.addEventListener("click", fermerCompte);
+  const accountCloseBottom = document.getElementById("accountCloseBottom");
+  if (accountCloseBottom) accountCloseBottom.addEventListener("click", fermerCompte);
+  const accountLogout = document.getElementById("accountLogout");
+  if (accountLogout) accountLogout.addEventListener("click", () => { deconnecterClient(); fermerCompte(); });
+
+  const accountOrdersRefresh = document.getElementById("accountOrdersRefresh");
+  if (accountOrdersRefresh) accountOrdersRefresh.addEventListener("click", () => chargerEspaceClient(true));
+
+  const accountAddressAdd = document.getElementById("accountAddressAdd");
+  if (accountAddressAdd) accountAddressAdd.addEventListener("click", () => {
+    const form = document.getElementById("accountAddressForm");
+    if (!form) return;
+    form.hidden = !form.hidden;
+    if (!form.hidden) document.getElementById("addressText")?.focus();
+  });
+  const accountAddressCancel = document.getElementById("accountAddressCancel");
+  if (accountAddressCancel) accountAddressCancel.addEventListener("click", () => {
+    const form = document.getElementById("accountAddressForm");
+    if (form) { form.reset(); form.hidden = true; }
+    afficherMessageAdresse("");
+  });
+  const accountAddressForm = document.getElementById("accountAddressForm");
+  if (accountAddressForm) accountAddressForm.addEventListener("submit", enregistrerAdresseClient);
+  const accountAddresses = document.getElementById("accountAddresses");
+  if (accountAddresses) accountAddresses.addEventListener("click", (e) => {
+    const use = e.target.closest("[data-address-use]");
+    if (use) {
+      const adresse = adressesClient.find(a => a.id === use.dataset.addressUse);
+      const champ = document.getElementById("clientAddress");
+      if (adresse && champ) {
+        champ.value = [adresse.adresse, adresse.ville, adresse.instructions].filter(Boolean).join(" · ");
+        champ.dataset.auto = "0";
+        fermerCompte();
+        champ.focus();
+        champ.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("Adresse ajoutée au formulaire", "info");
+      }
+      return;
+    }
+    const del = e.target.closest("[data-address-delete]");
+    if (del) supprimerAdresseClient(del.dataset.addressDelete);
+  });
   
   // Bouton Orange Money
   const omBtn = document.getElementById("orangeMoneyBtn");

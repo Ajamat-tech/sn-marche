@@ -38,7 +38,7 @@ export function makeLogin(espace: "vendeur" | "admin") {
       const h = await hashPin(pin, c?.pin_salt ?? "inconnu");
       const ok = c && c.actif && h === c.pin_hash && (espace === "vendeur" ? ["staff", "admin"].includes(c.role) : c.role === "admin");
       if (ok) {
-        acteur = { sub: c.id, nom: c.nom, role: c.role };
+        acteur = { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
         await db.from("comptes").update({ derniere_connexion: new Date().toISOString() }).eq("id", c.id);
       }
     } else if (espace === "admin") {
@@ -55,6 +55,6 @@ export function makeLogin(espace: "vendeur" | "admin") {
     }
     await db.from("login_attempts").delete().eq("ip", cle);
     await journaliser(db, acteur, "connexion", "session", null);
-    return json({ token: await signActeur(acteur), nom: acteur.nom, role: acteur.role });
+    return json({ token: await signActeur(acteur), nom: acteur.nom, role: acteur.role, boutique_id: acteur.boutique_id ?? null });
   };
 }

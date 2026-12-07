@@ -1,135 +1,1265 @@
--- Maison Casa : schéma Supabase
--- À exécuter une fois dans Supabase > SQL Editor.
+-- Baseline complète Maison Casa (schéma public).
+-- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
+-- Générée le 2026-12-07T20:41:17+00:00.
+-- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
-create table if not exists public.commandes (
-  id              text primary key,
-  created_at      timestamptz not null default now(),
-  nom             text not null,
-  tel             text not null,
-  adresse         text not null,
-  heure           text not null,
-  lat             double precision,
-  lng             double precision,
-  panier          jsonb not null,
-  sous_total      integer not null check (sous_total > 0),
-  frais_livraison integer not null check (frais_livraison >= 0),
-  total           integer not null check (total > 0),
-  statut          text not null default 'nouvelle'
-                  check (statut in ('nouvelle','preparation','livraison','livree','annulee')),
-  ip              text
+begin;
+
+create schema if not exists public;
+set search_path = public, pg_catalog;
+
+-- Séquences non portées par une colonne identity
+create sequence public."login_attempts_id_seq"
+    as bigint
+    increment by 1
+    minvalue 1
+    maxvalue 9223372036854775807
+    start with 1
+    cache 1
+    no cycle;
+
+-- Tables
+create table public."abonnements_boutiques" (
+    "id" uuid default gen_random_uuid() not null,
+    "boutique_id" uuid not null,
+    "plan_code" text not null,
+    "statut" text default 'actif'::text not null,
+    "prix_mensuel_snapshot_xof" integer not null,
+    "commission_pct_snapshot" numeric(5,2) not null,
+    "periode_debut" date not null,
+    "periode_fin" date,
+    "mode_renouvellement" text default 'manuel'::text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
 );
 
-create index if not exists commandes_created_idx on public.commandes (created_at desc);
-create index if not exists commandes_statut_idx  on public.commandes (statut);
-create index if not exists commandes_ip_idx      on public.commandes (ip, created_at desc);
-
-create table if not exists public.login_attempts (
-  id         bigserial primary key,
-  ip         text not null,
-  created_at timestamptz not null default now()
-);
-create index if not exists login_attempts_ip_idx on public.login_attempts (ip, created_at desc);
-
--- Sécurité : RLS activée SANS aucune politique.
--- Le navigateur (clé anon) ne peut donc rien lire ni écrire directement.
--- Seules les Edge Functions (clé service_role, côté serveur) accèdent aux données.
-alter table public.commandes      enable row level security;
-alter table public.login_attempts enable row level security;
-
--- =====================================================================
--- Version 2 : catalogue, paramètres, accès (PIN modifiables)
--- =====================================================================
-
-create table if not exists public.produits (
-  id          text primary key,
-  name        text not null unique,
-  price       integer not null check (price > 0),
-  category    text not null,
-  img         text not null default 'images/placeholder.png',
-  kind        text not null default 'produit' check (kind in ('produit','pack')),
-  contenu     jsonb,                              -- composition d'un pack : [{"name":"Bœuf","qty":1}]
-  disponible  boolean not null default true,      -- false = en rupture (visible mais non commandable)
-  actif       boolean not null default true,      -- false = archivé (invisible pour les clients)
-  sort        integer not null default 0,
-  updated_at  timestamptz not null default now()
-);
-create index if not exists produits_actif_idx on public.produits (actif, kind, sort);
-
-create table if not exists public.parametres (
-  cle    text primary key,
-  valeur jsonb not null
-);
-insert into public.parametres (cle, valeur) values ('frais_zone_a', '1000'), ('frais_zone_b', '1500')
-on conflict (cle) do nothing;
-
--- PIN modifiables depuis l'espace admin (sinon, secrets d'environnement du premier déploiement)
-create table if not exists public.acces (
-  role       text primary key check (role in ('vendeur','admin')),
-  salt       text not null,
-  hash       text not null,
-  updated_at timestamptz not null default now()
+create table public."acces" (
+    "role" text not null,
+    "salt" text not null,
+    "hash" text not null,
+    "updated_at" timestamp with time zone default now() not null
 );
 
-alter table public.produits   enable row level security;
-alter table public.parametres enable row level security;
-alter table public.acces      enable row level security;
-
--- =====================================================================
--- Version 3 : motif d'annulation, durée de rupture, réglages de la boutique
--- =====================================================================
-alter table public.commandes add column if not exists motif_annulation text;
-alter table public.produits  add column if not exists rupture_depuis timestamptz;
-
--- Réglages (valeurs par défaut si absents) :
---   boutique_ouverte (true/false), message_fermeture ("..."), horaire_debut ("08:00"),
---   horaire_fin ("21:00"), jours_fermes ([0..6], 0 = dimanche)
-insert into public.parametres (cle, valeur) values
-  ('boutique_ouverte', 'true'), ('message_fermeture', '""'),
-  ('horaire_debut', '"08:00"'), ('horaire_fin', '"21:00"'), ('jours_fermes', '[]')
-on conflict (cle) do nothing;
-
--- =====================================================================
--- Version 4 : mode et référence de paiement déclarés par le client (Wave)
--- =====================================================================
-alter table public.commandes add column if not exists paiement_mode text;   -- ex. 'wave'
-alter table public.commandes add column if not exists paiement_ref  text;   -- référence de transaction Wave
-
--- =====================================================================
--- Version 5 : comptes individuels, rôles, journal d'activité
--- =====================================================================
-create table if not exists public.comptes (
-  id                 uuid primary key default gen_random_uuid(),
-  login              text not null unique check (login ~ '^[a-z0-9._-]{3,30}$'),
-  nom                text not null,
-  -- 'staff' (commandes + stock) et 'admin' sont actifs ; 'partner' et 'livreur' sont réservés pour la suite
-  role               text not null check (role in ('staff','admin','partner','livreur')),
-  pin_salt           text not null,
-  pin_hash           text not null,
-  actif              boolean not null default true,
-  created_at         timestamptz not null default now(),
-  derniere_connexion timestamptz
+create table public."adresses_clients" (
+    "id" uuid default gen_random_uuid() not null,
+    "user_id" uuid not null,
+    "libelle" text,
+    "adresse" text not null,
+    "ville" text,
+    "instructions" text,
+    "lat" double precision,
+    "lng" double precision,
+    "principale" boolean default false not null,
+    "created_at" timestamp with time zone default now() not null
 );
 
-create table if not exists public.journal (
-  id          bigint generated always as identity primary key,
-  created_at  timestamptz not null default now(),
-  acteur_id   text not null,          -- uuid du compte, 'root' (compte principal) ou 'heritage' (ancien PIN partagé)
-  acteur_nom  text not null,
-  acteur_role text not null,
-  action      text not null,          -- ex. commande.statut, stock.modifie, produit.modifie, parametres.modifie, compte.cree, connexion
-  ressource   text not null,
-  ressource_id text,
-  avant       jsonb,
-  apres       jsonb
+create table public."ajustements_commissions" (
+    "id" uuid default gen_random_uuid() not null,
+    "commission_id" uuid not null,
+    "remboursement_id" uuid,
+    "variation_base_xof" integer not null,
+    "variation_commission_xof" integer not null,
+    "motif" text not null,
+    "cle_idempotence" text not null,
+    "created_at" timestamp with time zone default now() not null
 );
-create index if not exists journal_created_idx on public.journal (created_at desc);
 
--- Append-only : aucune modification ni suppression du journal, même avec la clé service_role.
-create or replace function public.journal_interdit() returns trigger language plpgsql as $$
-begin raise exception 'Le journal est en ajout seul'; end $$;
-drop trigger if exists journal_no_update on public.journal;
-create trigger journal_no_update before update or delete on public.journal
-  for each row execute function public.journal_interdit();
+create table public."boutiques" (
+    "id" uuid default gen_random_uuid() not null,
+    "organisation_id" uuid not null,
+    "slug" text not null,
+    "nom_public" text not null,
+    "description" text,
+    "logo_path" text,
+    "telephone_public" text,
+    "email_public" text,
+    "adresse" text,
+    "ville" text,
+    "pays" text default 'SN'::text not null,
+    "statut" text default 'en_attente'::text not null,
+    "est_boutique_proprietaire" boolean default false not null,
+    "plan_code" text default 'starter'::text not null,
+    "modes_livraison" text[] default ARRAY['plateforme'::text, 'boutique'::text] not null,
+    "accepte_commandes" boolean default true not null,
+    "validation_at" timestamp with time zone,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null,
+    "quartier" text,
+    "whatsapp" text,
+    "wave_link" text,
+    "om_numero" text,
+    "ouverte" boolean default true not null,
+    "message_fermeture" text default ''::text not null,
+    "horaire_debut" text default '08:00'::text not null,
+    "horaire_fin" text default '21:00'::text not null,
+    "jours_fermes" jsonb default '[]'::jsonb not null,
+    "frais_zone_a" integer default 1000 not null,
+    "frais_zone_b" integer default 1500 not null,
+    "ordre" integer default 0 not null
+);
 
-alter table public.comptes enable row level security;
-alter table public.journal enable row level security;
+create table public."commande_evenements" (
+    "id" bigint generated always as identity,
+    "commande_id" text not null,
+    "acteur_user_id" uuid,
+    "acteur_role" text not null,
+    "evenement" text not null,
+    "ancien_statut" text,
+    "nouveau_statut" text,
+    "details" jsonb default '{}'::jsonb not null,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."commandes" (
+    "id" text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "nom" text not null,
+    "tel" text not null,
+    "adresse" text not null,
+    "heure" text not null,
+    "lat" double precision,
+    "lng" double precision,
+    "panier" jsonb not null,
+    "sous_total" integer not null,
+    "frais_livraison" integer not null,
+    "total" integer not null,
+    "statut" text default 'nouvelle'::text not null,
+    "ip" text,
+    "motif_annulation" text,
+    "paiement_mode" text,
+    "paiement_ref" text,
+    "boutique_id" uuid
+);
+
+create table public."commandes_principales" (
+    "id" uuid default gen_random_uuid() not null,
+    "reference" text default ('MC-'::text || upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))) not null,
+    "client_user_id" uuid not null,
+    "client_nom" text not null,
+    "client_telephone" text not null,
+    "client_email" text,
+    "adresse_livraison" text not null,
+    "ville_livraison" text,
+    "instructions_livraison" text,
+    "latitude" double precision,
+    "longitude" double precision,
+    "statut" text default 'nouvelle'::text not null,
+    "sous_total_produits_xof" integer default 0 not null,
+    "total_remises_xof" integer default 0 not null,
+    "total_livraison_xof" integer default 0 not null,
+    "total_commande_xof" integer default 0 not null,
+    "devise" text default 'XOF'::text not null,
+    "cle_idempotence" text,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."commissions" (
+    "id" uuid default gen_random_uuid() not null,
+    "sous_commande_id" uuid not null,
+    "boutique_id" uuid not null,
+    "plan_code_snapshot" text not null,
+    "taux_snapshot" numeric(5,2) not null,
+    "base_eligible_xof" integer not null,
+    "montant_commission_xof" integer not null,
+    "statut" text default 'a_regler'::text not null,
+    "echeance_at" timestamp with time zone,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."comptes" (
+    "id" uuid default gen_random_uuid() not null,
+    "login" text not null,
+    "nom" text not null,
+    "role" text not null,
+    "pin_salt" text not null,
+    "pin_hash" text not null,
+    "actif" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null,
+    "derniere_connexion" timestamp with time zone,
+    "auth_user_id" uuid,
+    "boutique_id" uuid
+);
+
+create table public."evaluations" (
+    "id" uuid default gen_random_uuid() not null,
+    "sous_commande_id" uuid not null,
+    "auteur_type" text not null,
+    "auteur_user_id" uuid,
+    "auteur_compte_id" uuid,
+    "auteur_livreur_boutique_id" uuid,
+    "cible_type" text not null,
+    "cible_boutique_id" uuid,
+    "cible_livreur_user_id" uuid,
+    "cible_livreur_boutique_id" uuid,
+    "cible_client_user_id" uuid,
+    "note" smallint not null,
+    "commentaire" text,
+    "visibilite" text default 'public'::text not null,
+    "statut" text default 'publie'::text not null,
+    "motif_masquage" text,
+    "masque_par_compte_id" uuid,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."journal" (
+    "id" bigint generated always as identity,
+    "created_at" timestamp with time zone default now() not null,
+    "acteur_id" text not null,
+    "acteur_nom" text not null,
+    "acteur_role" text not null,
+    "action" text not null,
+    "ressource" text not null,
+    "ressource_id" text,
+    "avant" jsonb,
+    "apres" jsonb,
+    "boutique_id" uuid
+);
+
+create table public."livreurs" (
+    "user_id" uuid not null,
+    "statut" text default 'en_verification'::text not null,
+    "mode_transport" text,
+    "zone_service" text,
+    "document_path" text,
+    "document_verifie_at" timestamp with time zone,
+    "derniere_lat" double precision,
+    "derniere_lng" double precision,
+    "position_at" timestamp with time zone,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."livreurs_boutique" (
+    "id" uuid default gen_random_uuid() not null,
+    "boutique_id" uuid not null,
+    "user_id" uuid,
+    "nom" text not null,
+    "telephone" text not null,
+    "mode_transport" text,
+    "statut" text default 'en_verification'::text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."login_attempts" (
+    "id" bigint default nextval('login_attempts_id_seq'::regclass) not null,
+    "ip" text not null,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."membres_organisation" (
+    "id" uuid default gen_random_uuid() not null,
+    "organisation_id" uuid not null,
+    "user_id" uuid not null,
+    "role" text not null,
+    "actif" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."missions_livraison" (
+    "id" uuid default gen_random_uuid() not null,
+    "commande_id" text not null,
+    "livreur_id" uuid,
+    "statut" text default 'a_affecter'::text not null,
+    "frais_livraison" integer default 0 not null,
+    "code_confirmation_hash" text,
+    "preuve_livraison_path" text,
+    "attribuee_at" timestamp with time zone,
+    "acceptee_at" timestamp with time zone,
+    "retiree_at" timestamp with time zone,
+    "livree_at" timestamp with time zone,
+    "motif_echec" text,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."missions_logistiques" (
+    "id" uuid default gen_random_uuid() not null,
+    "sous_commande_id" uuid not null,
+    "numero_mission" integer default 1 not null,
+    "type_prestataire" text not null,
+    "livreur_plateforme_id" uuid,
+    "livreur_boutique_id" uuid,
+    "statut" text default 'a_affecter'::text not null,
+    "frais_livraison_xof" integer default 0 not null,
+    "code_confirmation_hash" text,
+    "preuve_livraison_path" text,
+    "motif_echec" text,
+    "attribuee_at" timestamp with time zone,
+    "acceptee_at" timestamp with time zone,
+    "retiree_at" timestamp with time zone,
+    "livree_at" timestamp with time zone,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."offres_boutique" (
+    "id" uuid default gen_random_uuid() not null,
+    "boutique_id" uuid not null,
+    "produit_id" text not null,
+    "sku_boutique" text not null,
+    "prix_xof" integer not null,
+    "prix_promotionnel_xof" integer,
+    "gestion_stock" boolean default false not null,
+    "stock_disponible" integer,
+    "est_disponible" boolean default true not null,
+    "statut" text default 'active'::text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."organisations" (
+    "id" uuid default gen_random_uuid() not null,
+    "nom" text not null,
+    "type" text not null,
+    "statut" text default 'en_attente'::text not null,
+    "telephone" text,
+    "email" text,
+    "adresse" text,
+    "ville" text,
+    "pays" text default 'SN'::text not null,
+    "metadata" jsonb default '{}'::jsonb not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."paiements" (
+    "id" uuid default gen_random_uuid() not null,
+    "sous_commande_id" uuid not null,
+    "nature" text not null,
+    "beneficiaire_type" text not null,
+    "beneficiaire_organisation_id" uuid not null,
+    "mode_paiement" text not null,
+    "prestataire" text,
+    "reference_prestataire" text,
+    "cle_idempotence" text not null,
+    "montant_xof" integer not null,
+    "devise" text default 'XOF'::text not null,
+    "statut" text default 'en_attente'::text not null,
+    "encaisse_par_livreur_boutique_id" uuid,
+    "collecte_at" timestamp with time zone,
+    "confirme_par_user_id" uuid,
+    "confirme_at" timestamp with time zone,
+    "metadata" jsonb default '{}'::jsonb not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null,
+    "verifie_par_compte_id" uuid,
+    "verifie_at" timestamp with time zone,
+    "motif_rejet" text
+);
+
+create table public."parametres" (
+    "cle" text not null,
+    "valeur" jsonb not null
+);
+
+create table public."partenaires" (
+    "organisation_id" uuid not null,
+    "type_activite" text,
+    "numero_identification" text,
+    "commission_pct" numeric(5,2) default 0 not null,
+    "delai_preparation_minutes" integer default 30 not null,
+    "validation_at" timestamp with time zone,
+    "notes_internes" text
+);
+
+create table public."plans_boutiques" (
+    "code" text not null,
+    "nom" text not null,
+    "commission_pct" numeric(5,2) not null,
+    "abonnement_mensuel_xof" integer default 0 not null,
+    "devise" text default 'XOF'::text not null,
+    "fonctionnalites" jsonb default '{}'::jsonb not null,
+    "actif" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."plateforme_configuration" (
+    "id" smallint not null,
+    "organisation_operatrice_id" uuid not null,
+    "nom_plateforme" text default 'Maison Casa'::text not null,
+    "devise" text default 'XOF'::text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."produits" (
+    "id" text not null,
+    "name" text not null,
+    "price" integer not null,
+    "category" text not null,
+    "img" text default 'images/placeholder.png'::text not null,
+    "kind" text default 'produit'::text not null,
+    "contenu" jsonb,
+    "disponible" boolean default true not null,
+    "actif" boolean default true not null,
+    "sort" integer default 0 not null,
+    "updated_at" timestamp with time zone default now() not null,
+    "rupture_depuis" timestamp with time zone,
+    "cree_par_boutique_id" uuid
+);
+
+create table public."profils" (
+    "user_id" uuid not null,
+    "type_compte" text default 'client'::text not null,
+    "nom_complet" text,
+    "telephone" text,
+    "avatar_path" text,
+    "actif" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."reglements_commissions" (
+    "id" uuid default gen_random_uuid() not null,
+    "boutique_id" uuid not null,
+    "montant_xof" integer not null,
+    "mode_reglement" text not null,
+    "reference_reglement" text,
+    "statut" text default 'en_attente'::text not null,
+    "recu_at" timestamp with time zone,
+    "verifie_par_user_id" uuid,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."remboursements" (
+    "id" uuid default gen_random_uuid() not null,
+    "paiement_id" uuid not null,
+    "montant_xof" integer not null,
+    "motif" text not null,
+    "statut" text default 'demande'::text not null,
+    "reference_prestataire" text,
+    "demande_par_user_id" uuid,
+    "traite_par_user_id" uuid,
+    "traite_at" timestamp with time zone,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."sous_commande_evenements" (
+    "id" bigint generated always as identity,
+    "sous_commande_id" uuid not null,
+    "acteur_user_id" uuid,
+    "acteur_type" text not null,
+    "evenement" text not null,
+    "ancien_statut" text,
+    "nouveau_statut" text,
+    "details" jsonb default '{}'::jsonb not null,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."sous_commande_lignes" (
+    "id" uuid default gen_random_uuid() not null,
+    "sous_commande_id" uuid not null,
+    "offre_id" uuid not null,
+    "produit_id" text not null,
+    "nom_produit_snapshot" text not null,
+    "sku_snapshot" text not null,
+    "prix_unitaire_xof" integer not null,
+    "quantite" integer not null,
+    "remise_boutique_xof" integer default 0 not null,
+    "remise_plateforme_xof" integer default 0 not null,
+    "montant_brut_xof" integer generated always as ((prix_unitaire_xof * quantite)) stored,
+    "base_commission_xof" integer generated always as (((prix_unitaire_xof * quantite) - remise_boutique_xof)) stored,
+    "montant_client_xof" integer generated always as ((((prix_unitaire_xof * quantite) - remise_boutique_xof) - remise_plateforme_xof)) stored,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."sous_commandes" (
+    "id" uuid default gen_random_uuid() not null,
+    "reference" text default ('SMC-'::text || upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))) not null,
+    "commande_principale_id" uuid not null,
+    "boutique_id" uuid not null,
+    "statut" text default 'nouvelle'::text not null,
+    "paiement_statut" text default 'en_attente'::text not null,
+    "mode_livraison" text,
+    "frais_livraison_beneficiaire" text,
+    "frais_livraison_xof" integer default 0 not null,
+    "sous_total_brut_xof" integer default 0 not null,
+    "remise_boutique_xof" integer default 0 not null,
+    "remise_plateforme_xof" integer default 0 not null,
+    "montant_produits_xof" integer default 0 not null,
+    "base_commission_xof" integer default 0 not null,
+    "total_a_payer_xof" integer default 0 not null,
+    "plan_code_snapshot" text not null,
+    "commission_pct_snapshot" numeric(5,2) not null,
+    "devise" text default 'XOF'::text not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null,
+    "reservation_expire_at" timestamp with time zone
+);
+
+create table public."stocks_mouvements" (
+    "id" uuid default gen_random_uuid() not null,
+    "offre_id" uuid not null,
+    "type_mouvement" text not null,
+    "variation" integer not null,
+    "stock_avant" integer not null,
+    "stock_apres" integer not null,
+    "motif" text,
+    "acteur_user_id" uuid,
+    "reference_type" text,
+    "reference_id" text,
+    "created_at" timestamp with time zone default now() not null
+);
+
+-- Contraintes
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_pkey" PRIMARY KEY (id);
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_commission_pct_snapshot_check" CHECK (commission_pct_snapshot >= 0::numeric AND commission_pct_snapshot <= 100::numeric);
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_mode_renouvellement_check" CHECK (mode_renouvellement = ANY (ARRAY['manuel'::text, 'automatique'::text]));
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_periode_check" CHECK (periode_fin IS NULL OR periode_fin >= periode_debut);
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_prix_mensuel_snapshot_xof_check" CHECK (prix_mensuel_snapshot_xof >= 0);
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'actif'::text, 'expire'::text, 'suspendu'::text, 'annule'::text]));
+alter table public."acces" add constraint "acces_pkey" PRIMARY KEY (role);
+alter table public."acces" add constraint "acces_role_check" CHECK (role = ANY (ARRAY['vendeur'::text, 'admin'::text]));
+alter table public."adresses_clients" add constraint "adresses_clients_pkey" PRIMARY KEY (id);
+alter table public."ajustements_commissions" add constraint "ajustements_commissions_pkey" PRIMARY KEY (id);
+alter table public."ajustements_commissions" add constraint "ajustements_commissions_cle_idempotence_key" UNIQUE (cle_idempotence);
+alter table public."ajustements_commissions" add constraint "ajustements_commissions_variation_base_xof_check" CHECK (variation_base_xof <> 0);
+alter table public."boutiques" add constraint "boutiques_pkey" PRIMARY KEY (id);
+alter table public."boutiques" add constraint "boutiques_slug_key" UNIQUE (slug);
+alter table public."boutiques" add constraint "boutiques_frais_ck" CHECK (frais_zone_a >= 0 AND frais_zone_b >= 0);
+alter table public."boutiques" add constraint "boutiques_modes_livraison_check" CHECK (cardinality(modes_livraison) > 0 AND modes_livraison <@ ARRAY['plateforme'::text, 'boutique'::text]);
+alter table public."boutiques" add constraint "boutiques_statut_check" CHECK (statut = ANY (ARRAY['brouillon'::text, 'en_attente'::text, 'active'::text, 'suspendue'::text, 'refusee'::text, 'archivee'::text]));
+alter table public."boutiques" add constraint "boutiques_wave_ck" CHECK (wave_link IS NULL OR wave_link ~ '^https://pay\.wave\.com/'::text);
+alter table public."boutiques" add constraint "boutiques_whatsapp_ck" CHECK (whatsapp IS NULL OR whatsapp ~ '^[0-9]{8,15}$'::text);
+alter table public."commande_evenements" add constraint "commande_evenements_pkey" PRIMARY KEY (id);
+alter table public."commandes" add constraint "commandes_pkey" PRIMARY KEY (id);
+alter table public."commandes" add constraint "commandes_frais_livraison_check" CHECK (frais_livraison >= 0);
+alter table public."commandes" add constraint "commandes_sous_total_check" CHECK (sous_total > 0);
+alter table public."commandes" add constraint "commandes_statut_check" CHECK (statut = ANY (ARRAY['nouvelle'::text, 'preparation'::text, 'livraison'::text, 'livree'::text, 'annulee'::text]));
+alter table public."commandes" add constraint "commandes_total_check" CHECK (total > 0);
+alter table public."commandes_principales" add constraint "commandes_principales_pkey" PRIMARY KEY (id);
+alter table public."commandes_principales" add constraint "commandes_principales_cle_idempotence_key" UNIQUE (cle_idempotence);
+alter table public."commandes_principales" add constraint "commandes_principales_reference_key" UNIQUE (reference);
+alter table public."commandes_principales" add constraint "commandes_principales_devise_check" CHECK (devise = 'XOF'::text);
+alter table public."commandes_principales" add constraint "commandes_principales_latitude_check" CHECK (latitude IS NULL OR latitude >= '-90'::integer::double precision AND latitude <= 90::double precision);
+alter table public."commandes_principales" add constraint "commandes_principales_longitude_check" CHECK (longitude IS NULL OR longitude >= '-180'::integer::double precision AND longitude <= 180::double precision);
+alter table public."commandes_principales" add constraint "commandes_principales_sous_total_produits_xof_check" CHECK (sous_total_produits_xof >= 0);
+alter table public."commandes_principales" add constraint "commandes_principales_statut_check" CHECK (statut = ANY (ARRAY['nouvelle'::text, 'en_traitement'::text, 'partiellement_terminee'::text, 'terminee'::text, 'annulee'::text]));
+alter table public."commandes_principales" add constraint "commandes_principales_total_commande_xof_check" CHECK (total_commande_xof >= 0);
+alter table public."commandes_principales" add constraint "commandes_principales_total_livraison_xof_check" CHECK (total_livraison_xof >= 0);
+alter table public."commandes_principales" add constraint "commandes_principales_total_remises_xof_check" CHECK (total_remises_xof >= 0);
+alter table public."commissions" add constraint "commissions_pkey" PRIMARY KEY (id);
+alter table public."commissions" add constraint "commissions_sous_commande_id_key" UNIQUE (sous_commande_id);
+alter table public."commissions" add constraint "commissions_base_eligible_xof_check" CHECK (base_eligible_xof >= 0);
+alter table public."commissions" add constraint "commissions_calcul_ck" CHECK (montant_commission_xof::numeric = round(base_eligible_xof::numeric * taux_snapshot / 100.0));
+alter table public."commissions" add constraint "commissions_montant_commission_xof_check" CHECK (montant_commission_xof >= 0);
+alter table public."commissions" add constraint "commissions_statut_check" CHECK (statut = ANY (ARRAY['a_calculer'::text, 'a_regler'::text, 'partiellement_reglee'::text, 'reglee'::text, 'contestee'::text, 'annulee'::text]));
+alter table public."commissions" add constraint "commissions_taux_snapshot_check" CHECK (taux_snapshot >= 0::numeric AND taux_snapshot <= 100::numeric);
+alter table public."comptes" add constraint "comptes_pkey" PRIMARY KEY (id);
+alter table public."comptes" add constraint "comptes_login_key" UNIQUE (login);
+alter table public."comptes" add constraint "comptes_login_check" CHECK (login ~ '^[a-z0-9._-]{3,30}$'::text);
+alter table public."comptes" add constraint "comptes_role_check" CHECK (role = ANY (ARRAY['staff'::text, 'admin'::text, 'partner'::text, 'livreur'::text]));
+alter table public."evaluations" add constraint "evaluations_pkey" PRIMARY KEY (id);
+alter table public."evaluations" add constraint "evaluations_unique" UNIQUE (sous_commande_id, auteur_type, cible_type);
+alter table public."evaluations" add constraint "evaluations_auteur_ck" CHECK (auteur_type = 'client'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_plateforme'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'boutique'::text AND auteur_compte_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_boutique'::text AND auteur_livreur_boutique_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_compte_id IS NULL);
+alter table public."evaluations" add constraint "evaluations_auteur_type_check" CHECK (auteur_type = ANY (ARRAY['client'::text, 'boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text]));
+alter table public."evaluations" add constraint "evaluations_cible_ck" CHECK (cible_type = 'boutique'::text AND cible_boutique_id IS NOT NULL AND cible_livreur_user_id IS NULL AND cible_livreur_boutique_id IS NULL AND cible_client_user_id IS NULL OR cible_type = 'livreur_plateforme'::text AND cible_livreur_user_id IS NOT NULL AND cible_boutique_id IS NULL AND cible_livreur_boutique_id IS NULL AND cible_client_user_id IS NULL OR cible_type = 'livreur_boutique'::text AND cible_livreur_boutique_id IS NOT NULL AND cible_boutique_id IS NULL AND cible_livreur_user_id IS NULL AND cible_client_user_id IS NULL OR cible_type = 'client'::text AND cible_client_user_id IS NOT NULL AND cible_boutique_id IS NULL AND cible_livreur_user_id IS NULL AND cible_livreur_boutique_id IS NULL);
+alter table public."evaluations" add constraint "evaluations_cible_type_check" CHECK (cible_type = ANY (ARRAY['boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text, 'client'::text]));
+alter table public."evaluations" add constraint "evaluations_commentaire_check" CHECK (commentaire IS NULL OR char_length(commentaire) <= 500);
+alter table public."evaluations" add constraint "evaluations_note_check" CHECK (note >= 1 AND note <= 5);
+alter table public."evaluations" add constraint "evaluations_paires_ck" CHECK (auteur_type = 'client'::text AND (cible_type = ANY (ARRAY['boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text])) OR (auteur_type = ANY (ARRAY['boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text])) AND cible_type = 'client'::text);
+alter table public."evaluations" add constraint "evaluations_statut_check" CHECK (statut = ANY (ARRAY['publie'::text, 'masque'::text]));
+alter table public."evaluations" add constraint "evaluations_visibilite_check" CHECK (visibilite = ANY (ARRAY['public'::text, 'prive'::text]));
+alter table public."evaluations" add constraint "evaluations_visibilite_ck" CHECK (cible_type <> 'client'::text OR visibilite = 'prive'::text);
+alter table public."journal" add constraint "journal_pkey" PRIMARY KEY (id);
+alter table public."livreurs" add constraint "livreurs_pkey" PRIMARY KEY (user_id);
+alter table public."livreurs" add constraint "livreurs_statut_check" CHECK (statut = ANY (ARRAY['en_verification'::text, 'actif'::text, 'indisponible'::text, 'suspendu'::text]));
+alter table public."livreurs_boutique" add constraint "livreurs_boutique_pkey" PRIMARY KEY (id);
+alter table public."livreurs_boutique" add constraint "livreurs_boutique_store_user_unique" UNIQUE (boutique_id, user_id);
+alter table public."livreurs_boutique" add constraint "livreurs_boutique_statut_check" CHECK (statut = ANY (ARRAY['en_verification'::text, 'actif'::text, 'indisponible'::text, 'suspendu'::text, 'archive'::text]));
+alter table public."login_attempts" add constraint "login_attempts_pkey" PRIMARY KEY (id);
+alter table public."membres_organisation" add constraint "membres_organisation_pkey" PRIMARY KEY (id);
+alter table public."membres_organisation" add constraint "membres_organisation_organisation_id_user_id_key" UNIQUE (organisation_id, user_id);
+alter table public."membres_organisation" add constraint "membres_organisation_role_check" CHECK (role = ANY (ARRAY['proprietaire'::text, 'gerant'::text, 'operateur'::text, 'stock_manager'::text, 'support'::text, 'logistique'::text, 'superviseur'::text, 'comptable'::text]));
+alter table public."missions_livraison" add constraint "missions_livraison_pkey" PRIMARY KEY (id);
+alter table public."missions_livraison" add constraint "missions_livraison_frais_livraison_check" CHECK (frais_livraison >= 0);
+alter table public."missions_livraison" add constraint "missions_livraison_statut_check" CHECK (statut = ANY (ARRAY['a_affecter'::text, 'proposee'::text, 'acceptee'::text, 'retrait_effectue'::text, 'en_route'::text, 'livree'::text, 'echec'::text, 'annulee'::text]));
+alter table public."missions_logistiques" add constraint "missions_logistiques_pkey" PRIMARY KEY (id);
+alter table public."missions_logistiques" add constraint "missions_logistiques_numero_unique" UNIQUE (sous_commande_id, numero_mission);
+alter table public."missions_logistiques" add constraint "missions_logistiques_courier_mode_check" CHECK (type_prestataire = 'plateforme'::text AND livreur_boutique_id IS NULL OR type_prestataire = 'boutique'::text AND livreur_plateforme_id IS NULL);
+alter table public."missions_logistiques" add constraint "missions_logistiques_frais_livraison_xof_check" CHECK (frais_livraison_xof >= 0);
+alter table public."missions_logistiques" add constraint "missions_logistiques_numero_mission_check" CHECK (numero_mission > 0);
+alter table public."missions_logistiques" add constraint "missions_logistiques_statut_check" CHECK (statut = ANY (ARRAY['a_affecter'::text, 'proposee'::text, 'acceptee'::text, 'retrait_effectue'::text, 'en_route'::text, 'livree'::text, 'echec'::text, 'annulee'::text]));
+alter table public."missions_logistiques" add constraint "missions_logistiques_type_prestataire_check" CHECK (type_prestataire = ANY (ARRAY['plateforme'::text, 'boutique'::text]));
+alter table public."offres_boutique" add constraint "offres_boutique_pkey" PRIMARY KEY (id);
+alter table public."offres_boutique" add constraint "offres_boutique_boutique_sku_unique" UNIQUE (boutique_id, sku_boutique);
+alter table public."offres_boutique" add constraint "offres_boutique_check" CHECK (prix_promotionnel_xof IS NULL OR prix_promotionnel_xof > 0 AND prix_promotionnel_xof < prix_xof);
+alter table public."offres_boutique" add constraint "offres_boutique_prix_xof_check" CHECK (prix_xof > 0);
+alter table public."offres_boutique" add constraint "offres_boutique_statut_check" CHECK (statut = ANY (ARRAY['brouillon'::text, 'active'::text, 'suspendue'::text, 'archivee'::text]));
+alter table public."offres_boutique" add constraint "offres_boutique_stock_check" CHECK (gestion_stock = false AND stock_disponible IS NULL OR gestion_stock = true AND stock_disponible IS NOT NULL AND stock_disponible >= 0);
+alter table public."organisations" add constraint "organisations_pkey" PRIMARY KEY (id);
+alter table public."organisations" add constraint "organisations_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'actif'::text, 'suspendu'::text, 'refuse'::text, 'archive'::text]));
+alter table public."organisations" add constraint "organisations_type_check" CHECK (type = ANY (ARRAY['partenaire'::text, 'interne'::text]));
+alter table public."paiements" add constraint "paiements_pkey" PRIMARY KEY (id);
+alter table public."paiements" add constraint "paiements_cle_idempotence_key" UNIQUE (cle_idempotence);
+alter table public."paiements" add constraint "paiements_beneficiaire_type_check" CHECK (beneficiaire_type = ANY (ARRAY['boutique'::text, 'plateforme'::text]));
+alter table public."paiements" add constraint "paiements_cod_store_courier_only" CHECK (mode_paiement = 'especes_livraison'::text AND beneficiaire_type = 'boutique'::text AND encaisse_par_livreur_boutique_id IS NOT NULL OR mode_paiement <> 'especes_livraison'::text AND encaisse_par_livreur_boutique_id IS NULL);
+alter table public."paiements" add constraint "paiements_confirmation_check" CHECK ((statut <> ALL (ARRAY['confirme'::text, 'collecte_signalee'::text])) OR confirme_at IS NOT NULL OR collecte_at IS NOT NULL);
+alter table public."paiements" add constraint "paiements_devise_check" CHECK (devise = 'XOF'::text);
+alter table public."paiements" add constraint "paiements_mode_paiement_check" CHECK (mode_paiement = ANY (ARRAY['wave'::text, 'orange_money'::text, 'free_money'::text, 'carte'::text, 'virement'::text, 'especes_livraison'::text, 'autre'::text]));
+alter table public."paiements" add constraint "paiements_montant_xof_check" CHECK (montant_xof > 0);
+alter table public."paiements" add constraint "paiements_nature_check" CHECK (nature = ANY (ARRAY['produits'::text, 'livraison'::text]));
+alter table public."paiements" add constraint "paiements_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'initie'::text, 'collecte_signalee'::text, 'confirme'::text, 'echec'::text, 'annule'::text, 'partiellement_rembourse'::text, 'rembourse'::text]));
+alter table public."parametres" add constraint "parametres_pkey" PRIMARY KEY (cle);
+alter table public."partenaires" add constraint "partenaires_pkey" PRIMARY KEY (organisation_id);
+alter table public."partenaires" add constraint "partenaires_commission_pct_check" CHECK (commission_pct >= 0::numeric AND commission_pct <= 100::numeric);
+alter table public."partenaires" add constraint "partenaires_delai_preparation_minutes_check" CHECK (delai_preparation_minutes >= 0);
+alter table public."plans_boutiques" add constraint "plans_boutiques_pkey" PRIMARY KEY (code);
+alter table public."plans_boutiques" add constraint "plans_boutiques_abonnement_mensuel_xof_check" CHECK (abonnement_mensuel_xof >= 0);
+alter table public."plans_boutiques" add constraint "plans_boutiques_code_check" CHECK (code = ANY (ARRAY['starter'::text, 'business'::text, 'premium'::text]));
+alter table public."plans_boutiques" add constraint "plans_boutiques_commission_pct_check" CHECK (commission_pct >= 0::numeric AND commission_pct <= 100::numeric);
+alter table public."plans_boutiques" add constraint "plans_boutiques_devise_check" CHECK (devise = 'XOF'::text);
+alter table public."plateforme_configuration" add constraint "plateforme_configuration_pkey" PRIMARY KEY (id);
+alter table public."plateforme_configuration" add constraint "plateforme_configuration_devise_check" CHECK (devise = 'XOF'::text);
+alter table public."plateforme_configuration" add constraint "plateforme_configuration_id_check" CHECK (id = 1);
+alter table public."produits" add constraint "produits_pkey" PRIMARY KEY (id);
+alter table public."produits" add constraint "produits_kind_check" CHECK (kind = ANY (ARRAY['produit'::text, 'pack'::text]));
+alter table public."produits" add constraint "produits_price_check" CHECK (price > 0);
+alter table public."profils" add constraint "profils_pkey" PRIMARY KEY (user_id);
+alter table public."profils" add constraint "profils_type_compte_check" CHECK (type_compte = ANY (ARRAY['client'::text, 'staff'::text, 'admin'::text, 'partner'::text, 'delivery'::text]));
+alter table public."reglements_commissions" add constraint "reglements_commissions_pkey" PRIMARY KEY (id);
+alter table public."reglements_commissions" add constraint "reglements_commissions_mode_reglement_check" CHECK (mode_reglement = ANY (ARRAY['wave'::text, 'orange_money'::text, 'free_money'::text, 'virement'::text, 'especes'::text, 'autre'::text]));
+alter table public."reglements_commissions" add constraint "reglements_commissions_montant_xof_check" CHECK (montant_xof > 0);
+alter table public."reglements_commissions" add constraint "reglements_commissions_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'confirme'::text, 'rejete'::text]));
+alter table public."remboursements" add constraint "remboursements_pkey" PRIMARY KEY (id);
+alter table public."remboursements" add constraint "remboursements_montant_xof_check" CHECK (montant_xof > 0);
+alter table public."remboursements" add constraint "remboursements_statut_check" CHECK (statut = ANY (ARRAY['demande'::text, 'approuve'::text, 'en_cours'::text, 'confirme'::text, 'refuse'::text, 'echec'::text]));
+alter table public."sous_commande_evenements" add constraint "sous_commande_evenements_pkey" PRIMARY KEY (id);
+alter table public."sous_commande_evenements" add constraint "sous_commande_evenements_acteur_type_check" CHECK (acteur_type = ANY (ARRAY['client'::text, 'boutique'::text, 'livreur_boutique'::text, 'livreur_plateforme'::text, 'staff'::text, 'admin'::text, 'systeme'::text]));
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_pkey" PRIMARY KEY (id);
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_prix_unitaire_xof_check" CHECK (prix_unitaire_xof > 0);
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_quantite_check" CHECK (quantite > 0);
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remise_boutique_xof_check" CHECK (remise_boutique_xof >= 0);
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remise_plateforme_xof_check" CHECK (remise_plateforme_xof >= 0);
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remises_check" CHECK ((remise_boutique_xof + remise_plateforme_xof) <= (prix_unitaire_xof * quantite));
+alter table public."sous_commandes" add constraint "sous_commandes_pkey" PRIMARY KEY (id);
+alter table public."sous_commandes" add constraint "sous_commandes_reference_key" UNIQUE (reference);
+alter table public."sous_commandes" add constraint "sous_commandes_unique_store_per_parent" UNIQUE (commande_principale_id, boutique_id);
+alter table public."sous_commandes" add constraint "sous_commandes_amounts_check" CHECK ((remise_boutique_xof + remise_plateforme_xof) <= sous_total_brut_xof AND montant_produits_xof = (sous_total_brut_xof - remise_boutique_xof - remise_plateforme_xof) AND base_commission_xof = (sous_total_brut_xof - remise_boutique_xof) AND total_a_payer_xof = (montant_produits_xof + frais_livraison_xof));
+alter table public."sous_commandes" add constraint "sous_commandes_base_commission_xof_check" CHECK (base_commission_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_commission_pct_snapshot_check" CHECK (commission_pct_snapshot >= 0::numeric AND commission_pct_snapshot <= 100::numeric);
+alter table public."sous_commandes" add constraint "sous_commandes_delivery_fee_check" CHECK (frais_livraison_xof = 0 AND frais_livraison_beneficiaire IS NULL OR frais_livraison_xof > 0 AND frais_livraison_beneficiaire IS NOT NULL);
+alter table public."sous_commandes" add constraint "sous_commandes_devise_check" CHECK (devise = 'XOF'::text);
+alter table public."sous_commandes" add constraint "sous_commandes_frais_livraison_beneficiaire_check" CHECK (frais_livraison_beneficiaire IS NULL OR (frais_livraison_beneficiaire = ANY (ARRAY['plateforme'::text, 'boutique'::text])));
+alter table public."sous_commandes" add constraint "sous_commandes_frais_livraison_xof_check" CHECK (frais_livraison_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_mode_livraison_check" CHECK (mode_livraison IS NULL OR (mode_livraison = ANY (ARRAY['plateforme'::text, 'boutique'::text])));
+alter table public."sous_commandes" add constraint "sous_commandes_montant_produits_xof_check" CHECK (montant_produits_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_paiement_statut_check" CHECK (paiement_statut = ANY (ARRAY['en_attente'::text, 'partiel'::text, 'confirme'::text, 'echec'::text, 'annule'::text, 'partiellement_rembourse'::text, 'rembourse'::text]));
+alter table public."sous_commandes" add constraint "sous_commandes_remise_boutique_xof_check" CHECK (remise_boutique_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_remise_plateforme_xof_check" CHECK (remise_plateforme_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_sous_total_brut_xof_check" CHECK (sous_total_brut_xof >= 0);
+alter table public."sous_commandes" add constraint "sous_commandes_statut_check" CHECK (statut = ANY (ARRAY['nouvelle'::text, 'acceptee'::text, 'refusee'::text, 'preparation'::text, 'prete'::text, 'en_livraison'::text, 'livree'::text, 'annulee'::text, 'echec'::text]));
+alter table public."sous_commandes" add constraint "sous_commandes_total_a_payer_xof_check" CHECK (total_a_payer_xof >= 0);
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_pkey" PRIMARY KEY (id);
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_coherence_check" CHECK (stock_apres = (stock_avant + variation));
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_stock_apres_check" CHECK (stock_apres >= 0);
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_stock_avant_check" CHECK (stock_avant >= 0);
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_type_mouvement_check" CHECK (type_mouvement = ANY (ARRAY['entree'::text, 'sortie'::text, 'reservation'::text, 'liberation'::text, 'correction'::text]));
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_variation_check" CHECK (variation <> 0);
+
+-- Clés étrangères
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."abonnements_boutiques" add constraint "abonnements_boutiques_plan_code_fkey" FOREIGN KEY (plan_code) REFERENCES plans_boutiques(code);
+alter table public."adresses_clients" add constraint "adresses_clients_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public."ajustements_commissions" add constraint "ajustements_commissions_commission_id_fkey" FOREIGN KEY (commission_id) REFERENCES commissions(id) ON DELETE RESTRICT;
+alter table public."ajustements_commissions" add constraint "ajustements_commissions_remboursement_id_fkey" FOREIGN KEY (remboursement_id) REFERENCES remboursements(id) ON DELETE RESTRICT;
+alter table public."boutiques" add constraint "boutiques_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id);
+alter table public."boutiques" add constraint "boutiques_plan_code_fkey" FOREIGN KEY (plan_code) REFERENCES plans_boutiques(code);
+alter table public."commande_evenements" add constraint "commande_evenements_acteur_user_id_fkey" FOREIGN KEY (acteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."commande_evenements" add constraint "commande_evenements_commande_id_fkey" FOREIGN KEY (commande_id) REFERENCES commandes(id) ON DELETE RESTRICT;
+alter table public."commandes" add constraint "commandes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."commandes_principales" add constraint "commandes_principales_client_user_id_fkey" FOREIGN KEY (client_user_id) REFERENCES auth.users(id) ON DELETE RESTRICT;
+alter table public."commissions" add constraint "commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."commissions" add constraint "commissions_plan_code_snapshot_fkey" FOREIGN KEY (plan_code_snapshot) REFERENCES plans_boutiques(code);
+alter table public."commissions" add constraint "commissions_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."comptes" add constraint "comptes_auth_user_id_fkey" FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."comptes" add constraint "comptes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."evaluations" add constraint "evaluations_auteur_compte_id_fkey" FOREIGN KEY (auteur_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
+alter table public."evaluations" add constraint "evaluations_auteur_livreur_boutique_id_fkey" FOREIGN KEY (auteur_livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE SET NULL;
+alter table public."evaluations" add constraint "evaluations_auteur_user_id_fkey" FOREIGN KEY (auteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."evaluations" add constraint "evaluations_cible_boutique_id_fkey" FOREIGN KEY (cible_boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."evaluations" add constraint "evaluations_cible_client_user_id_fkey" FOREIGN KEY (cible_client_user_id) REFERENCES auth.users(id) ON DELETE RESTRICT;
+alter table public."evaluations" add constraint "evaluations_cible_livreur_boutique_id_fkey" FOREIGN KEY (cible_livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE RESTRICT;
+alter table public."evaluations" add constraint "evaluations_cible_livreur_user_id_fkey" FOREIGN KEY (cible_livreur_user_id) REFERENCES livreurs(user_id) ON DELETE RESTRICT;
+alter table public."evaluations" add constraint "evaluations_masque_par_compte_id_fkey" FOREIGN KEY (masque_par_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
+alter table public."evaluations" add constraint "evaluations_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."livreurs" add constraint "livreurs_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public."livreurs_boutique" add constraint "livreurs_boutique_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."livreurs_boutique" add constraint "livreurs_boutique_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."membres_organisation" add constraint "membres_organisation_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE;
+alter table public."membres_organisation" add constraint "membres_organisation_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public."missions_livraison" add constraint "missions_livraison_commande_id_fkey" FOREIGN KEY (commande_id) REFERENCES commandes(id) ON DELETE RESTRICT;
+alter table public."missions_livraison" add constraint "missions_livraison_livreur_id_fkey" FOREIGN KEY (livreur_id) REFERENCES livreurs(user_id) ON DELETE SET NULL;
+alter table public."missions_logistiques" add constraint "missions_logistiques_livreur_boutique_id_fkey" FOREIGN KEY (livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE SET NULL;
+alter table public."missions_logistiques" add constraint "missions_logistiques_livreur_plateforme_id_fkey" FOREIGN KEY (livreur_plateforme_id) REFERENCES livreurs(user_id) ON DELETE SET NULL;
+alter table public."missions_logistiques" add constraint "missions_logistiques_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."offres_boutique" add constraint "offres_boutique_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."offres_boutique" add constraint "offres_boutique_produit_id_fkey" FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE RESTRICT;
+alter table public."paiements" add constraint "paiements_beneficiaire_organisation_id_fkey" FOREIGN KEY (beneficiaire_organisation_id) REFERENCES organisations(id);
+alter table public."paiements" add constraint "paiements_confirme_par_user_id_fkey" FOREIGN KEY (confirme_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."paiements" add constraint "paiements_encaisse_par_livreur_boutique_id_fkey" FOREIGN KEY (encaisse_par_livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE RESTRICT;
+alter table public."paiements" add constraint "paiements_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."paiements" add constraint "paiements_verifie_par_compte_id_fkey" FOREIGN KEY (verifie_par_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
+alter table public."partenaires" add constraint "partenaires_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE;
+alter table public."plateforme_configuration" add constraint "plateforme_configuration_organisation_operatrice_id_fkey" FOREIGN KEY (organisation_operatrice_id) REFERENCES organisations(id);
+alter table public."produits" add constraint "produits_cree_par_boutique_id_fkey" FOREIGN KEY (cree_par_boutique_id) REFERENCES boutiques(id);
+alter table public."profils" add constraint "profils_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public."reglements_commissions" add constraint "reglements_commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."reglements_commissions" add constraint "reglements_commissions_verifie_par_user_id_fkey" FOREIGN KEY (verifie_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."remboursements" add constraint "remboursements_demande_par_user_id_fkey" FOREIGN KEY (demande_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."remboursements" add constraint "remboursements_paiement_id_fkey" FOREIGN KEY (paiement_id) REFERENCES paiements(id) ON DELETE RESTRICT;
+alter table public."remboursements" add constraint "remboursements_traite_par_user_id_fkey" FOREIGN KEY (traite_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."sous_commande_evenements" add constraint "sous_commande_evenements_acteur_user_id_fkey" FOREIGN KEY (acteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."sous_commande_evenements" add constraint "sous_commande_evenements_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_offre_id_fkey" FOREIGN KEY (offre_id) REFERENCES offres_boutique(id) ON DELETE RESTRICT;
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_produit_id_fkey" FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE RESTRICT;
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."sous_commandes" add constraint "sous_commandes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."sous_commandes" add constraint "sous_commandes_commande_principale_id_fkey" FOREIGN KEY (commande_principale_id) REFERENCES commandes_principales(id) ON DELETE RESTRICT;
+alter table public."sous_commandes" add constraint "sous_commandes_plan_code_snapshot_fkey" FOREIGN KEY (plan_code_snapshot) REFERENCES plans_boutiques(code);
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_acteur_user_id_fkey" FOREIGN KEY (acteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_offre_id_fkey" FOREIGN KEY (offre_id) REFERENCES offres_boutique(id) ON DELETE RESTRICT;
+
+-- Index hors contraintes
+CREATE INDEX abonnements_boutiques_store_status_idx ON public.abonnements_boutiques USING btree (boutique_id, statut, periode_debut DESC);
+CREATE INDEX adresses_clients_user_idx ON public.adresses_clients USING btree (user_id);
+CREATE INDEX ajustements_commissions_commission_idx ON public.ajustements_commissions USING btree (commission_id, created_at);
+CREATE INDEX boutiques_organisation_idx ON public.boutiques USING btree (organisation_id);
+CREATE INDEX boutiques_statut_idx ON public.boutiques USING btree (statut);
+CREATE INDEX commande_evenements_commande_idx ON public.commande_evenements USING btree (commande_id, created_at DESC);
+CREATE INDEX commandes_boutique_idx ON public.commandes USING btree (boutique_id, created_at DESC);
+CREATE INDEX commandes_created_idx ON public.commandes USING btree (created_at DESC);
+CREATE INDEX commandes_ip_idx ON public.commandes USING btree (ip, created_at DESC);
+CREATE INDEX commandes_statut_idx ON public.commandes USING btree (statut);
+CREATE INDEX commandes_principales_client_date_idx ON public.commandes_principales USING btree (client_user_id, created_at DESC);
+CREATE INDEX commandes_principales_statut_date_idx ON public.commandes_principales USING btree (statut, created_at DESC);
+CREATE INDEX commissions_store_status_idx ON public.commissions USING btree (boutique_id, statut, created_at DESC);
+CREATE UNIQUE INDEX comptes_auth_user_id_uidx ON public.comptes USING btree (auth_user_id) WHERE (auth_user_id IS NOT NULL);
+CREATE INDEX comptes_boutique_idx ON public.comptes USING btree (boutique_id);
+CREATE INDEX evaluations_boutique_idx ON public.evaluations USING btree (cible_boutique_id, created_at DESC) WHERE (cible_type = 'boutique'::text);
+CREATE INDEX evaluations_client_idx ON public.evaluations USING btree (cible_client_user_id) WHERE (cible_type = 'client'::text);
+CREATE INDEX evaluations_livreur_b_idx ON public.evaluations USING btree (cible_livreur_boutique_id) WHERE (cible_type = 'livreur_boutique'::text);
+CREATE INDEX evaluations_livreur_idx ON public.evaluations USING btree (cible_livreur_user_id) WHERE (cible_type = 'livreur_plateforme'::text);
+CREATE INDEX journal_boutique_idx ON public.journal USING btree (boutique_id, created_at DESC);
+CREATE INDEX journal_created_idx ON public.journal USING btree (created_at DESC);
+CREATE INDEX livreurs_boutique_store_status_idx ON public.livreurs_boutique USING btree (boutique_id, statut);
+CREATE INDEX login_attempts_ip_idx ON public.login_attempts USING btree (ip, created_at DESC);
+CREATE INDEX missions_livraison_commande_idx ON public.missions_livraison USING btree (commande_id, created_at DESC);
+CREATE INDEX missions_livraison_livreur_statut_idx ON public.missions_livraison USING btree (livreur_id, statut, created_at DESC);
+CREATE INDEX missions_logistiques_platform_courier_idx ON public.missions_logistiques USING btree (livreur_plateforme_id, statut);
+CREATE INDEX missions_logistiques_status_date_idx ON public.missions_logistiques USING btree (statut, created_at DESC);
+CREATE INDEX missions_logistiques_store_courier_idx ON public.missions_logistiques USING btree (livreur_boutique_id, statut);
+CREATE INDEX offres_boutique_boutique_statut_idx ON public.offres_boutique USING btree (boutique_id, statut);
+CREATE INDEX offres_boutique_disponible_idx ON public.offres_boutique USING btree (boutique_id, est_disponible) WHERE (statut = 'active'::text);
+CREATE INDEX offres_boutique_produit_idx ON public.offres_boutique USING btree (produit_id);
+CREATE INDEX paiements_beneficiary_date_idx ON public.paiements USING btree (beneficiaire_organisation_id, created_at DESC);
+CREATE UNIQUE INDEX paiements_provider_reference_unique ON public.paiements USING btree (prestataire, reference_prestataire) WHERE (reference_prestataire IS NOT NULL);
+CREATE INDEX paiements_suborder_status_idx ON public.paiements USING btree (sous_commande_id, statut);
+CREATE INDEX paiements_verification_idx ON public.paiements USING btree (statut, verifie_at);
+CREATE INDEX produits_actif_idx ON public.produits USING btree (actif, kind, sort);
+CREATE INDEX reglements_commissions_store_date_idx ON public.reglements_commissions USING btree (boutique_id, created_at DESC);
+CREATE INDEX remboursements_payment_status_idx ON public.remboursements USING btree (paiement_id, statut);
+CREATE INDEX sous_commande_evenements_order_date_idx ON public.sous_commande_evenements USING btree (sous_commande_id, created_at DESC);
+CREATE INDEX sous_commande_lignes_offer_idx ON public.sous_commande_lignes USING btree (offre_id);
+CREATE INDEX sous_commande_lignes_order_idx ON public.sous_commande_lignes USING btree (sous_commande_id);
+CREATE INDEX sous_commandes_parent_idx ON public.sous_commandes USING btree (commande_principale_id);
+CREATE INDEX sous_commandes_payment_status_idx ON public.sous_commandes USING btree (paiement_statut);
+CREATE INDEX sous_commandes_reservation_idx ON public.sous_commandes USING btree (reservation_expire_at) WHERE ((reservation_expire_at IS NOT NULL) AND (statut = 'nouvelle'::text));
+CREATE INDEX sous_commandes_store_status_date_idx ON public.sous_commandes USING btree (boutique_id, statut, created_at DESC);
+CREATE INDEX stocks_mouvements_offre_date_idx ON public.stocks_mouvements USING btree (offre_id, created_at DESC);
+CREATE INDEX stocks_mouvements_reference_idx ON public.stocks_mouvements USING btree (reference_type, reference_id);
+
+-- Fonctions
+CREATE OR REPLACE FUNCTION public.creer_commande_marketplace(p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_cp_id uuid := gen_random_uuid();
+  v_cp record;
+  v_exist record;
+  v_sc jsonb; v_l jsonb;
+  v_bq record; v_plan record; v_offre record; v_prod record;
+  v_sc_id uuid;
+  v_mode text; v_frais int; v_qte int; v_pu int; v_brut int; v_stock_av int;
+  v_sous_total int; v_tot_brut int := 0; v_tot_liv int := 0; v_tot_cmd int := 0;
+  v_out jsonb := '[]'::jsonb;
+  v_pay jsonb; v_cle text;
+  v_vus uuid[] := '{}';
+begin
+  v_cle := nullif(p->>'cle_idempotence','');
+
+  -- Rejeu (le client renvoie la meme commande) : on renvoie l'existante, sans doublon.
+  if v_cle is not null then
+    select * into v_exist from public.commandes_principales where cle_idempotence = v_cle;
+    if found then
+      if v_exist.client_user_id <> (p->>'client_user_id')::uuid then
+        raise exception 'CLE_UTILISEE';
+      end if;
+      return jsonb_build_object(
+        'deja', true, 'reference', v_exist.reference, 'total', v_exist.total_commande_xof,
+        'sous_commandes', coalesce((
+          select jsonb_agg(jsonb_build_object('reference', sc.reference, 'boutique_id', sc.boutique_id,
+                 'total', sc.total_a_payer_xof) order by sc.created_at)
+          from public.sous_commandes sc where sc.commande_principale_id = v_exist.id), '[]'::jsonb));
+    end if;
+  end if;
+
+  if jsonb_typeof(p->'sous_commandes') <> 'array' or jsonb_array_length(p->'sous_commandes') < 1 then
+    raise exception 'PANIER_VIDE';
+  end if;
+
+  -- Parent cree d'abord a zero (totaux mis a jour a la fin ; controle differe a la validation).
+  insert into public.commandes_principales(id, client_user_id, client_nom, client_telephone,
+      adresse_livraison, ville_livraison, instructions_livraison, latitude, longitude, cle_idempotence)
+  values (v_cp_id, (p->>'client_user_id')::uuid, p->>'client_nom', p->>'client_telephone',
+      p->>'adresse_livraison', nullif(p->>'ville_livraison',''), nullif(p->>'instructions_livraison',''),
+      nullif(p->>'latitude','')::double precision, nullif(p->>'longitude','')::double precision, v_cle);
+
+  for v_sc in select * from jsonb_array_elements(p->'sous_commandes') loop
+    select * into v_bq from public.boutiques where id = (v_sc->>'boutique_id')::uuid for share;
+    if not found or v_bq.statut <> 'active' or not v_bq.accepte_commandes then
+      raise exception 'BOUTIQUE_INDISPONIBLE';
+    end if;
+    if v_bq.id = any(v_vus) then raise exception 'BOUTIQUE_EN_DOUBLE'; end if;
+    v_vus := v_vus || v_bq.id;
+
+    v_mode := v_sc->>'mode_livraison';
+    if v_mode is null or not (v_mode = any(v_bq.modes_livraison)) then raise exception 'MODE_LIVRAISON_INVALIDE'; end if;
+    v_frais := coalesce((v_sc->>'frais_livraison_xof')::int, 0);
+    if v_frais < 0 then raise exception 'FRAIS_INVALIDES'; end if;
+
+    select * into v_plan from public.plans_boutiques where code = v_bq.plan_code;
+    if jsonb_typeof(v_sc->'lignes') <> 'array' or jsonb_array_length(v_sc->'lignes') < 1 then
+      raise exception 'PANIER_VIDE';
+    end if;
+
+    v_sc_id := gen_random_uuid();
+    insert into public.sous_commandes(id, commande_principale_id, boutique_id, mode_livraison,
+        frais_livraison_beneficiaire, frais_livraison_xof, total_a_payer_xof, plan_code_snapshot, commission_pct_snapshot)
+    values (v_sc_id, v_cp_id, v_bq.id, v_mode, case when v_frais > 0 then v_mode end, v_frais, v_frais,
+        v_plan.code, v_plan.commission_pct);
+
+    v_sous_total := 0;
+    for v_l in select * from jsonb_array_elements(v_sc->'lignes') loop
+      v_qte := (v_l->>'quantite')::int;
+      if v_qte is null or v_qte < 1 or v_qte > 100 then raise exception 'QUANTITE_INVALIDE'; end if;
+      -- verrou de l'offre : empeche deux commandes simultanees de depasser le stock
+      select * into v_offre from public.offres_boutique
+       where id = (v_l->>'offre_id')::uuid and boutique_id = v_bq.id for update;
+      if not found or v_offre.statut <> 'active' then raise exception 'OFFRE_INCONNUE:%', coalesce(v_l->>'offre_id',''); end if;
+      select * into v_prod from public.produits where id = v_offre.produit_id;
+      if v_prod.actif is not true then raise exception 'OFFRE_INCONNUE:%', v_prod.name; end if;
+      if not v_offre.est_disponible or not v_prod.disponible then raise exception 'INDISPONIBLE:%', v_prod.name; end if;
+
+      v_pu := coalesce(v_offre.prix_promotionnel_xof, v_offre.prix_xof);
+      if (v_l->>'prix_attendu') is null or (v_l->>'prix_attendu')::int <> v_pu then
+        raise exception 'PRIX_MODIFIES:%', v_prod.name;
+      end if;
+
+      if v_offre.gestion_stock then
+        if v_offre.stock_disponible < v_qte then raise exception 'STOCK_INSUFFISANT:%', v_prod.name; end if;
+        v_stock_av := v_offre.stock_disponible;
+        update public.offres_boutique set stock_disponible = stock_disponible - v_qte, updated_at = now()
+         where id = v_offre.id;
+        insert into public.stocks_mouvements(offre_id, type_mouvement, variation, stock_avant, stock_apres,
+            motif, reference_type, reference_id)
+        values (v_offre.id, 'reservation', -v_qte, v_stock_av, v_stock_av - v_qte,
+            'Commande client', 'sous_commande', v_sc_id::text);
+      end if;
+
+      insert into public.sous_commande_lignes(sous_commande_id, offre_id, produit_id, nom_produit_snapshot,
+          sku_snapshot, prix_unitaire_xof, quantite)
+      values (v_sc_id, v_offre.id, v_prod.id, v_prod.name, v_offre.sku_boutique, v_pu, v_qte);
+      v_sous_total := v_sous_total + v_pu * v_qte;
+    end loop;
+
+    update public.sous_commandes set
+        sous_total_brut_xof = v_sous_total, montant_produits_xof = v_sous_total,
+        base_commission_xof = v_sous_total, total_a_payer_xof = v_sous_total + v_frais
+     where id = v_sc_id;
+
+    -- Paiement declare par le client (a verifier par la boutique) : jamais "confirme" ici.
+    v_pay := v_sc->'paiement';
+    if v_pay is not null and jsonb_typeof(v_pay) = 'object' then
+      insert into public.paiements(sous_commande_id, nature, beneficiaire_type, beneficiaire_organisation_id,
+          mode_paiement, prestataire, reference_prestataire, cle_idempotence, montant_xof, statut)
+      values (v_sc_id, 'produits', 'boutique', v_bq.organisation_id,
+          v_pay->>'mode', v_pay->>'mode', upper(nullif(v_pay->>'reference','')),
+          'cmd:' || v_sc_id::text || ':produits', v_sous_total, 'initie');
+    end if;
+
+    insert into public.sous_commande_evenements(sous_commande_id, acteur_user_id, acteur_type, evenement,
+        nouveau_statut, details)
+    values (v_sc_id, (p->>'client_user_id')::uuid, 'client', 'creation', 'nouvelle',
+        jsonb_build_object('mode_livraison', v_mode, 'total', v_sous_total + v_frais));
+
+    v_tot_brut := v_tot_brut + v_sous_total;
+    v_tot_liv := v_tot_liv + v_frais;
+    v_tot_cmd := v_tot_cmd + v_sous_total + v_frais;
+    v_out := v_out || jsonb_build_object('reference', (select reference from public.sous_commandes where id = v_sc_id),
+        'boutique_id', v_bq.id, 'total', v_sous_total + v_frais);
+  end loop;
+
+  update public.commandes_principales set
+      sous_total_produits_xof = v_tot_brut, total_livraison_xof = v_tot_liv, total_commande_xof = v_tot_cmd,
+      total_remises_xof = 0
+   where id = v_cp_id;
+  select * into v_cp from public.commandes_principales where id = v_cp_id;
+
+  return jsonb_build_object('deja', false, 'reference', v_cp.reference, 'total', v_tot_cmd, 'sous_commandes', v_out);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.evaluation_immuable()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+  if tg_op = 'DELETE' then raise exception 'Une notation ne se supprime pas : masquez-la'; end if;
+  if (new.note, new.commentaire, new.sous_commande_id, new.auteur_type, new.cible_type,
+      new.auteur_user_id, new.auteur_compte_id, new.auteur_livreur_boutique_id,
+      new.cible_boutique_id, new.cible_livreur_user_id, new.cible_livreur_boutique_id, new.cible_client_user_id)
+     is distinct from
+     (old.note, old.commentaire, old.sous_commande_id, old.auteur_type, old.cible_type,
+      old.auteur_user_id, old.auteur_compte_id, old.auteur_livreur_boutique_id,
+      old.cible_boutique_id, old.cible_livreur_user_id, old.cible_livreur_boutique_id, old.cible_client_user_id) then
+    raise exception 'Une notation ne se modifie pas : seule la moderation est possible';
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.evenements_interdit_modif()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin raise exception 'L''historique des sous-commandes est en ajout seul'; end $function$;
+
+CREATE OR REPLACE FUNCTION public.journal_interdit()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin raise exception 'Le journal est en ajout seul'; end $function$;
+
+CREATE OR REPLACE FUNCTION public.trg_totaux_commande_principale()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare s record; cp record;
+begin
+  select * into cp from public.commandes_principales where id = new.id;
+  if not found then return null; end if;
+  select coalesce(sum(sous_total_brut_xof),0) brut,
+         coalesce(sum(remise_boutique_xof + remise_plateforme_xof),0) rem,
+         coalesce(sum(frais_livraison_xof),0) liv,
+         coalesce(sum(total_a_payer_xof),0) tot
+    into s from public.sous_commandes where commande_principale_id = cp.id;
+  if cp.sous_total_produits_xof <> s.brut or cp.total_remises_xof <> s.rem
+     or cp.total_livraison_xof <> s.liv or cp.total_commande_xof <> s.tot then
+    raise exception 'Totaux de la commande % incoherents avec ses sous-commandes', cp.reference;
+  end if;
+  return null;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.trg_totaux_sous_commande()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+  if tg_table_name = 'sous_commandes' then
+    perform public.verifier_totaux_sous_commande(new.id);
+  else
+    perform public.verifier_totaux_sous_commande(new.sous_commande_id);
+  end if;
+  return null;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.valider_beneficiaire_paiement()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_boutique_id uuid;
+  v_boutique_org_id uuid;
+  v_operateur_org_id uuid;
+  v_mode_livraison text;
+  v_frais_beneficiaire text;
+begin
+  select sc.boutique_id, sc.mode_livraison, sc.frais_livraison_beneficiaire
+    into v_boutique_id, v_mode_livraison, v_frais_beneficiaire
+  from public.sous_commandes sc
+  where sc.id = new.sous_commande_id;
+
+  if v_boutique_id is null then
+    raise exception 'Sous-commande introuvable';
+  end if;
+
+  select b.organisation_id into v_boutique_org_id
+  from public.boutiques b where b.id = v_boutique_id;
+
+  select pc.organisation_operatrice_id into v_operateur_org_id
+  from public.plateforme_configuration pc where pc.id = 1;
+
+  if new.nature = 'produits' then
+    if new.beneficiaire_type <> 'boutique'
+       or new.beneficiaire_organisation_id <> v_boutique_org_id then
+      raise exception 'Le paiement des produits doit être destiné à la boutique vendeuse';
+    end if;
+  elsif new.nature = 'livraison' then
+    if v_frais_beneficiaire is null
+       or new.beneficiaire_type <> v_frais_beneficiaire then
+      raise exception 'Le bénéficiaire ne correspond pas à la configuration de livraison';
+    end if;
+
+    if v_frais_beneficiaire = 'boutique'
+       and new.beneficiaire_organisation_id <> v_boutique_org_id then
+      raise exception 'Les frais de livraison doivent être destinés à la boutique';
+    elsif v_frais_beneficiaire = 'plateforme'
+       and new.beneficiaire_organisation_id <> v_operateur_org_id then
+      raise exception 'Les frais de livraison doivent être destinés à l''opérateur de la plateforme';
+    end if;
+  end if;
+
+  if new.mode_paiement = 'especes_livraison' then
+    if v_mode_livraison is distinct from 'boutique' then
+      raise exception 'Le paiement à la livraison est désactivé pour les livraisons Maison Casa';
+    end if;
+
+    if not exists (
+      select 1 from public.livreurs_boutique lb
+      where lb.id = new.encaisse_par_livreur_boutique_id
+        and lb.boutique_id = v_boutique_id
+        and lb.statut = 'actif'
+    ) then
+      raise exception 'Le livreur chargé de l''encaissement doit appartenir à cette boutique et être actif';
+    end if;
+  end if;
+
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.valider_evaluation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare sc record; cp record; m record;
+begin
+  select * into sc from public.sous_commandes where id = new.sous_commande_id;
+  if sc.statut <> 'livree' then
+    raise exception 'Une notation est possible uniquement apres la livraison';
+  end if;
+  select * into cp from public.commandes_principales where id = sc.commande_principale_id;
+
+  -- livreur de la mission livree (la plus recente)
+  select * into m from public.missions_logistiques
+   where sous_commande_id = sc.id and statut = 'livree'
+   order by numero_mission desc limit 1;
+
+  -- auteur
+  if new.auteur_type = 'client' and new.auteur_user_id <> cp.client_user_id then
+    raise exception 'Ce client n''a pas passe cette commande';
+  elsif new.auteur_type = 'boutique' and not exists
+     (select 1 from public.comptes c where c.id = new.auteur_compte_id
+        and c.actif and (c.boutique_id = sc.boutique_id or c.role = 'admin')) then
+    raise exception 'Ce compte n''appartient pas a la boutique de la commande';
+  elsif new.auteur_type = 'livreur_plateforme'
+     and (m.id is null or m.type_prestataire <> 'plateforme' or m.livreur_plateforme_id <> new.auteur_user_id) then
+    raise exception 'Ce livreur n''a pas livre cette commande';
+  elsif new.auteur_type = 'livreur_boutique'
+     and (m.id is null or m.type_prestataire <> 'boutique' or m.livreur_boutique_id <> new.auteur_livreur_boutique_id) then
+    raise exception 'Ce livreur n''a pas livre cette commande';
+  end if;
+
+  -- cible
+  if new.cible_type = 'boutique' and new.cible_boutique_id <> sc.boutique_id then
+    raise exception 'Cette boutique n''est pas le vendeur de la commande';
+  elsif new.cible_type = 'client' and new.cible_client_user_id <> cp.client_user_id then
+    raise exception 'Ce client n''a pas passe cette commande';
+  elsif new.cible_type = 'livreur_plateforme'
+     and (m.id is null or m.type_prestataire <> 'plateforme' or m.livreur_plateforme_id <> new.cible_livreur_user_id) then
+    raise exception 'Ce livreur n''a pas livre cette commande';
+  elsif new.cible_type = 'livreur_boutique'
+     and (m.id is null or m.type_prestataire <> 'boutique' or m.livreur_boutique_id <> new.cible_livreur_boutique_id) then
+    raise exception 'Ce livreur n''a pas livre cette commande';
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.valider_mission_logistique()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_boutique_id uuid;
+  v_mode_livraison text;
+begin
+  select sc.boutique_id, sc.mode_livraison
+    into v_boutique_id, v_mode_livraison
+  from public.sous_commandes sc
+  where sc.id = new.sous_commande_id;
+
+  if v_boutique_id is null then
+    raise exception 'Sous-commande introuvable';
+  end if;
+
+  if v_mode_livraison is not null and v_mode_livraison <> new.type_prestataire then
+    raise exception 'Le prestataire ne correspond pas au mode de livraison choisi';
+  end if;
+
+  if new.livreur_boutique_id is not null and not exists (
+    select 1 from public.livreurs_boutique lb
+    where lb.id = new.livreur_boutique_id
+      and lb.boutique_id = v_boutique_id
+  ) then
+    raise exception 'Le livreur doit appartenir à la boutique de la sous-commande';
+  end if;
+
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.verifier_totaux_sous_commande(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare sc record; l record; p record; s record;
+begin
+  select * into sc from public.sous_commandes where id = p_id;
+  if not found then return; end if;
+  select coalesce(sum(montant_brut_xof),0) brut,
+         coalesce(sum(remise_boutique_xof),0) rb,
+         coalesce(sum(remise_plateforme_xof),0) rp
+    into l from public.sous_commande_lignes where sous_commande_id = p_id;
+  if sc.sous_total_brut_xof <> l.brut
+     or sc.remise_boutique_xof <> l.rb
+     or sc.remise_plateforme_xof <> l.rp then
+    raise exception 'Totaux de la sous-commande % incoherents avec ses lignes', sc.reference;
+  end if;
+  select * into p from public.commandes_principales where id = sc.commande_principale_id;
+  select coalesce(sum(sous_total_brut_xof),0) brut,
+         coalesce(sum(remise_boutique_xof + remise_plateforme_xof),0) rem,
+         coalesce(sum(frais_livraison_xof),0) liv,
+         coalesce(sum(total_a_payer_xof),0) tot
+    into s from public.sous_commandes where commande_principale_id = sc.commande_principale_id;
+  if p.sous_total_produits_xof <> s.brut
+     or p.total_remises_xof <> s.rem
+     or p.total_livraison_xof <> s.liv
+     or p.total_commande_xof <> s.tot then
+    raise exception 'Totaux de la commande % incoherents avec ses sous-commandes', p.reference;
+  end if;
+end $function$;
+
+-- Vues
+create or replace view public."v_notes_boutiques" with (security_invoker=true) as
+ SELECT cible_boutique_id AS boutique_id,
+    round(avg(note), 2) AS moyenne,
+    count(*)::integer AS nb_avis
+   FROM evaluations
+  WHERE cible_type = 'boutique'::text AND statut = 'publie'::text
+  GROUP BY cible_boutique_id
+;
+
+create or replace view public."v_notes_clients" with (security_invoker=true) as
+ SELECT cible_client_user_id AS client_user_id,
+    round(avg(note), 2) AS moyenne,
+    count(*)::integer AS nb_avis
+   FROM evaluations
+  WHERE cible_type = 'client'::text AND statut = 'publie'::text
+  GROUP BY cible_client_user_id
+;
+
+create or replace view public."v_notes_livreurs" with (security_invoker=true) as
+ SELECT cible_type,
+    COALESCE(cible_livreur_user_id, cible_livreur_boutique_id) AS livreur_id,
+    round(avg(note), 2) AS moyenne,
+    count(*)::integer AS nb_avis
+   FROM evaluations
+  WHERE (cible_type = ANY (ARRAY['livreur_plateforme'::text, 'livreur_boutique'::text])) AND statut = 'publie'::text
+  GROUP BY cible_type, (COALESCE(cible_livreur_user_id, cible_livreur_boutique_id))
+;
+
+-- Triggers
+CREATE CONSTRAINT TRIGGER ctrg_totaux_cp AFTER INSERT OR UPDATE ON commandes_principales DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_totaux_commande_principale();
+CREATE TRIGGER trg_evaluation_immuable BEFORE DELETE OR UPDATE ON evaluations FOR EACH ROW EXECUTE FUNCTION evaluation_immuable();
+CREATE TRIGGER trg_valider_evaluation BEFORE INSERT ON evaluations FOR EACH ROW EXECUTE FUNCTION valider_evaluation();
+CREATE TRIGGER journal_no_update BEFORE DELETE OR UPDATE ON journal FOR EACH ROW EXECUTE FUNCTION journal_interdit();
+CREATE TRIGGER trg_valider_mission_logistique BEFORE INSERT OR UPDATE ON missions_logistiques FOR EACH ROW EXECUTE FUNCTION valider_mission_logistique();
+CREATE TRIGGER trg_valider_beneficiaire_paiement BEFORE INSERT OR UPDATE ON paiements FOR EACH ROW EXECUTE FUNCTION valider_beneficiaire_paiement();
+CREATE TRIGGER trg_evenements_ajout_seul BEFORE DELETE OR UPDATE ON sous_commande_evenements FOR EACH ROW EXECUTE FUNCTION evenements_interdit_modif();
+CREATE CONSTRAINT TRIGGER ctrg_totaux_lignes AFTER INSERT OR UPDATE ON sous_commande_lignes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_totaux_sous_commande();
+CREATE CONSTRAINT TRIGGER ctrg_totaux_sc AFTER INSERT OR UPDATE ON sous_commandes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_totaux_sous_commande();
+
+-- Row Level Security
+alter table public."abonnements_boutiques" enable row level security;
+alter table public."acces" enable row level security;
+alter table public."adresses_clients" enable row level security;
+alter table public."ajustements_commissions" enable row level security;
+alter table public."boutiques" enable row level security;
+alter table public."commande_evenements" enable row level security;
+alter table public."commandes" enable row level security;
+alter table public."commandes_principales" enable row level security;
+alter table public."commissions" enable row level security;
+alter table public."comptes" enable row level security;
+alter table public."evaluations" enable row level security;
+alter table public."journal" enable row level security;
+alter table public."livreurs" enable row level security;
+alter table public."livreurs_boutique" enable row level security;
+alter table public."login_attempts" enable row level security;
+alter table public."membres_organisation" enable row level security;
+alter table public."missions_livraison" enable row level security;
+alter table public."missions_logistiques" enable row level security;
+alter table public."offres_boutique" enable row level security;
+alter table public."organisations" enable row level security;
+alter table public."paiements" enable row level security;
+alter table public."parametres" enable row level security;
+alter table public."partenaires" enable row level security;
+alter table public."plans_boutiques" enable row level security;
+alter table public."plateforme_configuration" enable row level security;
+alter table public."produits" enable row level security;
+alter table public."profils" enable row level security;
+alter table public."reglements_commissions" enable row level security;
+alter table public."remboursements" enable row level security;
+alter table public."sous_commande_evenements" enable row level security;
+alter table public."sous_commande_lignes" enable row level security;
+alter table public."sous_commandes" enable row level security;
+alter table public."stocks_mouvements" enable row level security;
+-- Aucune policy : accès direct réservé à service_role.
+
+-- Propriété des séquences sérial
+alter sequence public."login_attempts_id_seq" owned by public."login_attempts"."id";
+
+-- Privilèges
+revoke all on all tables in schema public from public, anon, authenticated;
+revoke all on all sequences in schema public from public, anon, authenticated;
+revoke all on all functions in schema public from public, anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+-- Privilèges par défaut pour les futurs objets créés par postgres
+alter default privileges for role postgres in schema public revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on sequences from public, anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on functions from public, anon, authenticated;
+alter default privileges for role postgres in schema public grant all on tables to postgres;
+alter default privileges for role postgres in schema public grant all on sequences to postgres;
+alter default privileges for role postgres in schema public grant execute on functions to postgres;
+alter default privileges for role postgres in schema public grant all on tables to service_role;
+alter default privileges for role postgres in schema public grant all on sequences to service_role;
+alter default privileges for role postgres in schema public grant execute on functions to service_role;
+
+commit;

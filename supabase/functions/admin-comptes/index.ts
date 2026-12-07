@@ -3,8 +3,9 @@
 //   POST {action:"creer", login, nom, role:"staff"|"admin", pin}
 //   POST {action:"pin", id, pin}            (réinitialise le PIN)
 //   POST {action:"actif", id, actif:bool}   (désactiver = révocation immédiate)
+//   POST {action:"boutique", id, boutique_id} (rattache un compte à une boutique)
 import { json, newPinRecord, preflight, verifyActeur } from "../_shared/auth.ts";
-import { getDb } from "../_shared/db.ts";
+import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 
 Deno.serve(async (req) => {
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
     const { data, error } = await db.from("comptes").select("*").order("created_at", { ascending: true });
     if (error) return json({ error: "Erreur serveur" }, 500);
     // deno-lint-ignore no-explicit-any
-    return json((data ?? []).map((c: any) => ({ id: c.id, login: c.login, nom: c.nom, role: c.role, actif: c.actif, created_at: c.created_at, derniere_connexion: c.derniere_connexion ?? null })));
+    return json((data ?? []).map((c: any) => ({ id: c.id, login: c.login, nom: c.nom, role: c.role, actif: c.actif, boutique_id: c.boutique_id ?? null, created_at: c.created_at, derniere_connexion: c.derniere_connexion ?? null })));
   }
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
@@ -26,6 +27,13 @@ Deno.serve(async (req) => {
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
   const pinOk = (p: unknown) => typeof p === "string" && /^\d{4,8}$/.test(p);
+  const uuidOk = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const verifierBoutique = async (v: unknown): Promise<string | null> => {
+    const id = typeof v === "string" && v.trim() ? v.trim() : await boutiqueParDefaut(db);
+    if (!id || !uuidOk(id)) return null;
+    const { data } = await db.from("boutiques").select("id").eq("id", id);
+    return data && data[0] ? id : null;
+  };
 
   if (b.action === "creer") {
     const login = typeof b.login === "string" ? b.login.trim().toLowerCase() : "";
@@ -34,15 +42,17 @@ Deno.serve(async (req) => {
     if (!nom) return json({ error: "Nom obligatoire" }, 400);
     if (!["staff", "admin"].includes(b.role)) return json({ error: "Rôle invalide" }, 400);
     if (!pinOk(b.pin)) return json({ error: "Le PIN doit contenir de 4 à 8 chiffres" }, 400);
+    const boutique_id = await verifierBoutique(b.boutique_id);
+    if (!boutique_id) return json({ error: "Boutique introuvable" }, 400);
     const rec = await newPinRecord(b.pin);
-    const { data, error } = await db.from("comptes").insert({ login, nom, role: b.role, pin_salt: rec.salt, pin_hash: rec.hash, actif: true }).select("id");
+    const { data, error } = await db.from("comptes").insert({ login, nom, role: b.role, pin_salt: rec.salt, pin_hash: rec.hash, actif: true, boutique_id }).select("id");
     if (error) {
       if (error.code === "23505") return json({ error: "Cet identifiant existe déjà" }, 409);
       console.error("Création compte :", error.message);
       return json({ error: "Erreur serveur" }, 500);
     }
-    await journaliser(db, acteur, "compte.cree", "compte", data?.[0]?.id ?? login, null, { login, nom, role: b.role });
-    return json({ ok: true, id: data?.[0]?.id });
+    await journaliser(db, acteur, "compte.cree", "compte", data?.[0]?.id ?? login, null, { login, nom, role: b.role, boutique_id });
+    return json({ ok: true, id: data?.[0]?.id, boutique_id });
   }
 
   const id = String(b.id ?? "");
@@ -65,6 +75,14 @@ Deno.serve(async (req) => {
     if (error) return json({ error: "Erreur serveur" }, 500);
     await journaliser(db, acteur, b.actif ? "compte.active" : "compte.desactive", "compte", id, { actif: c.actif }, { actif: b.actif, login: c.login });
     return json({ ok: true });
+  }
+  if (b.action === "boutique") {
+    const boutique_id = await verifierBoutique(b.boutique_id);
+    if (!boutique_id) return json({ error: "Boutique introuvable" }, 400);
+    const { error } = await db.from("comptes").update({ boutique_id }).eq("id", id);
+    if (error) return json({ error: "Erreur serveur" }, 500);
+    await journaliser(db, acteur, "compte.boutique", "compte", id, { boutique_id: c.boutique_id ?? null }, { boutique_id, login: c.login });
+    return json({ ok: true, boutique_id });
   }
   return json({ error: "Action inconnue" }, 400);
 });

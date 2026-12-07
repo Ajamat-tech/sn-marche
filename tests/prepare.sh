@@ -2,7 +2,8 @@
 # Prépare une copie des Edge Functions où l'accès Supabase est remplacé par une base simulée en mémoire.
 # Usage (depuis la racine du projet) :
 #   bash tests/prepare.sh
-#   cd tests && npx tsx run2.ts ../main.js          # tests du backend (plus de 80 vérifications)
+#   cd tests && npx tsx run2.ts ../main.js          # tests du backend historique
+#   cd tests && npx tsx marketplace.ts ../main.js   # tests marketplace v9 (RPC, paiements, suivi)
 # Test navigateur complet (client + vendeur + admin) :
 #   1. copier le site dans un dossier temporaire et y mettre API_URL = "http://localhost:9000/functions/v1"
 #      dans main.js, vendeur.html et admin.html
