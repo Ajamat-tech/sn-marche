@@ -74,10 +74,10 @@ const PRODUITS_DEFAUT = [
   { name: "Pastèque", price: 500, category: "fruits", img: "images/pasteque.jpg" },
   { name: "Goyave", price: 600, category: "fruits", img: "images/goyave.jpg" },
   { name: "Banane local", price: 300, category: "fruits", img: "images/banane local.jpeg" },
-  { name: "Banane importée", price: 400, category: "fruits", img: "images/banane importé.jpeg" },
+  { name: "Banane importée", price: 400, category: "fruits", img: "images/banane-importee.jpeg" },
   { name: "Pomme", price: 800, category: "fruits", img: "images/pomme.webp" },
   { name: "Orange", price: 500, category: "fruits", img: "images/orange.png" },
-  { name: "Clémentine", price: 500, category: "fruits", img: "images/clémentine.webp" },
+  { name: "Clémentine", price: 500, category: "fruits", img: "images/clementine.webp" },
   { name: "Raisin", price: 1000, category: "fruits", img: "images/raisin.webp" },
   { name: "Poire", price: 800, category: "fruits", img: "images/poire.webp" },
   { name: "Kiwi", price: 900, category: "fruits", img: "images/kiwi.jpg" },
@@ -103,7 +103,7 @@ const PRODUITS_DEFAUT = [
   { name: "Manioc", price: 600, category: "racines", img: "images/manioc.png" },
   { name: "Patate douce", price: 500, category: "racines", img: "images/patate.jpeg" },
   { name: "Igname", price: 800, category: "racines", img: "images/igname.webp" },
-  { name: "Diabéré", price: 700, category: "racines", img: "images/diabéré1.webp" },
+  { name: "Diabéré", price: 700, category: "racines", img: "images/diabere1.webp" },
 
   // Poissons
   { name: "Thiof", price: 3500, category: "poisson", img: "images/thiof.webp" },
@@ -125,13 +125,13 @@ const PRODUITS_DEFAUT = [
   { name: "Côtelettes", price: 3000, category: "viande", img: "images/cotelettes.webp" },
 
   // Produits secs
-  { name: "Yétt", price: 2000, category: "secs", img: "images/yétt.jpg" },
-  { name: "Nététou", price: 500, category: "secs", img: "images/nététou.png" },
-  { name: "Kétiakh", price: 500, category: "secs", img: "images/kétiakh.jpg" },
+  { name: "Yétt", price: 2000, category: "secs", img: "images/yett.jpg" },
+  { name: "Nététou", price: 500, category: "secs", img: "images/netetou.png" },
+  { name: "Kétiakh", price: 500, category: "secs", img: "images/ketiakh.jpg" },
   { name: "Guedj", price: 500, category: "secs", img: "images/guedj.png" },
   { name: "Lalo", price: 400, category: "secs", img: "images/lalo.jpg" },
   { name: "Arachide", price: 700, category: "secs", img: "images/arachide.png" },
-  { name: "Maïs", price: 600, category: "secs", img: "images/maïs.jpg" },
+  { name: "Maïs", price: 600, category: "secs", img: "images/mais.jpg" },
   { name: "Mil", price: 500, category: "secs", img: "images/mil.jpg" },
   { name: "Riz brisé local", price: 800, category: "secs", img: "images/riz.jpg" },
   { name: "Farine de mil", price: 600, category: "secs", img: "images/farine de mil.jpg" }
@@ -150,7 +150,7 @@ const PACKS_DEFAUT = [
       { name: "Tomates", qty: 3 },
       { name: "Aubergine", qty: 1 }
     ],
-    image: "mafé.webp"
+    image: "mafe.webp"
   },
   {
     id: "pack-domoda",
@@ -189,7 +189,7 @@ const PACKS_DEFAUT = [
       { name: "Oignons", qty: 1 },
       { name: "Carottes", qty: 1 }
     ],
-    image: "thiéboudienne1.webp"
+    image: "thieboudienne1.webp"
   }
 ];
 

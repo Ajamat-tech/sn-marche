@@ -1,0 +1,10 @@
+-- Images du catalogue : noms ASCII compatibles GitHub Pages.
+update public.produits set img = 'images/banane-importee.jpeg' where id = 'banane-importee';
+update public.produits set img = 'images/clementine.webp' where id = 'clementine';
+update public.produits set img = 'images/diabere1.webp' where id = 'diabere';
+update public.produits set img = 'images/ketiakh.jpg' where id = 'ketiakh';
+update public.produits set img = 'images/mais.jpg' where id = 'mais';
+update public.produits set img = 'images/netetou.png' where id = 'netetou';
+update public.produits set img = 'images/mafe.webp' where id = 'pack-mafe';
+update public.produits set img = 'images/thieboudienne1.webp' where id = 'pack-thieboudienne';
+update public.produits set img = 'images/yett.jpg' where id = 'yett';

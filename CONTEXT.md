@@ -62,7 +62,7 @@ Base : `API_URL` = `https://<ref>.supabase.co/functions/v1`, renseignée **uniqu
 - Connexion : `POST /vendeur-login {login, pin}` et `POST /admin-login {login?, pin}` -> `{token, nom, role}`. Jeton = {sub, nom, role} ; le compte est revérifié en base à chaque appel (désactivation immédiate). Sans `login` : admin = compte principal (PIN en secret), vendeur = ancien PIN partagé, valable seulement tant qu'aucun compte staff n'existe.
 
 ## Pièges connus
-- Les noms d'images contiennent des accents et espaces (`maïs.jpg`, `pomme de terre.jpg`) : risque sur GitHub Pages. À renommer à terme (modifier `main.js` en même temps).
+- Les images accentées ont été renommées en ASCII le 2026-12-07 (`mais.jpg`, `clementine.webp`, etc.) et `produits.img` a été mis à jour ; certains noms avec espaces restent (`pomme de terre.jpg`) mais fonctionnent sur GitHub Pages.
 - Les `onclick` inline utilisent les noms de produits : éviter les apostrophes dans les noms ou échapper.
 - `showToast(msg, type)` : types `success` (défaut), `error`, `warning`, `info`. Ne pas y mettre d'émoji.
 - Le PIN local de test (`LOCAL_PIN`) de `vendeur.html` n'est valable qu'en mode local. Jamais en production.
@@ -103,13 +103,13 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 - **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
 - **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
 - **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
-- **Migrations** : `20261207190000_phase1_paiement_verification.sql`, `20261207193000_phase1_legacy_boutique.sql` et `20261207200000_phase2_nom_plateforme.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
+- **Migrations** : `20261207190000_phase1_paiement_verification.sql`, `20261207193000_phase1_legacy_boutique.sql`, `20261207200000_phase2_nom_plateforme.sql` et `20261207233000_phase1_images_ascii.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
 - **CI** : `.github/workflows/ci.yml` vérifie la syntaxe JS, les scripts inline, les Edge Functions, les tests backend/marketplace et les noms de migrations.
 - **Baseline schéma** : `supabase/schema.sql` reconstruit l'état live v9 (33 tables, 3 vues, 10 fonctions, 61 FK, 94 index, 9 triggers), généré par `scripts/generate-schema.py` et validé localement par `scripts/validate-schema.py` (PostgreSQL jetable).
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
-- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, cache SW v26. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
+- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, cache SW v27. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
