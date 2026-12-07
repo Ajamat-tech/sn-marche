@@ -90,7 +90,7 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pages.
 - **Phase 1 en cours de clôture** : auth staff/admin, isolation boutique, machine à états, stock, journal, vérification manuelle des paiements Wave, marketplace multi-boutiques et espace client sont en place.
 - **Fonctions live** : 16 Edge Functions, dont `commande`, `commande-marketplace`, `client-compte`, `catalogue`, `paiement-verifier`, `vendeur-*`, `admin-*`, `suivi`. Toutes en `verify_jwt=false` avec authentification applicative.
-- **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
+- **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
 - **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
 - **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
 - **Migrations** : `20261207190000_phase1_paiement_verification.sql` et `20261207193000_phase1_legacy_boutique.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
@@ -98,7 +98,7 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pag
 - **Baseline schéma** : `supabase/schema.sql` reconstruit l'état live v9 (33 tables, 3 vues, 10 fonctions, 61 FK, 94 index, 9 triggers), généré par `scripts/generate-schema.py` et validé localement par `scripts/validate-schema.py` (PostgreSQL jetable).
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
-- **Phase 2 Client (en cours, local)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; cache SW v24 ; fonction `client-compte` et interface non déployées.
+- **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`) ; cache SW v24.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
