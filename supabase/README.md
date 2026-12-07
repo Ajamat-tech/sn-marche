@@ -1,6 +1,6 @@
-# Backend Supabase – Maison Casa
+# Backend Supabase – SN Marché
 
-Ce dossier contient tout le backend : commandes de tous les clients, catalogue modifiable, stock, espace vendeur et espace administrateur.
+Ce dossier contient tout le backend de la plateforme SN Marché : commandes de tous les clients, catalogue multi-boutiques, stock, espace vendeur et espace administrateur. La boutique historique `maison-casa` conserve son identifiant technique.
 
 ## 1. Créer le projet et la base
 1. Créer un projet sur https://supabase.com.

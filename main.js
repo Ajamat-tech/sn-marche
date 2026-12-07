@@ -30,7 +30,7 @@ function showWelcomeLoop() {
   const slogans = [
     "Vos courses sans stress !",
     "Livraison rapide à Dakar !",
-    "Composez votre panier Maison Casa !",
+    "Composez votre panier SN Marché !",
     "Des produits frais du marché !",
     "Commandez et détendez-vous."
   ];
@@ -1297,7 +1297,7 @@ async function envoyerCommandeMarketplace(payload, jeton = null) {
 
 function construireMessageMarketplace(commande) {
   const date = new Date(commande.date).toLocaleDateString("fr-FR");
-  return `*NOUVELLE COMMANDE MARKETPLACE - Maison Casa*\n\n` +
+  return `*NOUVELLE COMMANDE MARKETPLACE - SN Marché*\n\n` +
     `*Commande n° :* ${commande.id}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${commande.nom}\n` +
@@ -1406,7 +1406,7 @@ async function handleOrderSubmit(e) {
   }
 
   // Construction du message WhatsApp
-  const message = `*NOUVELLE COMMANDE - Maison Casa*\n\n` +
+  const message = `*NOUVELLE COMMANDE - SN Marché*\n\n` +
     `*Commande n° :* ${numero}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${nom}\n` +
@@ -1649,7 +1649,7 @@ function confirmerPaiementWave() {
 
 // === INITIALISATION ===
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("Maison Casa initialisé");
+  console.log("SN Marché initialisé");
 
   sessionClient = lireSessionClient();
   updateAccountUI();

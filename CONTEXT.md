@@ -1,15 +1,15 @@
-# Maison Casa (ancien nom : Sama Panier Ndougou) – Contexte du projet
+# SN Marché (ancien nom : Maison Casa) – Contexte du projet
 
 > À lire en premier à chaque session. Objectif : ne pas relire tout le code ni redemander ce qui est déjà décidé.
 > Mettre à jour la section "État" à la fin de chaque session.
 
 ## Présentation
-PWA de courses en ligne pour Dakar (légumes, fruits, poisson, viande, produits secs, packs repas).
-Commande envoyée par WhatsApp ; paiement Orange Money (USSD / QR) ou Wave (lien marchand). Livraison Zone A / Zone B.
+Marketplace multiservices et multiboutiques pour le Sénégal, réunissant commerçants, clients, livreurs, partenaires et administration centrale. La première boutique partenaire est Maison Casa (courses à Dakar : légumes, fruits, poisson, viande, produits secs, packs repas).
+Signature : « Le marché du Sénégal, à portée de main. » Commande envoyée par WhatsApp ; paiement Orange Money (USSD / QR) ou Wave (lien marchand). Livraison Zone A / Zone B.
 Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pages + Supabase.
 
 ## Règles impératives (préférences de l'utilisateur)
-- **Nom de la boutique : Maison Casa** (remplace "Sama Panier Ndougou", renommé le 2026-12-05). Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
+- **Plateforme : SN Marché** (renommée le 2026-12-07 ; ancien nom Maison Casa). Signature : « Le marché du Sénégal, à portée de main. » Positionnement : marketplace multiservices et multiboutiques. La boutique historique `maison-casa` reste la première boutique partenaire ; les identifiants techniques (slug, projet Supabase, URLs) sont conservés. Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
 - **Aucun émoji dans l'application** (HTML, JS, toasts, messages WhatsApp, commentaires visibles). Tout doit rester professionnel.
 - **Icônes : Font Awesome 6.5.1 (Free) uniquement**, via CDN cdnjs (`fa-solid`, `fa-regular`, `fa-brands`). Jamais de caractères Unicode décoratifs (✓ ↻ ⌫ etc.).
 - Textes de l'interface en français.
@@ -25,7 +25,7 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 | `config.js` | **Configuration unique** : `API_URL` (Supabase) et numéro WhatsApp, lue par toutes les pages |
 | `suivi.html` | Suivi de commande client (numéro + 4 derniers chiffres du téléphone, frise de statut, actualisation 20 s) |
 | `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), frais, PIN vendeur, export CSV |
-| `sw.js` | Service worker (cache `maison-casa-cache-vN`, **incrémenter N à chaque déploiement**) |
+| `sw.js` | Service worker (cache `sn-marche-cache-vN`, **incrémenter N à chaque déploiement**) |
 | `offline.html`, `manifest.json`, `icons/`, `images/` | PWA et médias |
 | `supabase/` | Backend : `schema.sql` (baseline live v9), `seed.sql`, `functions/` (16 fonctions + `_shared/`), `migrations/`, `scripts/hash-pin.mjs`, `scripts/audit-securite.sql`, `scripts/generate-schema.py`, `scripts/validate-schema.py`, `README.md` |
 | `tests/` | Tests : base simulée + serveur local (`prepare.sh`, `run2.ts`, `marketplace.ts`, `e2e.cjs`) ; backend et marketplace v9 couverts |
@@ -93,12 +93,13 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pag
 - **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
 - **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
 - **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
-- **Migrations** : `20261207190000_phase1_paiement_verification.sql` et `20261207193000_phase1_legacy_boutique.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
+- **Migrations** : `20261207190000_phase1_paiement_verification.sql`, `20261207193000_phase1_legacy_boutique.sql` et `20261207200000_phase2_nom_plateforme.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
 - **CI** : `.github/workflows/ci.yml` vérifie la syntaxe JS, les scripts inline, les Edge Functions, les tests backend/marketplace et les noms de migrations.
 - **Baseline schéma** : `supabase/schema.sql` reconstruit l'état live v9 (33 tables, 3 vues, 10 fonctions, 61 FK, 94 index, 9 triggers), généré par `scripts/generate-schema.py` et validé localement par `scripts/validate-schema.py` (PostgreSQL jetable).
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
-- **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`) ; cache SW v24.
+- **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
+- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, cache SW v25. La boutique `maison-casa` et les identifiants techniques restent inchangés.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :

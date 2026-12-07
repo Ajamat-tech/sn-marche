@@ -1,6 +1,6 @@
--- Baseline complète Maison Casa (schéma public).
+-- Baseline complète SN Marché (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-07T20:41:17+00:00.
+-- Générée le 2026-12-07T22:02:10+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -380,7 +380,7 @@ create table public."plans_boutiques" (
 create table public."plateforme_configuration" (
     "id" smallint not null,
     "organisation_operatrice_id" uuid not null,
-    "nom_plateforme" text default 'Maison Casa'::text not null,
+    "nom_plateforme" text default 'SN Marché'::text not null,
     "devise" text default 'XOF'::text not null,
     "created_at" timestamp with time zone default now() not null,
     "updated_at" timestamp with time zone default now() not null

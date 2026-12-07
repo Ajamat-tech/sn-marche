@@ -1,13 +1,13 @@
 {
-  "name": "Maison Casa",
-  "short_name": "Maison Casa",
+  "name": "SN Marché",
+  "short_name": "SN Marché",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FFF3DF",
   "theme_color": "#F7931A",
   "orientation": "portrait-primary",
   "scope": "./",
-  "description": "Vos courses du marché livrées à Dakar",
+  "description": "Le marché du Sénégal, à portée de main. Marketplace multiservices et multiboutiques.",
   "icons": [
     {
       "src": "icons/icon-192.png",
