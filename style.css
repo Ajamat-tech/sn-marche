@@ -86,6 +86,22 @@ header img {
   opacity: 0.95;
 }
 
+.site-footer {
+  text-align: center;
+  padding: 1.4em 1em 2.2em;
+  color: #777;
+  font-size: 0.78em;
+  line-height: 1.6;
+}
+
+.site-footer p {
+  margin: 0.15em 0;
+}
+
+.site-footer strong {
+  color: #542000;
+}
+
 /* === FILTRES === */
 .filters {
   text-align: center;

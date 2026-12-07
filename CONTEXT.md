@@ -15,6 +15,15 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 - Textes de l'interface en français.
 - JS/HTML/CSS purs, sans framework ni étape de build.
 
+## Nommage (décision 2026-12-07)
+- **Groupe** : Ajamat Business Group.
+- **Filiale opératrice** : Ajamat Tech (conception d'applications, sites web et infrastructure technique).
+- **Produit** : SN Marché, namespace produit `sn-marche`.
+- **`maison-casa`** : identifiant historique de la première boutique partenaire, pas le nom de la plateforme.
+- **Cible technique** : organisation GitHub `ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn`.
+- Les noms de fonctions et d'API restent stables ; un préfixe `sn-marche-` pourra être introduit plus tard avec des alias.
+- **Mention** : « SN Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
+
 ## Carte des fichiers
 | Fichier | Rôle |
 |---|---|
@@ -99,7 +108,7 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pag
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
-- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, cache SW v25. La boutique `maison-casa` et les identifiants techniques restent inchangés.
+- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, cache SW v26. La boutique `maison-casa` et les identifiants techniques restent inchangés.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
