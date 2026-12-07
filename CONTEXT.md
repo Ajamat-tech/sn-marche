@@ -23,6 +23,7 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 - **Cible technique** : organisation GitHub `ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn`.
 - Les noms de fonctions et d'API restent stables ; un préfixe `sn-marche-` pourra être introduit plus tard avec des alias.
 - **Mention** : « SN Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
+- **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). L'organisation GitHub `ajamat-tech` n'existe pas encore et aucun domaine n'est réservé : le dépôt et l'URL Pages restent `maison-casa` pour ne pas casser le live. Renommage GitHub/domaine à faire ensemble, avec redirection et mise à jour CORS.
 
 ## Carte des fichiers
 | Fichier | Rôle |
@@ -96,7 +97,7 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 - Paiement Wave affiché "déclaré (non vérifié)". P1 fait (voir ci-dessus). Reste P2 à P5 : partenaires, livreurs, collaborateurs, finance.
 
 ## État (2026-12-07)
-Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` ; frontend GitHub Pages.
+Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-marche-prod`) ; frontend GitHub Pages.
 - **Phase 1 en cours de clôture** : auth staff/admin, isolation boutique, machine à états, stock, journal, vérification manuelle des paiements Wave, marketplace multi-boutiques et espace client sont en place.
 - **Fonctions live** : 16 Edge Functions, dont `commande`, `commande-marketplace`, `client-compte`, `catalogue`, `paiement-verifier`, `vendeur-*`, `admin-*`, `suivi`. Toutes en `verify_jwt=false` avec authentification applicative.
 - **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
