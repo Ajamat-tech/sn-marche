@@ -23,7 +23,7 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 - **Cible technique** : organisation GitHub `ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn`.
 - Les noms de fonctions et d'API restent stables ; un préfixe `sn-marche-` pourra être introduit plus tard avec des alias.
 - **Mention** : « SN Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
-- **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). L'organisation GitHub `ajamat-tech` n'existe pas encore et aucun domaine n'est réservé : le dépôt et l'URL Pages restent `maison-casa` pour ne pas casser le live. Renommage GitHub/domaine à faire ensemble, avec redirection et mise à jour CORS.
+- **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). L'organisation GitHub `ajamat-tech` n'existe pas encore ; achat de domaine reporté. URL gratuite cible après création de l'org : `https://ajamat-tech.github.io/sn-marche/`. En attendant, le dépôt et l'URL Pages restent `maison-casa` pour ne pas casser le live ; le renommage GitHub se fera avec mise à jour CORS/PWA.
 
 ## Carte des fichiers
 | Fichier | Rôle |
