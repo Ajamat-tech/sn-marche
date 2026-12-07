@@ -109,7 +109,7 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
-- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, cache SW v27. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
+- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, cache SW v28. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
