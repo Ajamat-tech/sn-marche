@@ -6,10 +6,10 @@
 ## Présentation
 Marketplace multiservices et multiboutiques pour le Sénégal, réunissant commerçants, clients, livreurs, partenaires et administration centrale. La première boutique partenaire est Maison Casa (courses à Dakar : légumes, fruits, poisson, viande, produits secs, packs repas).
 Signature : « Le marché du Sénégal, à portée de main. » Commande envoyée par WhatsApp ; paiement Orange Money (USSD / QR) ou Wave (lien marchand). Livraison Zone A / Zone B.
-Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pages + Supabase.
+Développeur : Ajamat Tech (travaille en français). Déploiement : GitHub Pages + Supabase.
 
 ## Règles impératives (préférences de l'utilisateur)
-- **Plateforme : SN Marché** (renommée le 2026-12-07 ; ancien nom Maison Casa). Signature : « Le marché du Sénégal, à portée de main. » Positionnement : marketplace multiservices et multiboutiques. La boutique historique `maison-casa` reste la première boutique partenaire ; les identifiants techniques (slug, projet Supabase, URLs) sont conservés. Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
+- **Plateforme : SN Marché** (renommée le 2026-12-07 ; ancien nom Maison Casa). Signature : « Le marché du Sénégal, à portée de main. » Positionnement : marketplace multiservices et multiboutiques. La boutique historique `maison-casa` reste la première boutique partenaire ; le slug boutique et la référence Supabase sont conservés. Dépôt GitHub : `Ajamat-tech/sn-marche` ; URL live : `https://ajamat-tech.github.io/sn-marche/`. Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
 - **Aucun émoji dans l'application** (HTML, JS, toasts, messages WhatsApp, commentaires visibles). Tout doit rester professionnel.
 - **Icônes : Font Awesome 6.5.1 (Free) uniquement**, via CDN cdnjs (`fa-solid`, `fa-regular`, `fa-brands`). Jamais de caractères Unicode décoratifs (✓ ↻ ⌫ etc.).
 - Textes de l'interface en français.
@@ -20,10 +20,10 @@ Développeur : Ajamat (travaille en français). Déploiement prévu : GitHub Pag
 - **Filiale opératrice** : Ajamat Tech (conception d'applications, sites web et infrastructure technique).
 - **Produit** : SN Marché, namespace produit `sn-marche`.
 - **`maison-casa`** : identifiant historique de la première boutique partenaire, pas le nom de la plateforme.
-- **Cible technique** : organisation GitHub `ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn`.
+- **Cible technique** : organisation GitHub `Ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn` (achat reporté).
 - Les noms de fonctions et d'API restent stables ; un préfixe `sn-marche-` pourra être introduit plus tard avec des alias.
 - **Mention** : « SN Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
-- **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). L'organisation GitHub `Ajamat-tech` existe (créée le 2026-12-07) ; achat de domaine reporté. URL gratuite cible : `https://ajamat-tech.github.io/sn-marche/`. Le dépôt et l'URL Pages restent `maison-casa` jusqu'au transfert vers l'org, puis renommage en `sn-marche` avec mise à jour CORS/PWA. Le jeton CLI actuel n'a pas les droits de transfert : opération via l'interface GitHub.
+- **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). Dépôt transféré dans l'organisation `Ajamat-tech` et renommé `sn-marche` ; URL live `https://ajamat-tech.github.io/sn-marche/` (ancienne URL `.../maison-casa/` en 404). `ALLOWED_ORIGIN` mis à jour vers `https://ajamat-tech.github.io`. Achat de domaine reporté.
 
 ## Carte des fichiers
 | Fichier | Rôle |
@@ -109,7 +109,7 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
-- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, cache SW v26. La boutique `maison-casa` et les identifiants techniques restent inchangés.
+- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, cache SW v26. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
 - **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
 
 Fonctionnalités restantes (par effort) :
