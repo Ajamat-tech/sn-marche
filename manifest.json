@@ -1,6 +1,6 @@
 {
-  "name": "SN Marché",
-  "short_name": "SN Marché",
+  "name": "Sen Marché",
+  "short_name": "Sen Marché",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FFF3DF",

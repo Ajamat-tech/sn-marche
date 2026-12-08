@@ -32,7 +32,7 @@ function showWelcomeLoop() {
   const slogans = [
     "Vos courses sans stress !",
     "Livraison rapide à Dakar !",
-    "Composez votre panier SN Marché !",
+    "Composez votre panier Sen Marché !",
     "Des produits frais du marché !",
     "Commandez et détendez-vous."
   ];
@@ -442,7 +442,7 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
     return;
   }
   if (bq && (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme"))) {
-    showToast(`${bq.nom_public} n'accepte pas la livraison SN Marché`, "error");
+    showToast(`${bq.nom_public} n'accepte pas la livraison Sen Marché`, "error");
     return;
   }
   const fiche = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
@@ -736,7 +736,7 @@ function updateDeliveryFee(zone = null) {
   }
   
   deliveryFee = fee;
-  feeEl.textContent = `Livraison SN Marché : ${fee} FCFA`;
+  feeEl.textContent = `Livraison Sen Marché : ${fee} FCFA`;
   const grandEl = document.getElementById("grand-total");
   const cartTotal = calculerTotal();
   if (grandEl) grandEl.textContent = `${cartTotal > 0 ? cartTotal + fee : 0} FCFA`;
@@ -1341,7 +1341,7 @@ function verifierBoutiquesPanier(heure) {
       return false;
     }
     if (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme")) {
-      showToast(`${bq.nom_public} n'accepte pas la livraison SN Marché`, "error");
+      showToast(`${bq.nom_public} n'accepte pas la livraison Sen Marché`, "error");
       return false;
     }
     if (heure && bq.horaire_debut && bq.horaire_fin && (heure < bq.horaire_debut || heure > bq.horaire_fin)) {
@@ -1415,7 +1415,7 @@ async function envoyerCommandeMarketplace(payload, jeton = null) {
 
 function construireMessageMarketplace(commande) {
   const date = new Date(commande.date).toLocaleDateString("fr-FR");
-  return `*NOUVELLE COMMANDE MARKETPLACE - SN Marché*\n\n` +
+  return `*NOUVELLE COMMANDE MARKETPLACE - Sen Marché*\n\n` +
     `*Commande n° :* ${commande.id}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${commande.nom}\n` +
@@ -1425,7 +1425,7 @@ function construireMessageMarketplace(commande) {
     `*Contenu de la commande :*\n` +
     commande.panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${commande.sousTotal} FCFA` +
-    `\n*Livraison SN Marché :* ${commande.fraisLivraison} FCFA` +
+    `\n*Livraison Sen Marché :* ${commande.fraisLivraison} FCFA` +
     `\n*TOTAL :* ${commande.total} FCFA` +
     (commande.paiement ? `\n*Paiement :* ${commande.paiement.mode}, référence ${commande.paiement.ref}` : "");
 }
@@ -1525,7 +1525,7 @@ async function handleOrderSubmit(e) {
   }
 
   // Construction du message WhatsApp
-  const message = `*NOUVELLE COMMANDE - SN Marché*\n\n` +
+  const message = `*NOUVELLE COMMANDE - Sen Marché*\n\n` +
     `*Commande n° :* ${numero}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${nom}\n` +
@@ -1535,7 +1535,7 @@ async function handleOrderSubmit(e) {
     `*Contenu de la commande :*\n` +
     panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${sousTotal} FCFA` +
-    `\n*Livraison SN Marché :* ${fraisLivraison} FCFA` +
+    `\n*Livraison Sen Marché :* ${fraisLivraison} FCFA` +
     `\n*TOTAL :* ${total} FCFA` +
     (paiementValide ? `\n*Paiement :* Wave, référence ${paiementValide.ref} (${paiementValide.montant} FCFA)` : "");
 
@@ -1777,7 +1777,7 @@ function confirmerPaiementWave() {
 
 // === INITIALISATION ===
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("SN Marché initialisé");
+  console.log("Sen Marché initialisé");
 
   sessionClient = lireSessionClient();
   updateAccountUI();

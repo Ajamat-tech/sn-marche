@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
   const par = await lireParametres(db);
   const fraisPlateforme = zone === "B" ? Number(par.frais_zone_b) : Number(par.frais_zone_a);
   if (!Number.isInteger(fraisPlateforme) || fraisPlateforme < 0) {
-    return json({ error: "Frais de livraison SN Marché non configurés", code: "frais_invalides" }, 409);
+    return json({ error: "Frais de livraison Sen Marché non configurés", code: "frais_invalides" }, 409);
   }
 
   const depuis = new Date(Date.now() - 10 * 60 * 1000).toISOString();
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     const mode = txt(raw.mode_livraison, 20);
     const modes = Array.isArray(bq.modes_livraison) ? bq.modes_livraison : [];
     if (mode !== "plateforme" || !modes.includes("plateforme")) {
-      return json({ error: "Cette boutique n'accepte pas la livraison SN Marché", code: "mode_livraison_invalide" }, 400);
+      return json({ error: "Cette boutique n'accepte pas la livraison Sen Marché", code: "mode_livraison_invalide" }, 400);
     }
 
     if (!Array.isArray(raw.lignes) || raw.lignes.length < 1 || raw.lignes.length > MAX_LIGNES) {
@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Livraison SN Marché : un seul frais pour toute la commande, quelle que soit
+  // Livraison Sen Marché : un seul frais pour toute la commande, quelle que soit
   // le nombre de boutiques. Il est porté par la première sous-commande.
   sousCommandes[0].frais_livraison_xof = fraisPlateforme;
 

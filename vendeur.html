@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#F7931A" />
-  <title>Espace vendeur – SN Marché</title>
+  <title>Espace vendeur – Sen Marché</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
@@ -139,9 +139,9 @@
   <!-- ===== CONNEXION PAR PIN ===== -->
   <section id="login">
     <div class="login-card">
-      <img src="logo.png" alt="SN Marché" />
+      <img src="logo.png" alt="Sen Marché" />
       <div class="lock"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
-      <p class="brand-name">SN Marché</p>
+      <p class="brand-name">Sen Marché</p>
       <h1>Espace vendeur</h1>
       <p id="loginHint">Entrez votre identifiant puis votre code PIN (4 à 8 chiffres), puis validez</p>
       <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Identifiant" maxlength="30" />
@@ -348,7 +348,7 @@ async function submitPin() {
 }
 function logout() {
   token = null; store.del("token"); store.del("nom"); store.del("boutiqueId"); store.del("role"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
-  document.title = "Espace vendeur – SN Marché";
+  document.title = "Espace vendeur – Sen Marché";
   $("app").classList.add("hidden"); $("login").classList.remove("hidden"); pin = ""; drawDots();
 }
 
@@ -384,7 +384,7 @@ function sonner() {
 }
 function detecterNouvelles() {
   const attente = commandes.filter(c => c.statut === "nouvelle").length;
-  document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – SN Marché";
+  document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – Sen Marché";
   if (vus === null) { vus = new Set(commandes.map(c => c.id)); return; }   // premier chargement : pas d'alerte
   const fraiches = commandes.filter(c => !vus.has(c.id));
   fraiches.forEach(c => vus.add(c.id));

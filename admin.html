@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#2b2118" />
-  <title>Administration – SN Marché</title>
+  <title>Administration – Sen Marché</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
@@ -138,8 +138,8 @@
   <!-- ===== CONNEXION ===== -->
   <section id="login">
     <form class="login-card" id="loginForm" autocomplete="off">
-      <img src="logo.png" alt="SN Marché" />
-      <p class="brand-name">SN Marché</p>
+      <img src="logo.png" alt="Sen Marché" />
+      <p class="brand-name">Sen Marché</p>
       <h1>Administration</h1>
       <p>Compte principal : laissez l'identifiant vide</p>
       <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="Identifiant (facultatif)" aria-label="Identifiant" style="font-size:1rem;letter-spacing:0;margin-bottom:8px" />
@@ -262,8 +262,8 @@
             <div><label class="f" for="bPlan">Plan</label><select class="inp" id="bPlan"><option value="starter">Starter</option><option value="business">Business</option><option value="premium">Premium</option></select></div>
           </div>
           <label class="f">Modes de livraison</label>
-          <div class="days" id="bModes"><label><input type="checkbox" value="plateforme" checked /> Livraison SN Marché</label><label><input type="checkbox" value="boutique" /> Livraison par la boutique</label></div>
-          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">La livraison SN Marché est obligatoire : un seul frais de livraison est facturé par commande, même avec plusieurs boutiques.</p>
+          <div class="days" id="bModes"><label><input type="checkbox" value="plateforme" checked /> Livraison Sen Marché</label><label><input type="checkbox" value="boutique" /> Livraison par la boutique</label></div>
+          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">La livraison Sen Marché est obligatoire : un seul frais de livraison est facturé par commande, même avec plusieurs boutiques.</p>
           <div class="two">
             <div><label class="f" for="bFraisA">Frais zone A (FCFA)</label><input class="inp" id="bFraisA" type="number" min="0" max="50000" step="50" value="1000" /></div>
             <div><label class="f" for="bFraisB">Frais zone B (FCFA)</label><input class="inp" id="bFraisB" type="number" min="0" max="50000" step="50" value="1500" /></div>
@@ -794,7 +794,7 @@ async function enregistrerBoutique(e) {
   e.preventDefault();
   const id = $("bId").value;
   const modes = [...$("bModes").querySelectorAll("input:checked")].map(i => i.value);
-  if (!modes.includes("plateforme")) return toast("La livraison SN Marché est obligatoire", true);
+  if (!modes.includes("plateforme")) return toast("La livraison Sen Marché est obligatoire", true);
   const payload = {
     ...(id ? { id } : {}),
     nom_public: $("bNom").value.trim(),

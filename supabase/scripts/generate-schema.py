@@ -191,7 +191,7 @@ def main() -> int:
     )[0]["total"]
 
     lines = []
-    lines.append("-- Baseline complète SN Marché (schéma public).")
+    lines.append("-- Baseline complète Sen Marché (schéma public).")
     lines.append(f"-- Source : projet Supabase {ref}, {version}.")
     lines.append(f"-- Générée le {datetime.now(timezone.utc).isoformat(timespec='seconds')}.")
     lines.append("-- Les migrations restent l'historique ; ce fichier décrit l'état final.")

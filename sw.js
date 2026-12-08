@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v30";
+const cacheName = "sn-marche-cache-v31";
 const assets = [
   "./",
   "./index.html",

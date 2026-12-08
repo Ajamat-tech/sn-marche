@@ -1,4 +1,4 @@
-# SN Marché (ancien nom : Maison Casa) – Contexte du projet
+# Sen Marché (anciens noms : Maison Casa, SN Marché) – Contexte du projet
 
 > À lire en premier à chaque session. Objectif : ne pas relire tout le code ni redemander ce qui est déjà décidé.
 > Mettre à jour la section "État" à la fin de chaque session.
@@ -9,20 +9,20 @@ Signature : « Le marché du Sénégal, à portée de main. » Commande envoyée
 Développeur : Ajamat Tech (travaille en français). Déploiement : GitHub Pages + Supabase.
 
 ## Règles impératives (préférences de l'utilisateur)
-- **Plateforme : SN Marché** (renommée le 2026-12-07 ; ancien nom Maison Casa). Signature : « Le marché du Sénégal, à portée de main. » Positionnement : marketplace multiservices et multiboutiques. La boutique historique `maison-casa` reste la première boutique partenaire ; le slug boutique et la référence Supabase sont conservés. Dépôt GitHub : `Ajamat-tech/sn-marche` ; URL live : `https://ajamat-tech.github.io/sn-marche/`. Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
+- **Plateforme : Sen Marché** (renommée le 2026-12-08 ; anciens noms Maison Casa puis SN Marché). Signature : « Le marché du Sénégal, à portée de main. » Positionnement : marketplace multiservices et multiboutiques. La boutique historique `maison-casa` reste la première boutique partenaire ; le slug boutique et la référence Supabase sont conservés. Dépôt GitHub : `Ajamat-tech/sn-marche` ; URL live : `https://ajamat-tech.github.io/sn-marche/`. Charte : Brand Book v1 appliquée (orange #F7931A, marron #542000, crème #FFF3DF, vert #548044 ; Playfair Display pour les titres, Montserrat pour le reste via Google Fonts, mis en cache par sw.js). Icônes PWA = symbole sans texte sur fond orange plein.
 - **Aucun émoji dans l'application** (HTML, JS, toasts, messages WhatsApp, commentaires visibles). Tout doit rester professionnel.
 - **Icônes : Font Awesome 6.5.1 (Free) uniquement**, via CDN cdnjs (`fa-solid`, `fa-regular`, `fa-brands`). Jamais de caractères Unicode décoratifs (✓ ↻ ⌫ etc.).
 - Textes de l'interface en français.
 - JS/HTML/CSS purs, sans framework ni étape de build.
 
-## Nommage (décision 2026-12-07)
+## Nommage (décision 2026-12-07, renommage final 2026-12-08)
 - **Groupe** : Ajamat Business Group.
 - **Filiale opératrice** : Ajamat Tech (conception d'applications, sites web et infrastructure technique).
-- **Produit** : SN Marché, namespace produit `sn-marche`.
+- **Produit** : Sen Marché, namespace produit `sn-marche`.
 - **`maison-casa`** : identifiant historique de la première boutique partenaire, pas le nom de la plateforme.
 - **Cible technique** : organisation GitHub `Ajamat-tech`, dépôt `sn-marche`, projet Supabase `sn-marche-prod`, domaine `snmarche.sn` (achat reporté).
 - Les noms de fonctions et d'API restent stables ; un préfixe `sn-marche-` pourra être introduit plus tard avec des alias.
-- **Mention** : « SN Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
+- **Mention** : « Sen Marché, une plateforme éditée par Ajamat Tech, filiale de Ajamat Business Group. »
 - **Statut (2026-12-07)** : projet Supabase renommé `sn-marche-prod` (référence `sxnljgluhkldmztgyopk` inchangée). Dépôt transféré dans l'organisation `Ajamat-tech` et renommé `sn-marche` ; URL live `https://ajamat-tech.github.io/sn-marche/` (ancienne URL `.../maison-casa/` en 404). `ALLOWED_ORIGIN` mis à jour vers `https://ajamat-tech.github.io`. Achat de domaine reporté.
 
 ## Carte des fichiers
@@ -44,7 +44,7 @@ Développeur : Ajamat Tech (travaille en français). Déploiement : GitHub Pages
 ## Constantes clés (`main.js`)
 - `API_URL` (vide = mode local sans serveur) ; `API_ENABLED` en découle.
 - `WHATSAPP_NUMBER`, `OM_NUMBER`, `WAVE_PAYMENT_LINK`.
-- `DELIVERY_FEES` : valeurs par défaut 1000 / 1500, remplacées par les frais plateforme du serveur (réglables dans l'admin) ; zone B si latitude < 14.72 (à valider métier). Un seul frais SN Marché par commande, même multi-boutiques.
+- `DELIVERY_FEES` : valeurs par défaut 1000 / 1500, remplacées par les frais plateforme du serveur (réglables dans l'admin) ; zone B si latitude < 14.72 (à valider métier). Un seul frais Sen Marché par commande, même multi-boutiques.
 - Catalogue : `PRODUITS_DEFAUT` / `PACKS_DEFAUT` (secours hors ligne) ; en mode serveur, `produits` et `packs` viennent de `/catalogue` (cache `localStorage.catalogue_cache`). Les boutons Ajouter utilisent `data-add` (pas de nom dans les `onclick`).
 
 ## Modèle de commande (envoyé à l'API et stocké en local sous `localStorage.commandes`)
@@ -103,16 +103,17 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 - **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
 - **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
 - **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
-- **Migrations** : `20261207190000_phase1_paiement_verification.sql`, `20261207193000_phase1_legacy_boutique.sql`, `20261207200000_phase2_nom_plateforme.sql` et `20261207233000_phase1_images_ascii.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer.
+- **Migrations** : `20261207190000_phase1_paiement_verification.sql`, `20261207193000_phase1_legacy_boutique.sql`, `20261207200000_phase2_nom_plateforme.sql` et `20261207233000_phase1_images_ascii.sql` appliquées ; RPC v9 `creer_commande_marketplace` déjà en place, ne pas réappliquer. Migration `20261208030000_renommage_sen_marche.sql` ajoutée localement, pas encore appliquée.
 - **CI** : `.github/workflows/ci.yml` vérifie la syntaxe JS, les scripts inline, les Edge Functions, les tests backend/marketplace et les noms de migrations.
 - **Baseline schéma** : `supabase/schema.sql` reconstruit l'état live v9 (33 tables, 3 vues, 10 fonctions, 61 FK, 94 index, 9 triggers), généré par `scripts/generate-schema.py` et validé localement par `scripts/validate-schema.py` (PostgreSQL jetable).
 - **Wave automatique** : non fait ; nécessite une clé API Wave Business. Le flux manuel (déclaré → vérifié/rejeté) est le mode supporté.
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
-- **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, visuels placeholder SN Marché, cache SW v29. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
+- **Renommage plateforme (2026-12-07, historique)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, visuels placeholder SN Marché, cache SW v29. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
+- **Renommage final (2026-12-08, travail local non déployé)** : « SN Marché » devient « Sen Marché » dans le frontend, l'admin, l'espace vendeur, la PWA, les messages, le schéma et le rapport. Les identifiants techniques `sn-marche` (dépôt, URL, Supabase, cache PWA) et `maison-casa` restent inchangés ; cache SW v31 ; migration `20261208030000_renommage_sen_marche.sql` ajoutée. Le logo graphique existant affiche encore Maison Casa et n'a pas été modifié dans cette passe.
 - **Suite** : l'onboarding multi-boutiques est fonctionnel localement (admin, offres vendeur, panier client) ; reste la création de produits par vendeur, puis Phase 2 fidélité, Partner, Delivery, Staff, Admin.
 
-- **Onboarding multi-boutiques (2026-12-08)** : onglet admin **Boutiques** + fonction `admin-boutiques` ; création d'une organisation partenaire et d'une fiche boutique (slug, activité, contacts, Wave/OM, statut, plan, modes de livraison, frais), activation/suspension, et rattachement d'un compte vendeur à une boutique. Le site public propose un sélecteur de boutiques, filtre le catalogue par boutique et gère un panier multi-boutiques. La livraison SN Marché est obligatoire pour toutes les boutiques et facturée une seule fois par commande (frais plateforme, portés par la première sous-commande). Le vendeur crée et modifie ses offres (prix, stock, disponibilité, statut) depuis l’onglet **Catalogue** à partir des produits plateforme. Limite restante : la création de nouveaux produits reste réservée à l’admin, et les images produits ne sont pas téléversables depuis le vendeur.
+- **Onboarding multi-boutiques (2026-12-08)** : onglet admin **Boutiques** + fonction `admin-boutiques` ; création d'une organisation partenaire et d'une fiche boutique (slug, activité, contacts, Wave/OM, statut, plan, modes de livraison, frais), activation/suspension, et rattachement d'un compte vendeur à une boutique. Le site public propose un sélecteur de boutiques, filtre le catalogue par boutique et gère un panier multi-boutiques. La livraison Sen Marché est obligatoire pour toutes les boutiques et facturée une seule fois par commande (frais plateforme, portés par la première sous-commande). Le vendeur crée et modifie ses offres (prix, stock, disponibilité, statut) depuis l’onglet **Catalogue** à partir des produits plateforme. Limite restante : la création de nouveaux produits reste réservée à l’admin, et les images produits ne sont pas téléversables depuis le vendeur.
 
 - **Multi-boutiques (2026-12-08, commit `3da35fa`)** : `admin-boutiques` + onglet admin Boutiques, affectation d'un compte à une boutique, livraison plateforme unique et panier client multi-boutiques. UI testée sur API mock : création de `Tech Plus`, compte `techplus` rattaché, sélection `Tech Plus Démo` / `Maison Casa`, deux lignes panier, frais unique 1000 FCFA et total 1850 FCFA. `vendeur-catalogue` validé en navigateur avec `Tech Browser` : création puis modification d'une offre Oignons (prix 470, promo 450, stock 8), statut archivé masqué du catalogue public. `run2.ts` et `marketplace.ts` passent `TOUT PASSE`, `esbuild`, `node --check` et les scripts inline aussi. Le CLI Supabase fonctionne sous Termux via `grun /data/data/com.termux/files/home/dl/supabase` (`3.5.0`) ; l'appel direct du binaire et `npx supabase` échouent. Backend déployé le 2026-12-08 : `admin-boutiques` v1, `vendeur-catalogue` v1, `commande-marketplace` v3, actives et vérifiées. Frontend publié par GitHub Pages (commit `3da35fa`, cache SW v30) ; `index.html`, `vendeur.html` et `admin.html` live contiennent les nouvelles interfaces. Vérification live : catalogue 200, 76 articles, aucune erreur console hors géolocalisation. Le token est stocké dans `~/.supabase/access-token`.
 
