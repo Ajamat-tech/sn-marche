@@ -31,20 +31,20 @@ Développeur : Ajamat Tech (travaille en français). Déploiement : GitHub Pages
 | `index.html` | Page client (catalogue, panier, paiement) |
 | `main.js` | Toute la logique client : produits (`produits`), packs (`packs`), panier, favoris, géoloc, frais, commande, paiements |
 | `style.css` | Styles client |
-| `vendeur.html` | Espace vendeur autonome : PIN, commandes, statuts, onglet Stock (ruptures), alerte sonore (WebAudio + vibration, rappel 60 s, bouton son) |
+| `vendeur.html` | Espace vendeur autonome : PIN, commandes, statuts, catalogue/offres de la boutique, onglet Stock (ruptures), alerte sonore (WebAudio + vibration, rappel 60 s, bouton son) |
 | `config.js` | **Configuration unique** : `API_URL` (Supabase) et numéro WhatsApp, lue par toutes les pages |
 | `suivi.html` | Suivi de commande client (numéro + 4 derniers chiffres du téléphone, frise de statut, actualisation 20 s) |
-| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), frais, PIN vendeur, export CSV |
+| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), boutiques (création/statut/contacts), frais, équipe, export CSV |
 | `sw.js` | Service worker (cache `sn-marche-cache-vN`, **incrémenter N à chaque déploiement**) |
 | `offline.html`, `manifest.json`, `icons/`, `images/` | PWA et médias |
-| `supabase/` | Backend : `schema.sql` (baseline live v9), `seed.sql`, `functions/` (16 fonctions + `_shared/`), `migrations/`, `scripts/hash-pin.mjs`, `scripts/audit-securite.sql`, `scripts/generate-schema.py`, `scripts/validate-schema.py`, `README.md` |
+| `supabase/` | Backend : `schema.sql` (baseline live v9), `seed.sql`, `functions/` (18 fonctions + `_shared/`), `migrations/`, `scripts/hash-pin.mjs`, `scripts/audit-securite.sql`, `scripts/generate-schema.py`, `scripts/validate-schema.py`, `README.md` |
 | `tests/` | Tests : base simulée + serveur local (`prepare.sh`, `run2.ts`, `marketplace.ts`, `e2e.cjs`) ; backend et marketplace v9 couverts |
 | `.github/workflows/` | `pages.yml` (déploiement) et `ci.yml` (syntaxe JS, scripts inline, Edge Functions, migrations) |
 
 ## Constantes clés (`main.js`)
 - `API_URL` (vide = mode local sans serveur) ; `API_ENABLED` en découle.
 - `WHATSAPP_NUMBER`, `OM_NUMBER`, `WAVE_PAYMENT_LINK`.
-- `DELIVERY_FEES` : valeurs par défaut 1000 / 1500, remplacées par celles du serveur (réglables dans l'admin) ; zone B si latitude < 14.72 (à valider métier).
+- `DELIVERY_FEES` : valeurs par défaut 1000 / 1500, remplacées par les frais plateforme du serveur (réglables dans l'admin) ; zone B si latitude < 14.72 (à valider métier). Un seul frais SN Marché par commande, même multi-boutiques.
 - Catalogue : `PRODUITS_DEFAUT` / `PACKS_DEFAUT` (secours hors ligne) ; en mode serveur, `produits` et `packs` viennent de `/catalogue` (cache `localStorage.catalogue_cache`). Les boutons Ajouter utilisent `data-add` (pas de nom dans les `onclick`).
 
 ## Modèle de commande (envoyé à l'API et stocké en local sous `localStorage.commandes`)
@@ -55,8 +55,8 @@ Statuts : `nouvelle` → `preparation` → `livraison` → `livree` (ou `annulee
 Base : `API_URL` = `https://<ref>.supabase.co/functions/v1`, renseignée **uniquement dans `config.js`** (vide = mode local).
 - Public : `GET /catalogue`, `POST /commande` (historique, prix/stock/frais vérifiés), `GET /suivi?id=&tel=` (4 derniers chiffres), `POST /client-compte` (inscription/connexion/session/profil/adresses).
 - Client connecté (Bearer) : `GET|POST /client-compte`, `GET /client-compte?commandes=1` (profil, adresses, 20 dernières commandes), `POST /commande-marketplace` (RPC v9, paiement déclaré).
-- Vendeur ou admin (Bearer) : `GET /vendeur-commandes?limit=`, `POST /vendeur-statut`, `POST /vendeur-stock {id, disponible}`, `POST /paiement-verifier {paiement_id, statut, motif?}`.
-- Admin (Bearer) : `GET|POST /admin-comptes` (créer, pin, actif, boutique), `GET /admin-journal?limit=&action=`, `GET|POST /admin-produits`, `GET|POST /admin-parametres`, `GET /admin-alertes`.
+- Vendeur ou admin (Bearer) : `GET /vendeur-commandes?limit=`, `POST /vendeur-statut`, `POST /vendeur-stock {id, disponible}`, `GET|POST /vendeur-catalogue` (offres de la boutique), `POST /paiement-verifier {paiement_id, statut, motif?}`.
+- Admin (Bearer) : `GET|POST /admin-comptes` (créer, pin, actif, boutique), `GET|POST /admin-boutiques` (créer/modifier une boutique et son organisation), `GET /admin-journal?limit=&action=`, `GET|POST /admin-produits`, `GET|POST /admin-parametres`, `GET /admin-alertes`.
 - `POST /vendeur-statut {id, statut, motif?}` : le motif n'est conservé que pour `annulee` et est renvoyé par `/vendeur-commandes` et `/suivi`.
 - `GET /catalogue` renvoie aussi `boutique {ouvert_maintenant, message, debut, fin, jours_fermes}` ; `POST /commande` refuse (409 `boutique_fermee`, 400 `creneau_invalide`) selon ces réglages. Jours et heures = heure du Sénégal (UTC).
 - Connexion : `POST /vendeur-login {login, pin}` et `POST /admin-login {login?, pin}` -> `{token, nom, role}`. Jeton = {sub, nom, role} ; le compte est revérifié en base à chaque appel (désactivation immédiate). Sans `login` : admin = compte principal (PIN en secret), vendeur = ancien PIN partagé, valable seulement tant qu'aucun compte staff n'existe.
@@ -87,7 +87,7 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 - Profils : `staff` (commandes, statuts, stock), `admin` (tout). `verifyActeur(req, roles, db)` remplace l'ancien `verifyToken`. `journaliser()` dans `_shared/journal.ts` : appelé par statut, stock, produits, réglages, comptes, connexions.
 - Machine à états (`vendeur-statut`) : nouvelle > préparation > livraison > livrée ; annulation avant livraison avec motif obligatoire ; retours en arrière et rétablissement : admin seulement ; mise à jour conditionnelle (409 `conflit`).
 - Admin : onglet Équipe (comptes + journal). Vendeur : champ identifiant + PIN, nom affiché. `admin-pin` supprimé.
-- Tests : `run2.ts` (backend historique) et `marketplace.ts` (RPC v9, paiements, suivi, historique client, adresses) passent sur la base simulée ; `e2e.cjs` couvre le navigateur. `schema.sql` est validé localement par `scripts/validate-schema.py`.
+- Tests : `run2.ts` (backend historique) et `marketplace.ts` (RPC v9, paiements, suivi, historique client, adresses, admin boutiques, panier multi-boutiques et frais plateforme unique) passent sur la base simulée ; `e2e.cjs` couvre le navigateur. `schema.sql` est validé localement par `scripts/validate-schema.py`.
 
 ## Audit V11 : correctifs P0 appliqués (v12)
 - Serveur injoignable : WhatsApp part quand même, mais la modale dit "Transmise par WhatsApp" (pas "enregistrée"), sans lien de suivi ; la commande est mise en file (`localStorage.commandes_en_attente`, même numéro) et renvoyée toutes les 30 s / au retour du réseau, puis la modale passe à "Commande envoyée".
@@ -99,7 +99,7 @@ Contrôle "pas d'émoji" : rechercher les caractères hors lettres/ponctuation c
 ## État (2026-12-07)
 Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-marche-prod`) ; frontend GitHub Pages.
 - **Phase 1 en cours de clôture** : auth staff/admin, isolation boutique, machine à états, stock, journal, vérification manuelle des paiements Wave, marketplace multi-boutiques et espace client sont en place.
-- **Fonctions live** : 16 Edge Functions, dont `commande`, `commande-marketplace`, `client-compte`, `catalogue`, `paiement-verifier`, `vendeur-*`, `admin-*`, `suivi`. Toutes en `verify_jwt=false` avec authentification applicative.
+- **Fonctions** : 18 Edge Functions prévues, dont `commande`, `commande-marketplace`, `client-compte`, `catalogue`, `paiement-verifier`, `vendeur-*`, `admin-*`, `suivi`. Toutes en `verify_jwt=false` avec authentification applicative. `admin-boutiques` et `vendeur-catalogue` ajoutées et déployées le 2026-12-08.
 - **Déploiements backend du 2026-12-07** : `commande` v5, `vendeur-stock` v5, `admin-alertes` v4, `client-compte` v2 ; vérification live `commande` → 409 `frais_modifies` sur frais falsifiés, aucune insertion.
 - **Base** : 33 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par ces rôles, 0 fonction `SECURITY DEFINER`. Privilèges par défaut de `postgres` durcis ; audit via `supabase/scripts/audit-securite.sql`.
 - **E2E validé** : commande marketplace, paiement Wave déclaré, vérification staff, rejet avec motif, réouverture admin, stock, suivi, nettoyage complet des données de test.
@@ -110,9 +110,13 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 - **Dettes Phase 1** : pas de staging, monitoring ni restauration testée ; rôles `partner`/`livreur` réservés ; écart d'affichage des paiements legacy.
 - **Phase 2 Client (déployée le 2026-12-07)** : historique des 20 dernières commandes et carnet d'adresses (ajout, suppression, utilisation au checkout) dans la modale compte ; fonction `client-compte` v2 et frontend GitHub Pages (commit `29602ed`).
 - **Renommage plateforme (2026-12-07)** : SN Marché, signature « Le marché du Sénégal, à portée de main. » ; `plateforme_configuration.nom_plateforme` mis à jour en base, frontend et PWA rebrandés, mention légale Ajamat Tech, images ASCII, visuels placeholder SN Marché, cache SW v29. La boutique `maison-casa`, la référence Supabase et les noms de fonctions restent inchangés ; le dépôt GitHub est désormais `Ajamat-tech/sn-marche`.
-- **Suite** : Phase 2 Client (fidélité), puis Partner, Delivery, Staff, Admin.
+- **Suite** : l'onboarding multi-boutiques est fonctionnel localement (admin, offres vendeur, panier client) ; reste la création de produits par vendeur, puis Phase 2 fidélité, Partner, Delivery, Staff, Admin.
+
+- **Onboarding multi-boutiques (2026-12-08)** : onglet admin **Boutiques** + fonction `admin-boutiques` ; création d'une organisation partenaire et d'une fiche boutique (slug, activité, contacts, Wave/OM, statut, plan, modes de livraison, frais), activation/suspension, et rattachement d'un compte vendeur à une boutique. Le site public propose un sélecteur de boutiques, filtre le catalogue par boutique et gère un panier multi-boutiques. La livraison SN Marché est obligatoire pour toutes les boutiques et facturée une seule fois par commande (frais plateforme, portés par la première sous-commande). Le vendeur crée et modifie ses offres (prix, stock, disponibilité, statut) depuis l’onglet **Catalogue** à partir des produits plateforme. Limite restante : la création de nouveaux produits reste réservée à l’admin, et les images produits ne sont pas téléversables depuis le vendeur.
+
+- **Travail local du 2026-12-08 (non commité ; backend déployé)** : `admin-boutiques` + onglet admin Boutiques, affectation d'un compte à une boutique, livraison plateforme unique et panier client multi-boutiques. UI testée sur API mock : création de `Tech Plus`, compte `techplus` rattaché, sélection `Tech Plus Démo` / `Maison Casa`, deux lignes panier, frais unique 1000 FCFA et total 1850 FCFA. `vendeur-catalogue` validé en navigateur avec `Tech Browser` : création puis modification d'une offre Oignons (prix 470, promo 450, stock 8), statut archivé masqué du catalogue public. `run2.ts` et `marketplace.ts` passent `TOUT PASSE`, `esbuild`, `node --check` et les scripts inline aussi. Le CLI Supabase fonctionne sous Termux via `grun /data/data/com.termux/files/home/dl/supabase` (`3.5.0`) ; l'appel direct du binaire et `npx supabase` échouent. Backend déployé le 2026-12-08 : `admin-boutiques` v1, `vendeur-catalogue` v1, `commande-marketplace` v3, actives et vérifiées. Le token est stocké dans `~/.supabase/access-token`. Reste à incrémenter `sw.js` et à publier le frontend (`admin.html`, `vendeur.html`, `main.js`, `index.html`, `style.css`).
 
 Fonctionnalités restantes (par effort) :
 - Petit : fiche client par téléphone ; renommer les images sans accents (et la colonne `img`).
-- Moyen : rapports avancés ; codes promo ; envoi d'images produits (Storage) ; quantités au poids (kg).
+- Moyen : création de produits par vendeur ; rapports avancés ; codes promo ; envoi d'images produits (Storage) ; quantités au poids (kg).
 - Gros : comptes Partner/Delivery ; message WhatsApp automatique ; notifications push ; paiement Wave automatique (clé d'API).

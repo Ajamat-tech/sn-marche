@@ -7,8 +7,10 @@ const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
 let deliveryFee = DELIVERY_FEES["Zone A"];
 
-// Boutique marketplace active (offres et frais par boutique).
-let boutiqueMarketplace = null;
+// Boutiques marketplace actives et boutique actuellement parcourue.
+let boutiquesMarketplace = [];
+let boutiqueSelectionneeId = null;
+let catalogueComplet = { produits: [], packs: [] };
 const SESSION_KEY = "client_session";
 let sessionClient = null;
 let modeAuth = "connexion";
@@ -228,47 +230,123 @@ function boutiqueOuverteOuAlerte() {
   return false;
 }
 
+function boutiqueParId(id) {
+  return boutiquesMarketplace.find(b => b && b.id === id) || null;
+}
+
+function boutiqueSelectionnee() {
+  return boutiqueParId(boutiqueSelectionneeId);
+}
+
+function offreDeBoutique(article, boutiqueId) {
+  if (!article) return null;
+  const liste = Array.isArray(article.offres) ? article.offres : [];
+  const offre = liste.find(o => o && o.offre_id && o.boutique_id && (!boutiqueId || o.boutique_id === boutiqueId));
+  if (offre) return offre;
+  if (article.offre_id && article.boutique_id && (!boutiqueId || article.boutique_id === boutiqueId)) {
+    return { offre_id: article.offre_id, boutique_id: article.boutique_id, prix: article.price };
+  }
+  return null;
+}
+
+function normaliserCatalogue(article) {
+  return {
+    id: article.id,
+    name: article.name,
+    price: article.price,
+    category: article.category,
+    img: article.img,
+    disponible: article.disponible !== false,
+    offre_id: article.offre_id || null,
+    boutique_id: article.boutique_id || null,
+    offres: Array.isArray(article.offres) ? article.offres : []
+  };
+}
+
+function normaliserArticle(article, boutiqueId) {
+  const offre = offreDeBoutique(article, boutiqueId);
+  if (boutiqueId && !offre) return null;
+  const prix = Number(offre?.prix);
+  return {
+    ...article,
+    price: Number.isFinite(prix) ? prix : article.price,
+    offre_id: offre?.offre_id || null,
+    boutique_id: offre?.boutique_id || null,
+    offres: offre ? [offre] : article.offres
+  };
+}
+
+function appliquerFiltreBoutique() {
+  const id = boutiqueSelectionneeId;
+  produits = catalogueComplet.produits.map(p => normaliserArticle(p, id)).filter(Boolean);
+  packs = catalogueComplet.packs
+    .map(p => {
+      const article = normaliserArticle(p, id);
+      return article ? { ...article, products: p.products || [] } : null;
+    })
+    .filter(Boolean);
+  enrichirPanier();
+}
+
+function renderShopPicker() {
+  const el = document.getElementById("shopPicker");
+  if (!el) return;
+  el.innerHTML = "";
+  if (boutiquesMarketplace.length <= 1) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  boutiquesMarketplace.forEach(bq => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "shop-chip" + (bq.id === boutiqueSelectionneeId ? " selected" : "");
+    btn.innerHTML = `<i class="fa-solid fa-store"></i><span>${escapeHtml(bq.nom_public)}</span>` +
+      (bq.ouvert_maintenant === false ? "<small>Fermée</small>" : "");
+    btn.onclick = () => selectionnerBoutique(bq.id);
+    el.appendChild(btn);
+  });
+}
+
+function selectionnerBoutique(id) {
+  if (!boutiqueParId(id) || id === boutiqueSelectionneeId) return;
+  boutiqueSelectionneeId = id;
+  appliquerFiltreBoutique();
+  rafraichirCatalogue();
+}
+
 function appliquerCatalogue(data) {
   if (!data || !Array.isArray(data.produits)) return;
-  const boutiques = Array.isArray(data.boutiques) ? data.boutiques : [];
-  boutiqueMarketplace = boutiques.find(b => b && b.est_boutique_proprietaire) || boutiques[0] || null;
-  if (boutiqueMarketplace) {
-    boutique = {
-      ouvert_maintenant: boutiqueMarketplace.ouvert_maintenant,
-      message: boutiqueMarketplace.message_fermeture || "",
-      debut: boutiqueMarketplace.horaire_debut || "08:00",
-      fin: boutiqueMarketplace.horaire_fin || "21:00"
-    };
-  } else if (data.boutique) {
-    boutique = data.boutique;
+  const boutiques = Array.isArray(data.boutiques)
+    ? data.boutiques.filter(b => b && b.id && b.statut === "active")
+    : [];
+  boutiquesMarketplace = boutiques;
+  if (!boutiqueSelectionneeId || !boutiqueParId(boutiqueSelectionneeId)) {
+    const principale = boutiques.find(b => b.est_boutique_proprietaire) || boutiques[0];
+    boutiqueSelectionneeId = principale ? principale.id : null;
   }
-  const frais = boutiqueMarketplace?.frais || data.frais;
+  if (data.boutique && typeof data.boutique === "object") {
+    boutique = { ...data.boutique };
+  }
+  const frais = data.frais;
   if (frais) {
     DELIVERY_FEES["Zone A"] = frais.A;
     DELIVERY_FEES["Zone B"] = frais.B;
   }
-  const normaliser = p => ({
-    id: p.id,
-    name: p.name,
-    price: p.price,
-    category: p.category,
-    img: p.img,
-    disponible: p.disponible !== false,
-    offre_id: p.offre_id || null,
-    boutique_id: p.boutique_id || null,
-    offres: Array.isArray(p.offres) ? p.offres : []
-  });
-  produits = data.produits.filter(p => p.kind !== "pack").map(normaliser);
-  packs = data.produits.filter(p => p.kind === "pack").map(p => ({
-    ...normaliser(p),
-    products: p.contenu || []
-  }));
-  enrichirPanier();
+  catalogueComplet = {
+    produits: data.produits.filter(p => p.kind !== "pack").map(normaliserCatalogue),
+    packs: data.produits.filter(p => p.kind === "pack").map(p => ({
+      ...normaliserCatalogue(p),
+      products: Array.isArray(p.contenu) ? p.contenu : []
+    }))
+  };
+  appliquerFiltreBoutique();
   rafraichirCatalogue();
 }
 
 function rafraichirCatalogue() {
   appliquerBoutique();
+  renderShopPicker();
   renderFilters(produits);
   renderProduits(produits);
   renderPacks();
@@ -295,7 +373,8 @@ async function chargerCatalogue() {
 function offrePourArticle(article) {
   if (!article) return null;
   const liste = Array.isArray(article.offres) ? article.offres : [];
-  const trouvee = liste.find(o => o && o.offre_id && o.boutique_id);
+  const trouvee = liste.find(o => o && o.offre_id && o.boutique_id &&
+    (!boutiqueSelectionneeId || o.boutique_id === boutiqueSelectionneeId));
   if (trouvee) return trouvee;
   if (article.offre_id && article.boutique_id) {
     return { offre_id: article.offre_id, boutique_id: article.boutique_id };
@@ -312,6 +391,7 @@ function enrichirPanier() {
     if (offre) {
       item.offre_id = offre.offre_id;
       item.boutique_id = offre.boutique_id;
+      item.boutique_nom = boutiqueParId(offre.boutique_id)?.nom_public || item.boutique_nom || null;
       modifie = true;
     }
   });
@@ -356,6 +436,15 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
     showToast(`${nom} est actuellement indisponible`, "warning");
     return;
   }
+  const bq = boutiqueSelectionnee();
+  if (bq && bq.ouvert_maintenant === false) {
+    showToast(`${bq.nom_public} est fermée pour le moment`, "error");
+    return;
+  }
+  if (bq && (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme"))) {
+    showToast(`${bq.nom_public} n'accepte pas la livraison SN Marché`, "error");
+    return;
+  }
   const fiche = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
   const offre = offrePourArticle(fiche);
   const index = panier.findIndex(p => offre ? p.offre_id === offre.offre_id : p.name === nom);
@@ -367,7 +456,8 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
       price: prix,
       quantity: quantite,
       offre_id: offre?.offre_id || null,
-      boutique_id: offre?.boutique_id || null
+      boutique_id: offre?.boutique_id || null,
+      boutique_nom: bq?.nom_public || null
     });
   }
   saveCartToStorage();
@@ -447,9 +537,11 @@ function updateCartDisplay() {
     panier.forEach((item, index) => {
       const div = document.createElement("div");
       div.className = "cart-item";
+      const bq = boutiqueParId(item.boutique_id);
       div.innerHTML = `
         <div class="item-info">
           <div class="item-name">${escapeHtml(item.name)}</div>
+          ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
           <div class="item-price">${item.price * item.quantity} FCFA</div>
         </div>
         <div class="item-qty">
@@ -504,7 +596,8 @@ function restoreCartFromStorage() {
           price: item.price,
           quantity: item.quantity,
           offre_id: typeof item.offre_id === "string" ? item.offre_id : null,
-          boutique_id: typeof item.boutique_id === "string" ? item.boutique_id : null
+          boutique_id: typeof item.boutique_id === "string" ? item.boutique_id : null,
+          boutique_nom: typeof item.boutique_nom === "string" ? item.boutique_nom : null
         }))
       : [];
   } catch (e) {
@@ -643,7 +736,7 @@ function updateDeliveryFee(zone = null) {
   }
   
   deliveryFee = fee;
-  feeEl.textContent = `Frais de livraison : ${fee} FCFA`;
+  feeEl.textContent = `Livraison SN Marché : ${fee} FCFA`;
   const grandEl = document.getElementById("grand-total");
   const cartTotal = calculerTotal();
   if (grandEl) grandEl.textContent = `${cartTotal > 0 ? cartTotal + fee : 0} FCFA`;
@@ -662,6 +755,7 @@ function renderProduits(list) {
     return;
   }
   
+  const bq = boutiqueSelectionnee();
   list.forEach(p => {
     const isFav = favoris.includes(p.name);
     const div = document.createElement("div");
@@ -673,6 +767,7 @@ function renderProduits(list) {
       <img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
       <span class="category-badge" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span>
       <h3>${escapeHtml(p.name)}</h3>
+      ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
       <p class="price">${p.price} FCFA</p>
       ${bouton}
       <button data-fav="${escapeHtml(p.name)}" onclick="toggleFavorite(this.dataset.fav)" style="background: ${isFav ? '#ff4444' : '#f0f0f0'}; color: ${isFav ? 'white' : '#333'}; margin-top: 4px;">
@@ -689,6 +784,7 @@ function renderPacks() {
   
   container.innerHTML = "";
   
+  const bq = boutiqueSelectionnee();
   packs.forEach(pack => {
     const div = document.createElement("div");
     div.className = "item pack-card" + (pack.disponible === false ? " out" : "");
@@ -698,6 +794,7 @@ function renderPacks() {
     div.innerHTML = `
       <img src="${escapeHtml(pack.img)}" alt="${escapeHtml(pack.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
       <h3>${escapeHtml(pack.name)}</h3>
+      ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
       <p class="price">${pack.price} FCFA</p>
       ${bouton}
       <button data-pack="${escapeHtml(pack.name)}" style="background: #666; margin-top: 4px;"><i class="fa-solid fa-list"></i> Voir contenu</button>
@@ -1226,16 +1323,37 @@ async function soumettreAuth(e) {
 
 // === MARKETPLACE ===
 function marketplaceDisponible() {
-  return Boolean(API_ENABLED && boutiqueMarketplace && boutiqueMarketplace.id) &&
+  return Boolean(API_ENABLED && boutiquesMarketplace.length) &&
     panier.length > 0 &&
     panier.every(item => item.offre_id && item.boutique_id);
 }
 
+function verifierBoutiquesPanier(heure) {
+  const ids = [...new Set(panier.map(item => item.boutique_id).filter(Boolean))];
+  for (const id of ids) {
+    const bq = boutiqueParId(id);
+    if (!bq) {
+      showToast("Une boutique du panier n'est plus disponible", "error");
+      return false;
+    }
+    if (bq.ouvert_maintenant === false) {
+      showToast(bq.message_fermeture || `${bq.nom_public} est fermée pour le moment`, "error");
+      return false;
+    }
+    if (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme")) {
+      showToast(`${bq.nom_public} n'accepte pas la livraison SN Marché`, "error");
+      return false;
+    }
+    if (heure && bq.horaire_debut && bq.horaire_fin && (heure < bq.horaire_debut || heure > bq.horaire_fin)) {
+      showToast(`${bq.nom_public} livre entre ${bq.horaire_debut} et ${bq.horaire_fin}`, "error");
+      return false;
+    }
+  }
+  return true;
+}
+
 function modeLivraisonMarketplace() {
-  const modes = boutiqueMarketplace && Array.isArray(boutiqueMarketplace.modes_livraison)
-    ? boutiqueMarketplace.modes_livraison
-    : [];
-  return modes.includes("plateforme") ? "plateforme" : (modes[0] || "plateforme");
+  return "plateforme";
 }
 
 function construirePayloadMarketplace(commande) {
@@ -1305,9 +1423,9 @@ function construireMessageMarketplace(commande) {
     `*Adresse :* ${commande.adresse}\n` +
     `*Heure souhaitée :* ${commande.heure}\n\n` +
     `*Contenu de la commande :*\n` +
-    commande.panier.map(p => `  - ${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
+    commande.panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${commande.sousTotal} FCFA` +
-    `\n*Livraison :* ${commande.fraisLivraison} FCFA` +
+    `\n*Livraison SN Marché :* ${commande.fraisLivraison} FCFA` +
     `\n*TOTAL :* ${commande.total} FCFA` +
     (commande.paiement ? `\n*Paiement :* ${commande.paiement.mode}, référence ${commande.paiement.ref}` : "");
 }
@@ -1383,6 +1501,7 @@ async function handleOrderSubmit(e) {
     return;
   }
   if (!boutiqueOuverteOuAlerte()) return;
+  if (!verifierBoutiquesPanier(heure)) return;
   if (boutique.debut && boutique.fin && (heure < boutique.debut || heure > boutique.fin)) {
     showToast(`Livraison possible entre ${boutique.debut} et ${boutique.fin}`, "error");
     return;
@@ -1414,9 +1533,9 @@ async function handleOrderSubmit(e) {
     `*Adresse :* ${adresse}\n` +
     `*Heure souhaitée :* ${heure}\n\n` +
     `*Contenu de la commande :*\n` +
-    panier.map(p => `  - ${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
+    panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${sousTotal} FCFA` +
-    `\n*Livraison :* ${fraisLivraison} FCFA` +
+    `\n*Livraison SN Marché :* ${fraisLivraison} FCFA` +
     `\n*TOTAL :* ${total} FCFA` +
     (paiementValide ? `\n*Paiement :* Wave, référence ${paiementValide.ref} (${paiementValide.montant} FCFA)` : "");
 
@@ -1427,7 +1546,11 @@ async function handleOrderSubmit(e) {
     nom, tel, adresse, heure,
     lat: document.getElementById("lat")?.value || null,
     lng: document.getElementById("lng")?.value || null,
-    panier: panier.map(p => ({ name: p.name, price: p.price, quantity: p.quantity })),
+    panier: panier.map(p => ({
+      name: p.name, price: p.price, quantity: p.quantity,
+      boutique_id: p.boutique_id || null,
+      boutique_nom: p.boutique_nom || boutiqueParId(p.boutique_id)?.nom_public || null
+    })),
     sousTotal,
     fraisLivraison,
     total,
@@ -1571,11 +1694,16 @@ async function envoyerCommande(commande) {
 
 function retirerArticlesIndisponibles() {
   const avant = panier.length;
-  panier = panier.filter(item => !estIndisponible(item.name));
-  // Aligner les prix du panier sur le catalogue à jour
+  const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => p.offres || []);
+  panier = panier.filter(item => {
+    if (!item.offre_id) return !estIndisponible(item.name);
+    const offre = offres.find(o => o && o.offre_id === item.offre_id);
+    return Boolean(offre) && offre.est_disponible !== false;
+  });
+  // Aligner les prix du panier sur les offres à jour, sans mélanger les boutiques.
   panier.forEach(item => {
-    const ref = produits.find(p => p.name === item.name) || packs.find(p => p.name === item.name);
-    if (ref) item.price = ref.price;
+    const offre = offres.find(o => o && o.offre_id === item.offre_id);
+    if (offre && Number.isFinite(Number(offre.prix))) item.price = Number(offre.prix);
   });
   saveCartToStorage();
   updateCartDisplay();

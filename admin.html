@@ -161,6 +161,7 @@
         <button type="button" class="sel" data-t="dash"><i class="fa-solid fa-chart-line"></i> Tableau de bord<span class="badge-n" id="badgeAlertes"></span></button>
         <button type="button" data-t="cmd"><i class="fa-solid fa-receipt"></i> Commandes<span class="badge-n" id="badgeCmd"></span></button>
         <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
+        <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
         <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Équipe</button>
         <button type="button" data-t="set"><i class="fa-solid fa-gear"></i> Paramètres</button>
       </nav>
@@ -217,6 +218,65 @@
         <div id="catList"></div>
       </section>
 
+      <!-- Boutiques -->
+      <section id="t-btq" class="hidden">
+        <div class="row between" style="margin-bottom:10px;align-items:flex-start;gap:12px">
+          <div>
+            <h3 style="margin:0 0 4px"><i class="fa-solid fa-store"></i> Boutiques</h3>
+            <p style="margin:0;color:var(--muted);font-size:.86rem">Créez une boutique, puis rattachez-lui un compte vendeur dans l'onglet Équipe.</p>
+          </div>
+          <button class="btn primary" id="addBoutiqueBtn" type="button"><i class="fa-solid fa-plus"></i> Nouvelle boutique</button>
+        </div>
+        <div id="boutiqueList">Chargement...</div>
+
+        <form class="card hidden" id="boutiqueForm">
+          <h3 id="btqFormTitle">Nouvelle boutique</h3>
+          <input type="hidden" id="bId" />
+          <div class="two">
+            <div><label class="f" for="bNom">Nom public</label><input class="inp" id="bNom" maxlength="80" required /></div>
+            <div><label class="f" for="bSlug">Adresse de la boutique</label><input class="inp" id="bSlug" maxlength="60" placeholder="auto : nom-en-minuscules" autocapitalize="none" /></div>
+          </div>
+          <label class="f" for="bActivite">Type d'activité</label>
+          <input class="inp" id="bActivite" maxlength="60" list="activites" placeholder="Alimentaire, téléphonie, électroménager..." />
+          <datalist id="activites"><option value="Alimentaire"></option><option value="Téléphonie"></option><option value="Électroménager"></option><option value="Mode"></option><option value="Beauté"></option><option value="Maison"></option><option value="Autre"></option></datalist>
+          <label class="f" for="bDescription">Présentation</label>
+          <textarea class="inp" id="bDescription" maxlength="500" rows="3" placeholder="Ce que propose la boutique"></textarea>
+          <div class="two">
+            <div><label class="f" for="bTelephone">Téléphone public</label><input class="inp" id="bTelephone" maxlength="20" inputmode="tel" /></div>
+            <div><label class="f" for="bWhatsapp">WhatsApp (chiffres uniquement)</label><input class="inp" id="bWhatsapp" maxlength="15" inputmode="numeric" placeholder="221781234567" /></div>
+          </div>
+          <div class="two">
+            <div><label class="f" for="bEmail">E-mail public</label><input class="inp" id="bEmail" maxlength="120" type="email" /></div>
+            <div><label class="f" for="bVille">Ville</label><input class="inp" id="bVille" maxlength="80" placeholder="Dakar" /></div>
+          </div>
+          <div class="two">
+            <div><label class="f" for="bAdresse">Adresse</label><input class="inp" id="bAdresse" maxlength="200" /></div>
+            <div><label class="f" for="bQuartier">Quartier</label><input class="inp" id="bQuartier" maxlength="80" /></div>
+          </div>
+          <div class="two">
+            <div><label class="f" for="bWave">Lien Wave</label><input class="inp" id="bWave" maxlength="200" placeholder="https://pay.wave.com/..." autocapitalize="none" /></div>
+            <div><label class="f" for="bOm">Orange Money</label><input class="inp" id="bOm" maxlength="20" inputmode="numeric" /></div>
+          </div>
+          <div class="two">
+            <div><label class="f" for="bStatut">Statut</label><select class="inp" id="bStatut"><option value="brouillon">Brouillon</option><option value="en_attente" selected>En attente</option><option value="active">Active</option><option value="suspendue">Suspendue</option><option value="refusee">Refusée</option><option value="archivee">Archivée</option></select></div>
+            <div><label class="f" for="bPlan">Plan</label><select class="inp" id="bPlan"><option value="starter">Starter</option><option value="business">Business</option><option value="premium">Premium</option></select></div>
+          </div>
+          <label class="f">Modes de livraison</label>
+          <div class="days" id="bModes"><label><input type="checkbox" value="plateforme" checked /> Livraison SN Marché</label><label><input type="checkbox" value="boutique" /> Livraison par la boutique</label></div>
+          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">La livraison SN Marché est obligatoire : un seul frais de livraison est facturé par commande, même avec plusieurs boutiques.</p>
+          <div class="two">
+            <div><label class="f" for="bFraisA">Frais zone A (FCFA)</label><input class="inp" id="bFraisA" type="number" min="0" max="50000" step="50" value="1000" /></div>
+            <div><label class="f" for="bFraisB">Frais zone B (FCFA)</label><input class="inp" id="bFraisB" type="number" min="0" max="50000" step="50" value="1500" /></div>
+          </div>
+          <label class="f" for="bOrdre">Ordre d'affichage</label><input class="inp" id="bOrdre" type="number" min="0" max="9999" value="0" />
+          <p class="row" style="margin:12px 0 0">
+            <button class="btn primary" id="saveBoutiqueBtn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
+            <button class="btn" id="cancelBoutiqueBtn" type="button"><i class="fa-solid fa-xmark"></i> Annuler</button>
+          </p>
+          <p style="font-size:.82rem;color:var(--muted)">La boutique est créée côté plateforme. Pour qu'elle vende, il faut ensuite lui ajouter des produits/offres, lui rattacher un vendeur, puis activer son affichage public (étape suivante).</p>
+        </form>
+      </section>
+
       <!-- Paramètres -->
       <!-- Equipe -->
       <section id="t-eq" class="hidden">
@@ -226,6 +286,8 @@
           <label class="f" for="cLogin">Identifiant (3 à 30 caractères : lettres, chiffres, . _ -)</label><input class="inp" id="cLogin" maxlength="30" autocapitalize="none" autocomplete="off" />
           <label class="f" for="cRole">Rôle</label>
           <select class="inp" id="cRole"><option value="staff">Staff : commandes et stock</option><option value="admin">Administrateur : accès complet</option></select>
+          <label class="f" for="cBoutique">Boutique rattachée</label>
+          <select class="inp" id="cBoutique"><option value="">Boutique principale par défaut</option></select>
           <label class="f" for="cPin">PIN (4 à 8 chiffres)</label><input class="inp" id="cPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" />
           <p style="margin:12px 0 0"><button class="btn primary" id="creerCompte" type="button"><i class="fa-solid fa-floppy-disk"></i> Créer le compte</button></p>
           <p style="font-size:.82rem;color:var(--muted)">Dès qu'un compte staff existe, l'ancien PIN partagé du vendeur est refusé. Un compte désactivé perd l'accès immédiatement.</p>
@@ -233,7 +295,7 @@
         <div class="card"><h3><i class="fa-solid fa-users"></i> Comptes</h3><div id="comptes">Chargement...</div></div>
         <div class="card">
           <div class="row between"><h3 style="margin:0"><i class="fa-solid fa-clock-rotate-left"></i> Journal d'activité</h3>
-            <select class="inp" id="jFiltre" style="width:auto"><option value="">Tout</option><option value="commande.statut">Statuts de commande</option><option value="stock.modifie">Stock</option><option value="produit.modifie">Produits</option><option value="parametres.modifie">Réglages</option><option value="connexion">Connexions</option><option value="compte.cree">Comptes créés</option></select></div>
+            <select class="inp" id="jFiltre" style="width:auto"><option value="">Tout</option><option value="commande.statut">Statuts de commande</option><option value="stock.modifie">Stock</option><option value="produit.modifie">Produits</option><option value="boutique.cree">Boutiques créées</option><option value="boutique.modifie">Boutiques modifiées</option><option value="parametres.modifie">Réglages</option><option value="connexion">Connexions</option><option value="compte.cree">Comptes créés</option><option value="compte.boutique">Affectations boutique</option></select></div>
           <div id="journal" style="margin-top:10px">Chargement...</div>
         </div>
       </section>
@@ -323,6 +385,7 @@ const store = {
 };
 let token = null, commandes = [], produits = [], periode = 7, filtreCat = "actifs", editId = null;
 let parametres = null, alertesServeur = null, filtreCmd = "nouvelle", annulationId = null, pollTimer = null;
+let boutiques = [], slugManuel = false;
 const SEUIL = { nouvelle: 10, preparation: 90, livraison: 120, ruptureJours: 3, echecsConnexion: 3 };   // minutes / jours / tentatives
 const STATUTS = [
   { key: "nouvelle", label: "Nouvelles" }, { key: "preparation", label: "En préparation" },
@@ -386,7 +449,7 @@ function ouvrir() {
 }
 async function chargerTout() {
   if (!API_ENABLED) return;
-  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes()]);
+  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes(), chargerBoutiques(true)]);
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { chargerCommandes(true); chargerParametres(true); chargerAlertes(); }, 30000);
 }
@@ -631,6 +694,156 @@ async function sauverModale(e) {
   finally { $("mSave").disabled = false; }
 }
 
+/* ===== BOUTIQUES ===== */
+const STATUTS_BOUTIQUE = {
+  brouillon: "Brouillon", en_attente: "En attente", active: "Active",
+  suspendue: "Suspendue", refusee: "Refusée", archivee: "Archivée"
+};
+const MODES_BOUTIQUE = { plateforme: "Plateforme", boutique: "Livraison boutique" };
+function nomBoutique(id) {
+  const b = boutiques.find(x => x.id === id);
+  return b ? b.nom_public : "Boutique principale";
+}
+function optionsBoutiques(selection, avecDefaut = false) {
+  const vide = avecDefaut ? '<option value="">Boutique principale</option>' : "";
+  const liste = boutiques.map(b => `<option value="${esc(b.id)}"${b.id === selection ? " selected" : ""}>${esc(b.nom_public)}${b.statut === "active" ? "" : " (" + esc(STATUTS_BOUTIQUE[b.statut] || b.statut) + ")"}</option>`).join("");
+  return vide + liste;
+}
+function remplirSelectBoutiques() {
+  const select = $("cBoutique"); if (!select) return;
+  const actuel = select.value;
+  const defaut = boutiques.find(b => b.est_boutique_proprietaire) || boutiques[0];
+  select.innerHTML = '<option value="">Boutique principale par défaut</option>' + optionsBoutiques("", false);
+  if (actuel && boutiques.some(b => b.id === actuel)) select.value = actuel;
+  else if (defaut) select.value = defaut.id;
+}
+async function chargerBoutiques(silencieux) {
+  try {
+    boutiques = await api("admin-boutiques");
+    renderBoutiques(); remplirSelectBoutiques();
+    if (comptes.length) renderComptes();
+  } catch (e) {
+    if (!silencieux && e.message !== "session") $("boutiqueList").textContent = "Chargement impossible";
+  }
+}
+function renderBoutiques() {
+  if (!boutiques.length) {
+    $("boutiqueList").innerHTML = '<div class="card empty">Aucune boutique. Créez la première avec « Nouvelle boutique ».</div>';
+    return;
+  }
+  $("boutiqueList").innerHTML = boutiques.map(b => {
+    const active = b.statut === "active";
+    const modes = (b.modes_livraison || []).map(m => MODES_BOUTIQUE[m] || m).join(" · ");
+    return `<div class="card" style="margin-bottom:10px">
+      <div class="row between" style="align-items:flex-start;gap:10px">
+        <div style="min-width:0">
+          <b>${esc(b.nom_public)}</b>
+          ${b.est_boutique_proprietaire ? '<span class="tag blue">Principale</span>' : ""}
+          <span class="tag ${active ? "" : "red"}">${esc(STATUTS_BOUTIQUE[b.statut] || b.statut)}</span><br>
+          <span style="font-size:.83rem;color:var(--muted)">/${esc(b.slug)} · ${esc(b.quartier || b.ville || "Adresse non renseignée")} · ${esc(b.plan_code)}</span><br>
+          <span style="font-size:.78rem;color:var(--muted)">${esc(modes)} · Zone A ${fcfa(b.frais_zone_a)} · Zone B ${fcfa(b.frais_zone_b)}</span>
+        </div>
+        <div class="row" style="flex-shrink:0">
+          <button class="btn" data-ba="edit" data-id="${esc(b.id)}" title="Modifier"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn ${active ? "danger" : ""}" data-ba="statut" data-id="${esc(b.id)}"><i class="fa-solid ${active ? "fa-pause" : "fa-circle-check"}"></i> ${active ? "Suspendre" : "Activer"}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+function ouvrirBoutiqueForm(id = null) {
+  const b = id ? boutiques.find(x => x.id === id) : null;
+  if (id && !b) return;
+  $("bId").value = b?.id || "";
+  $("btqFormTitle").textContent = b ? "Modifier la boutique" : "Nouvelle boutique";
+  $("bNom").value = b?.nom_public || "";
+  $("bSlug").value = b?.slug || "";
+  $("bActivite").value = b?.activite || "";
+  $("bDescription").value = b?.description || "";
+  $("bTelephone").value = b?.telephone_public || "";
+  $("bWhatsapp").value = b?.whatsapp || "";
+  $("bEmail").value = b?.email_public || "";
+  $("bVille").value = b?.ville || "";
+  $("bAdresse").value = b?.adresse || "";
+  $("bQuartier").value = b?.quartier || "";
+  $("bWave").value = b?.wave_link || "";
+  $("bOm").value = b?.om_numero || "";
+  $("bStatut").value = b?.statut || "en_attente";
+  $("bPlan").value = b?.plan_code || "starter";
+  const modes = Array.isArray(b?.modes_livraison) ? b.modes_livraison : ["plateforme"];
+  $("bModes").querySelectorAll("input").forEach(i => { i.checked = modes.includes(i.value); });
+  $("bFraisA").value = b?.frais_zone_a ?? 1000;
+  $("bFraisB").value = b?.frais_zone_b ?? 1500;
+  $("bOrdre").value = b?.ordre ?? 0;
+  slugManuel = Boolean(b);
+  $("boutiqueForm").classList.remove("hidden");
+  $("boutiqueForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  $("bNom").focus();
+}
+function fermerBoutiqueForm() {
+  $("boutiqueForm").classList.add("hidden");
+  $("boutiqueForm").reset();
+  $("bId").value = "";
+  slugManuel = false;
+}
+function slugifier(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}
+async function enregistrerBoutique(e) {
+  e.preventDefault();
+  const id = $("bId").value;
+  const modes = [...$("bModes").querySelectorAll("input:checked")].map(i => i.value);
+  if (!modes.includes("plateforme")) return toast("La livraison SN Marché est obligatoire", true);
+  const payload = {
+    ...(id ? { id } : {}),
+    nom_public: $("bNom").value.trim(),
+    slug: $("bSlug").value.trim(),
+    activite: $("bActivite").value.trim(),
+    description: $("bDescription").value.trim(),
+    telephone_public: $("bTelephone").value.trim(),
+    whatsapp: $("bWhatsapp").value.trim(),
+    email_public: $("bEmail").value.trim(),
+    ville: $("bVille").value.trim(),
+    adresse: $("bAdresse").value.trim(),
+    quartier: $("bQuartier").value.trim(),
+    wave_link: $("bWave").value.trim(),
+    om_numero: $("bOm").value.trim(),
+    statut: $("bStatut").value,
+    plan_code: $("bPlan").value,
+    modes_livraison: modes,
+    frais_zone_a: parseInt($("bFraisA").value, 10),
+    frais_zone_b: parseInt($("bFraisB").value, 10),
+    ordre: parseInt($("bOrdre").value, 10) || 0
+  };
+  if (!payload.nom_public) return toast("Le nom public est obligatoire", true);
+  $("saveBoutiqueBtn").disabled = true;
+  try {
+    await api("admin-boutiques", "POST", payload);
+    toast(id ? "Boutique mise à jour" : "Boutique créée");
+    fermerBoutiqueForm(); await chargerBoutiques();
+  } catch (err) { if (err.message !== "session") toast(err.message, true); }
+  finally { $("saveBoutiqueBtn").disabled = false; }
+}
+async function actionBoutique(a, id) {
+  const b = boutiques.find(x => x.id === id); if (!b) return;
+  if (a === "edit") return ouvrirBoutiqueForm(id);
+  if (a !== "statut") return;
+  const active = b.statut === "active";
+  const nouveau = active ? "suspendue" : "active";
+  if (active && !confirm(`Suspendre « ${b.nom_public} » ? Elle ne pourra plus recevoir de commandes jusqu'à réactivation.`)) return;
+  try {
+    await api("admin-boutiques", "POST", { id, statut: nouveau });
+    toast(active ? "Boutique suspendue" : "Boutique activée"); await chargerBoutiques();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function changerBoutiqueCompte(id, boutiqueId) {
+  try {
+    await api("admin-comptes", "POST", { action: "boutique", id, boutique_id: boutiqueId || null });
+    toast("Boutique du compte mise à jour"); await chargerEquipe();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+
 /* ===== PARAMETRES ===== */
 async function chargerParametres(silencieux) {
   try {
@@ -669,20 +882,26 @@ const ROLES = { admin: "Administrateur", staff: "Staff", partner: "Partenaire", 
 const ACTIONS = {
   "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié",
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
-  "compte.active": "Compte activé", "compte.desactive": "Compte désactivé"
+  "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
+  "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée"
 };
 let comptes = [];
 async function chargerEquipe() {
+  if (!boutiques.length) await chargerBoutiques(true);
   try { comptes = await api("admin-comptes"); renderComptes(); } catch (e) { if (e.message !== "session") $("comptes").textContent = "Chargement impossible"; }
   chargerJournal();
 }
 function renderComptes() {
   if (!comptes.length) { $("comptes").innerHTML = '<p style="color:var(--muted)">Aucun compte nominatif. Le compte principal et l\'ancien PIN partagé du vendeur restent utilisables.</p>'; return; }
-  $("comptes").innerHTML = comptes.map(c => `<div class="row between" style="padding:10px 0;border-top:1px solid var(--line)">
-    <div><b>${esc(c.nom)}</b> <span style="color:var(--muted)">(${esc(c.login)})</span><br>
-      <span style="font-size:.82rem;color:var(--muted)">${esc(ROLES[c.role] || c.role)} · ${c.actif ? "Actif" : "Désactivé"} · ${c.derniere_connexion ? "Dernière connexion " + new Date(c.derniere_connexion).toLocaleString("fr-FR") : "Jamais connecté"}</span></div>
-    <div class="row"><button class="btn" data-ca="pin" data-id="${esc(c.id)}"><i class="fa-solid fa-key"></i> PIN</button>
-      <button class="btn ${c.actif ? "danger" : ""}" data-ca="actif" data-id="${esc(c.id)}"><i class="fa-solid ${c.actif ? "fa-user-slash" : "fa-user-check"}"></i> ${c.actif ? "Désactiver" : "Activer"}</button></div>
+  $("comptes").innerHTML = comptes.map(c => `<div style="padding:10px 0;border-top:1px solid var(--line)">
+    <div class="row between" style="gap:10px;align-items:flex-start">
+      <div><b>${esc(c.nom)}</b> <span style="color:var(--muted)">(${esc(c.login)})</span><br>
+        <span style="font-size:.82rem;color:var(--muted)">${esc(ROLES[c.role] || c.role)} · ${c.actif ? "Actif" : "Désactivé"} · ${c.derniere_connexion ? "Dernière connexion " + new Date(c.derniere_connexion).toLocaleString("fr-FR") : "Jamais connecté"}</span></div>
+      <div class="row" style="flex-shrink:0"><button class="btn" data-ca="pin" data-id="${esc(c.id)}"><i class="fa-solid fa-key"></i> PIN</button>
+        <button class="btn ${c.actif ? "danger" : ""}" data-ca="actif" data-id="${esc(c.id)}"><i class="fa-solid ${c.actif ? "fa-user-slash" : "fa-user-check"}"></i> ${c.actif ? "Désactiver" : "Activer"}</button></div>
+    </div>
+    <label class="f" for="cb-${esc(c.id)}" style="margin-top:6px">Boutique : ${esc(nomBoutique(c.boutique_id))}</label>
+    <select class="inp" id="cb-${esc(c.id)}" data-ca="boutique" data-id="${esc(c.id)}" style="max-width:320px">${optionsBoutiques(c.boutique_id || "", true)}</select>
   </div>`).join("");
 }
 async function creerCompte() {
@@ -690,7 +909,7 @@ async function creerCompte() {
   if (!nom || !login) return toast("Nom et identifiant obligatoires", true);
   if (!/^\d{4,8}$/.test(pin)) return toast("Le PIN doit contenir de 4 à 8 chiffres", true);
   try {
-    await api("admin-comptes", "POST", { action: "creer", nom, login, role, pin });
+    await api("admin-comptes", "POST", { action: "creer", nom, login, role, pin, boutique_id: $("cBoutique").value || null });
     $("cNom").value = $("cLogin").value = $("cPin").value = ""; toast("Compte créé"); chargerEquipe();
   } catch (e) { if (e.message !== "session") toast(e.message, true); }
 }
@@ -716,8 +935,11 @@ function resumeJournal(j) {
     case "stock.modifie": return `${j.ressource_id} : ${ap.disponible ? "remis en stock" : "mis en rupture"}`;
     case "produit.cree": case "produit.modifie": return `${ap.name || j.ressource_id}${av.price !== undefined && av.price !== ap.price ? " : prix " + av.price + " -> " + ap.price : ""}`;
     case "parametres.modifie": return Object.keys(ap).join(", ");
-    case "compte.cree": return `${ap.nom} (${ap.login}), ${ROLES[ap.role] || ap.role}`;
+    case "compte.cree": return `${ap.nom} (${ap.login}), ${ROLES[ap.role] || ap.role}${ap.boutique_id ? " · " + nomBoutique(ap.boutique_id) : ""}`;
     case "compte.pin": case "compte.active": case "compte.desactive": return ap.login || "";
+    case "compte.boutique": return `${ap.login || ""} : ${nomBoutique(ap.boutique_id)}`;
+    case "boutique.cree": return `${ap.nom_public} (/${ap.slug})`;
+    case "boutique.modifie": return `${ap.nom_public || ""}${av.statut !== undefined && av.statut !== ap.statut ? " : " + av.statut + " -> " + ap.statut : ""}`;
     default: return "";
   }
 }
@@ -734,7 +956,8 @@ async function chargerJournal() {
 /* ===== INITIALISATION ===== */
 function onglet(t) {
   if (t === "eq" && API_ENABLED) chargerEquipe();
-  ["dash", "cmd", "cat", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  if (t === "btq" && API_ENABLED) chargerBoutiques();
+  ["dash", "cmd", "cat", "btq", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
@@ -743,6 +966,15 @@ document.addEventListener("DOMContentLoaded", () => {
   $("creerCompte").addEventListener("click", creerCompte);
   $("jFiltre").addEventListener("change", chargerJournal);
   $("comptes").addEventListener("click", e => { const b = e.target.closest("button[data-ca]"); if (b) actionCompte(b.dataset.ca, b.dataset.id); });
+  $("comptes").addEventListener("change", e => {
+    const s = e.target.closest("select[data-ca='boutique']"); if (s) changerBoutiqueCompte(s.dataset.id, s.value);
+  });
+  $("addBoutiqueBtn").addEventListener("click", () => ouvrirBoutiqueForm());
+  $("boutiqueForm").addEventListener("submit", enregistrerBoutique);
+  $("cancelBoutiqueBtn").addEventListener("click", fermerBoutiqueForm);
+  $("boutiqueList").addEventListener("click", e => { const b = e.target.closest("button[data-ba]"); if (b) actionBoutique(b.dataset.ba, b.dataset.id); });
+  $("bNom").addEventListener("input", () => { if (!$("bId").value && !slugManuel) $("bSlug").value = slugifier($("bNom").value); });
+  $("bSlug").addEventListener("input", () => { slugManuel = true; });
   $("tabs").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.t; if (t) onglet(t); });
   $("periods").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; periode = Number(b.dataset.p); $("periods").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); renderDash(); });
   $("csvBtn").addEventListener("click", exporterCsv);
@@ -771,7 +1003,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const it = JSON.parse($("alerts").dataset.items || "[]")[Number(li.dataset.i)]; if (!it) return;
     if (it.cible) { filtreCmd = it.cible; $("cmdSearch").value = ""; renderCmd(); onglet("cmd"); } else if (it.onglet) onglet(it.onglet);
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); fermerBoutiqueForm(); } });
   const t = store.get("admintoken");
   if (t && API_ENABLED) { token = t; ouvrir(); }
 });

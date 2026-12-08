@@ -1,6 +1,6 @@
 import { json, preflight } from "../_shared/auth.ts";
 import { verifyClient } from "../_shared/client.ts";
-import { getDb } from "../_shared/db.ts";
+import { getDb, lireParametres } from "../_shared/db.ts";
 
 const ZONE_B_LAT_MAX = 14.72;
 const MAX_COMMANDES_PAR_CLIENT = 10;
@@ -56,6 +56,11 @@ Deno.serve(async (req) => {
   const lat = coord(b.lat, 90);
   const lng = coord(b.lng, 180);
   const zone = lat !== null && lat < ZONE_B_LAT_MAX ? "B" : "A";
+  const par = await lireParametres(db);
+  const fraisPlateforme = zone === "B" ? Number(par.frais_zone_b) : Number(par.frais_zone_a);
+  if (!Number.isInteger(fraisPlateforme) || fraisPlateforme < 0) {
+    return json({ error: "Frais de livraison SN Marché non configurés", code: "frais_invalides" }, 409);
+  }
 
   const depuis = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const { count } = await db.from("commandes_principales")
@@ -82,7 +87,7 @@ Deno.serve(async (req) => {
     boutiquesVues.add(boutiqueId);
 
     const { data: bq, error: eBq } = await db.from("boutiques")
-      .select("id,statut,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,frais_zone_a,frais_zone_b,modes_livraison")
+      .select("id,statut,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,modes_livraison")
       .eq("id", boutiqueId).maybeSingle();
     if (eBq) {
       console.error("Boutique :", eBq.message);
@@ -106,13 +111,8 @@ Deno.serve(async (req) => {
 
     const mode = txt(raw.mode_livraison, 20);
     const modes = Array.isArray(bq.modes_livraison) ? bq.modes_livraison : [];
-    if (!mode || !modes.includes(mode)) {
-      return json({ error: "Mode de livraison indisponible pour cette boutique", code: "mode_livraison_invalide" }, 400);
-    }
-
-    const frais = zone === "B" ? Number(bq.frais_zone_b) : Number(bq.frais_zone_a);
-    if (!Number.isInteger(frais) || frais < 0) {
-      return json({ error: "Frais de livraison non configurés", code: "frais_invalides" }, 409);
+    if (mode !== "plateforme" || !modes.includes("plateforme")) {
+      return json({ error: "Cette boutique n'accepte pas la livraison SN Marché", code: "mode_livraison_invalide" }, 400);
     }
 
     if (!Array.isArray(raw.lignes) || raw.lignes.length < 1 || raw.lignes.length > MAX_LIGNES) {
@@ -171,12 +171,16 @@ Deno.serve(async (req) => {
 
     sousCommandes.push({
       boutique_id: boutiqueId,
-      mode_livraison: mode,
-      frais_livraison_xof: frais,
+      mode_livraison: "plateforme",
+      frais_livraison_xof: 0,
       lignes,
       paiement,
     });
   }
+
+  // Livraison SN Marché : un seul frais pour toute la commande, quelle que soit
+  // le nombre de boutiques. Il est porté par la première sous-commande.
+  sousCommandes[0].frais_livraison_xof = fraisPlateforme;
 
   const offreIds = [...new Set(sousCommandes.flatMap((sc) => sc.lignes.map((l: { offre_id: string }) => l.offre_id)))];
   const { data: offres, error: eOffres } = await db.from("offres_boutique")

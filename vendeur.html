@@ -109,6 +109,28 @@
     .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
     .banner { background: #fff3cd; border: 1px solid #ffe08a; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; }
     #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: .9rem; z-index: 20; }
+    .offer-row { align-items: flex-start; }
+    .offer-row .nm b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .offer-row .nm span { display: block; margin-top: 2px; }
+    .offer-tag { display: inline-block; font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #eee; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    .offer-tag.active { background: #e6f6ec; color: #14703c; }
+    .offer-tag.brouillon { background: #fff3cd; color: #8a6100; }
+    .offer-tag.archivee { background: #f2f2f2; color: #888; }
+    .offer-row .offer-action { flex: 0 0 auto; align-self: center; border: 1px solid var(--orange); color: var(--orange-d); background: #fff; padding: 8px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; }
+    .offer-row.has-offer { border-left: 3px solid var(--green); }
+    .offer-row.no-offer { border-left: 3px solid var(--line); }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 30; }
+    .modal-card { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+    .modal-card h2 { margin: 0 0 4px; font-size: 1.2rem; }
+    .modal-card .sub { color: var(--muted); font-size: .85rem; margin: 0 0 14px; }
+    .field { display: block; margin-bottom: 10px; font-size: .86rem; font-weight: 600; }
+    .field input, .field select { display: block; width: 100%; margin-top: 4px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }
+    .field .hint { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; margin-top: 3px; }
+    .check-line { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .88rem; font-weight: 600; }
+    .check-line input { width: 18px; height: 18px; accent-color: var(--orange); }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-actions button { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-weight: 600; }
+    .modal-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; }
   h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 </style>
 </head>
@@ -142,6 +164,7 @@
     <main>
       <nav class="views" id="views">
         <button type="button" class="sel" data-view="commandes"><i class="fa-solid fa-receipt"></i> Commandes</button>
+        <button type="button" data-view="catalogue"><i class="fa-solid fa-tags"></i> Catalogue</button>
         <button type="button" data-view="stock"><i class="fa-solid fa-boxes-stacked"></i> Stock</button>
       </nav>
       <div id="modeBanner" class="banner hidden"></div>
@@ -156,6 +179,18 @@
       <div id="orders"></div>
       </div>
 
+      <!-- ===== CATALOGUE ===== -->
+      <div id="catalogueView" class="hidden">
+        <div id="catalogueInfo" class="banner hidden"></div>
+        <div class="toolbar search-wrap"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="catalogueSearch" type="search" placeholder="Rechercher un produit" aria-label="Rechercher un produit" /></div>
+        <div class="tabs" id="catalogueTabs">
+          <button type="button" class="sel" data-cf="all">Tous</button>
+          <button type="button" data-cf="offre">Mes offres</button>
+          <button type="button" data-cf="sans">Sans offre</button>
+        </div>
+        <div id="catalogueList"></div>
+      </div>
+
       <!-- ===== STOCK ===== -->
       <div id="stockView" class="hidden">
         <div id="stockInfo" class="banner hidden"></div>
@@ -167,6 +202,38 @@
         <div id="stockList"></div>
       </div>
     </main>
+  </div>
+
+  <!-- ===== ÉDITION D'UNE OFFRE ===== -->
+  <div id="offerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="offerTitle">
+    <form class="modal-card" id="offerForm">
+      <h2 id="offerTitle">Mon offre</h2>
+      <p class="sub" id="offerProductName"></p>
+      <label class="field">Prix de vente (FCFA)
+        <input id="offerPrice" type="number" min="1" max="1000000" step="1" required />
+        <span class="hint" id="offerPriceHint"></span>
+      </label>
+      <label class="field">Prix promotionnel (facultatif)
+        <input id="offerPromo" type="number" min="1" max="999999" step="1" />
+        <span class="hint">Doit être inférieur au prix de vente. Laisser vide pour désactiver.</span>
+      </label>
+      <label class="check-line"><input id="offerManageStock" type="checkbox" /> Gérer le stock</label>
+      <label class="field" id="offerStockField">Stock disponible
+        <input id="offerStock" type="number" min="0" max="100000" step="1" value="0" />
+      </label>
+      <label class="check-line"><input id="offerAvailable" type="checkbox" checked /> Produit disponible à la vente</label>
+      <label class="field">Statut de l'offre
+        <select id="offerStatus">
+          <option value="active">Active (visible sur le site)</option>
+          <option value="brouillon">Brouillon (non visible)</option>
+          <option value="archivee">Archivée</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="offerCancel">Annuler</button>
+        <button type="submit" class="primary" id="offerSave">Enregistrer</button>
+      </div>
+    </form>
   </div>
   <div id="toast" class="hidden" role="status"></div>
 
@@ -182,6 +249,8 @@
        POST {API_URL}/vendeur-statut  {id, statut} (Bearer token)
        GET  {API_URL}/catalogue                        (public, pour le stock)
        POST {API_URL}/vendeur-stock   {id, disponible} (Bearer token)
+       GET  {API_URL}/vendeur-catalogue (Bearer token) -> {produits:[{…, offre}]}
+       POST {API_URL}/vendeur-catalogue {produit_id, prix_xof, …} (Bearer token)
      Le PIN est alors vérifié CÔTÉ SERVEUR (jamais dans ce fichier).
    ===================================================================== */
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
@@ -194,6 +263,7 @@ const REFRESH_MS = 15000;         // actualisation des commandes
 const RAPPEL_MS = 60000;          // rappel sonore tant qu'une commande attend
 
 let produitsStock = [], filtreStock = "all";
+let produitsCatalogue = [], filtreCatalogue = "all", offreActive = null;
 const STATUTS = [
   { key: "nouvelle",    label: "Nouvelles" },
   { key: "preparation", label: "En préparation" },
@@ -474,7 +544,13 @@ async function chargerStock() {
       const offres = p.offres_toutes || p.offres || [];
       const offre = boutiqueId ? offres.find(o => o.boutique_id === boutiqueId) : (p.offres?.[0] || offres[0]);
       if (boutiqueId && !offre) return null;
-      return { ...p, disponible: offre ? offre.est_disponible !== false : p.disponible, offre_id: offre?.offre_id || p.offre_id || null };
+      return {
+        ...p,
+        prix_vente: offre ? Number(offre.prix ?? offre.prix_promotionnel_xof ?? offre.prix_xof) : Number(p.price),
+        stock_offre: offre && offre.gestion_stock ? Number(offre.stock_disponible ?? 0) : null,
+        disponible: offre ? offre.est_disponible !== false : p.disponible,
+        offre_id: offre?.offre_id || p.offre_id || null
+      };
     }).filter(Boolean);
     renderStock();
   } catch { toast("Impossible de charger le catalogue"); }
@@ -488,8 +564,9 @@ function renderStock() {
   let html = "", cat = null;
   for (const p of liste) {
     if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
+    const details = `${p.offre_id ? "Ma vente " : ""}${fcfa(p.prix_vente ?? p.price)}${p.stock_offre != null ? ` · Stock ${p.stock_offre}` : ""}`;
     html += `<div class="stock-row ${p.disponible ? "" : "off"}">
-      <div class="nm"><b>${esc(p.name)}</b><span>${fcfa(p.price)}</span></div>
+      <div class="nm"><b>${esc(p.name)}</b><span>${details}</span></div>
       <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-id="${esc(p.id)}" data-offre="${esc(p.offre_id || "")}" role="switch" aria-checked="${p.disponible}">
         <i class="fa-solid ${p.disponible ? "fa-circle-check" : "fa-ban"}"></i> ${p.disponible ? "Disponible" : "En rupture"}
       </button></div>`;
@@ -506,10 +583,128 @@ async function basculerStock(id, offreId) {
     toast(nouveau ? `${p.name} : disponible` : `${p.name} : en rupture`);
   } catch (e) { p.disponible = !nouveau; renderStock(); toast(/^\d+$/.test(e.message) ? "Échec de la mise à jour" : e.message); }
 }
+/* ---------- Catalogue et offres ---------- */
+const LABEL_OFFRE = { active: "Active", brouillon: "Brouillon", archivee: "Archivée" };
+
+async function chargerCatalogue() {
+  const info = $("catalogueInfo");
+  if (!API_ENABLED) {
+    info.innerHTML = '<i class="fa-solid fa-circle-info"></i> La gestion du catalogue nécessite le serveur : renseignez <code>API_URL</code> dans <code>config.js</code>.';
+    info.classList.remove("hidden"); $("catalogueList").innerHTML = ""; return;
+  }
+  info.classList.add("hidden");
+  try {
+    const r = await fetch(`${API_URL}/vendeur-catalogue`, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    produitsCatalogue = data.produits || [];
+    renderCatalogue();
+  } catch { toast("Impossible de charger le catalogue"); }
+}
+
+function renderCatalogue() {
+  const q = $("catalogueSearch").value.toLowerCase().trim();
+  const liste = produitsCatalogue.filter(p => {
+    if (filtreCatalogue === "offre" && !p.offre) return false;
+    if (filtreCatalogue === "sans" && p.offre) return false;
+    return !q || p.name.toLowerCase().includes(q);
+  });
+  const nbOffres = produitsCatalogue.filter(p => p.offre).length;
+  $("catalogueTabs").querySelector('[data-cf="offre"]').innerHTML = `Mes offres<span class="n">${nbOffres}</span>`;
+  if (!liste.length) { $("catalogueList").innerHTML = '<div class="empty">Aucun produit.</div>'; return; }
+  let html = "", cat = null;
+  for (const p of liste) {
+    if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
+    const o = p.offre;
+    const prixVente = o ? Number(o.prix_promotionnel_xof ?? o.prix_xof) : null;
+    const details = o
+      ? `Ma vente ${fcfa(prixVente)} · ${o.gestion_stock ? `Stock ${Number(o.stock_disponible ?? 0)}` : "Stock non géré"}${o.est_disponible === false ? " · Indisponible" : ""}`
+      : `Prix plateforme ${fcfa(p.price)} · Aucune offre`;
+    html += `<div class="stock-row offer-row ${o ? "has-offer" : "no-offer"}">
+      <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
+        <span>${details}</span></div>
+      <button type="button" class="offer-action" data-offer-product="${esc(p.id)}">${o ? "Modifier" : "Créer l'offre"}</button>
+    </div>`;
+  }
+  $("catalogueList").innerHTML = html;
+}
+
+function majChampStock() {
+  $("offerStockField").classList.toggle("hidden", !$("offerManageStock").checked);
+}
+
+function ouvrirOffre(produitId) {
+  const p = produitsCatalogue.find(x => x.id === produitId);
+  if (!p) return;
+  offreActive = p;
+  const o = p.offre;
+  $("offerTitle").textContent = o ? "Modifier l'offre" : "Créer une offre";
+  $("offerProductName").textContent = `${p.name}${p.disponible === false ? " (produit plateforme indisponible)" : ""}`;
+  $("offerPriceHint").textContent = `Prix de référence plateforme : ${fcfa(p.price)}`;
+  $("offerPrice").value = o ? o.prix_xof : p.price;
+  $("offerPromo").value = o?.prix_promotionnel_xof ?? "";
+  $("offerManageStock").checked = o?.gestion_stock === true;
+  $("offerStock").value = o?.stock_disponible ?? 0;
+  $("offerAvailable").checked = o?.est_disponible !== false;
+  $("offerStatus").value = o?.statut || "active";
+  majChampStock();
+  $("offerModal").classList.remove("hidden");
+  $("offerPrice").focus();
+}
+
+function fermerOffre() {
+  $("offerModal").classList.add("hidden");
+  offreActive = null;
+}
+
+async function enregistrerOffre(event) {
+  event.preventDefault();
+  if (!offreActive) return;
+  const prix = Number.parseInt($("offerPrice").value, 10);
+  if (!Number.isInteger(prix) || prix < 1 || prix > 1000000) { toast("Prix de vente invalide"); return; }
+  const promoBrute = $("offerPromo").value.trim();
+  const promo = promoBrute ? Number.parseInt(promoBrute, 10) : null;
+  if (promo !== null && (!Number.isInteger(promo) || promo < 1 || promo >= prix)) { toast("Le prix promotionnel doit être inférieur au prix de vente"); return; }
+  const gestion = $("offerManageStock").checked;
+  const stock = Number.parseInt($("offerStock").value, 10);
+  if (gestion && (!Number.isInteger(stock) || stock < 0 || stock > 100000)) { toast("Stock invalide"); return; }
+  const creation = !offreActive.offre;
+  const bouton = $("offerSave");
+  bouton.disabled = true; bouton.textContent = "Enregistrement…";
+  try {
+    const r = await fetch(`${API_URL}/vendeur-catalogue`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        produit_id: offreActive.id,
+        prix_xof: prix,
+        prix_promotionnel_xof: promo,
+        gestion_stock: gestion,
+        stock_disponible: gestion ? stock : null,
+        est_disponible: $("offerAvailable").checked,
+        statut: $("offerStatus").value,
+      }),
+    });
+    if (r.status === 401 || r.status === 403) { fermerOffre(); toast("Session expirée"); return logout(); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Échec de l'enregistrement");
+    fermerOffre();
+    await chargerCatalogue();
+    toast(creation ? "Offre créée" : "Offre modifiée");
+  } catch (e) {
+    toast(e.message && !/^\d+$/.test(e.message) ? e.message : "Échec de l'enregistrement");
+  } finally {
+    bouton.disabled = false; bouton.textContent = "Enregistrer";
+  }
+}
+
 function changerVue(v) {
   $("ordersView").classList.toggle("hidden", v !== "commandes");
+  $("catalogueView").classList.toggle("hidden", v !== "catalogue");
   $("stockView").classList.toggle("hidden", v !== "stock");
   $("views").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.view === v));
+  if (v === "catalogue") chargerCatalogue();
   if (v === "stock") chargerStock();
 }
 
@@ -548,6 +743,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("stockSearch").addEventListener("input", renderStock);
   $("stockTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.sf; if (!f) return; filtreStock = f; $("stockTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.sf === f)); renderStock(); });
   $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) basculerStock(b.dataset.id, b.dataset.offre); });
+  $("catalogueSearch").addEventListener("input", renderCatalogue);
+  $("catalogueTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cf; if (!f) return; filtreCatalogue = f; $("catalogueTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.cf === f)); renderCatalogue(); });
+  $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-offer-product]"); if (b) ouvrirOffre(b.dataset.offerProduct); });
+  $("offerForm").addEventListener("submit", enregistrerOffre);
+  $("offerCancel").addEventListener("click", fermerOffre);
+  $("offerManageStock").addEventListener("change", majChampStock);
+  $("offerModal").addEventListener("click", e => { if (e.target === $("offerModal")) fermerOffre(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("offerModal").classList.contains("hidden")) fermerOffre(); });
   $("refreshBtn").addEventListener("click", () => chargerCommandes());
   $("logoutBtn").addEventListener("click", logout);
   majBoutonSon();

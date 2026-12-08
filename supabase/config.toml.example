@@ -18,6 +18,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.vendeur-stock]
 verify_jwt = false
+[functions.vendeur-catalogue]
+verify_jwt = false
 [functions.admin-login]
 verify_jwt = false
 [functions.admin-produits]
@@ -31,4 +33,6 @@ verify_jwt = false
 [functions.suivi]
 verify_jwt = false
 [functions.admin-alertes]
+verify_jwt = false
+[functions.admin-boutiques]
 verify_jwt = false

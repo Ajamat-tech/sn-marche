@@ -1,0 +1,185 @@
+// Boutiques de la marketplace (jeton admin).
+//   GET  -> liste des boutiques
+//   POST -> crée une boutique + son organisation, ou modifie une boutique existante
+import { json, preflight, verifyActeur } from "../_shared/auth.ts";
+import { getDb } from "../_shared/db.ts";
+import { journaliser } from "../_shared/journal.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG = /^[a-z0-9-]{2,60}$/;
+const STATUTS = ["brouillon", "en_attente", "active", "suspendue", "refusee", "archivee"];
+const PLANS = ["starter", "business", "premium"];
+const MODES = ["plateforme", "boutique"];
+const MODES_DEFAUT = ["plateforme"];
+
+const txt = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const slugifier = (s: string): string =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/œ/g, "oe")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+const statutOrganisation = (statut: string): string =>
+  statut === "active" ? "actif"
+    : statut === "suspendue" ? "suspendu"
+    : statut === "refusee" ? "refuse"
+    : statut === "archivee" ? "archive"
+    : "en_attente";
+
+const courriel = (v: unknown): string | null => {
+  const e = txt(v, 120).toLowerCase();
+  return e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
+};
+
+// deno-lint-ignore no-explicit-any
+async function boutiqueExistante(db: any, id: string) {
+  const { data } = await db.from("boutiques").select("*").eq("id", id);
+  return data?.[0] ?? null;
+}
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  const db = getDb();
+  const acteur = await verifyActeur(req, ["admin"], db);
+  if (!acteur) return json({ error: "Non autorisé" }, 401);
+
+  if (req.method === "GET") {
+    const [{ data, error }, { data: orgs }] = await Promise.all([
+      db.from("boutiques").select("*").order("ordre", { ascending: true }),
+      db.from("organisations").select("id,metadata"),
+    ]);
+    if (error) { console.error("Boutiques :", error.message); return json({ error: "Erreur serveur" }, 500); }
+    // deno-lint-ignore no-explicit-any
+    const activites = new Map((orgs ?? []).map((o: any) => [o.id, o.metadata?.activite ?? null]));
+    // deno-lint-ignore no-explicit-any
+    return json((data ?? []).map((b: any) => ({ ...b, activite: activites.get(b.organisation_id) ?? null })));
+  }
+  if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+
+  // deno-lint-ignore no-explicit-any
+  let b: any;
+  try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
+  if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "JSON invalide" }, 400);
+
+  const id = txt(b.id, 36);
+  const creation = !id;
+  if (!creation && !UUID.test(id)) return json({ error: "Boutique invalide" }, 400);
+
+  const actuelle = creation ? null : await boutiqueExistante(db, id);
+  if (!creation && !actuelle) return json({ error: "Boutique introuvable" }, 404);
+
+  // Les champs absents d'un PATCH conservent leur valeur actuelle.
+  const champ = <T>(nom: string, valeur: T): T => (nom in b ? (b[nom] as T) : valeur);
+  const nomPublic = txt(champ("nom_public", actuelle?.nom_public ?? ""), 80);
+  if (!nomPublic) return json({ error: "Le nom public est obligatoire" }, 400);
+
+  const slug = txt(champ("slug", actuelle?.slug ?? "") || slugifier(nomPublic), 60);
+  if (!SLUG.test(slug)) return json({ error: "Adresse de boutique invalide (2 à 60 caractères : a-z, 0-9, -)" }, 400);
+
+  const statut = champ("statut", actuelle?.statut ?? "en_attente");
+  if (!STATUTS.includes(statut)) return json({ error: "Statut invalide" }, 400);
+  const planCode = champ("plan_code", actuelle?.plan_code ?? "starter");
+  if (!PLANS.includes(planCode)) return json({ error: "Plan invalide" }, 400);
+
+  const modesBruts = champ("modes_livraison", actuelle?.modes_livraison ?? MODES_DEFAUT);
+  if (!Array.isArray(modesBruts) || !modesBruts.length || modesBruts.some((m: unknown) => !MODES.includes(m as string))) {
+    return json({ error: "Modes de livraison invalides" }, 400);
+  }
+  const modes = [...new Set(modesBruts as string[])];
+  if (!modes.includes("plateforme")) {
+    return json({ error: "La livraison SN Marché est obligatoire pour toutes les boutiques" }, 400);
+  }
+
+  const fraisA = champ("frais_zone_a", actuelle?.frais_zone_a ?? 1000);
+  const fraisB = champ("frais_zone_b", actuelle?.frais_zone_b ?? 1500);
+  const fraisOk = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 50000;
+  if (!fraisOk(fraisA) || !fraisOk(fraisB)) return json({ error: "Frais de livraison invalides" }, 400);
+
+  const whatsapp = txt(champ("whatsapp", actuelle?.whatsapp ?? ""), 20) || null;
+  if (whatsapp && !/^[0-9]{8,15}$/.test(whatsapp)) return json({ error: "Numéro WhatsApp invalide" }, 400);
+  const waveLink = txt(champ("wave_link", actuelle?.wave_link ?? ""), 200) || null;
+  if (waveLink && !/^https:\/\/pay\.wave\.com\//.test(waveLink)) return json({ error: "Lien Wave invalide" }, 400);
+  const omNumero = txt(champ("om_numero", actuelle?.om_numero ?? ""), 20) || null;
+  if (omNumero && !/^[0-9]{8,15}$/.test(omNumero)) return json({ error: "Numéro Orange Money invalide" }, 400);
+  const telephone = txt(champ("telephone_public", actuelle?.telephone_public ?? ""), 20) || null;
+  const emailBrut = txt(champ("email_public", actuelle?.email_public ?? ""), 120);
+  const email = emailBrut ? courriel(emailBrut) : null;
+  if (emailBrut && !email) return json({ error: "Adresse e-mail invalide" }, 400);
+
+  const ordre = champ("ordre", actuelle?.ordre ?? 0);
+  if (!Number.isInteger(ordre) || ordre < 0 || ordre > 9999) return json({ error: "Ordre invalide" }, 400);
+  const accepteCommandes = champ("accepte_commandes", actuelle?.accepte_commandes ?? true);
+  const ouverte = champ("ouverte", actuelle?.ouverte ?? true);
+  if (typeof accepteCommandes !== "boolean" || typeof ouverte !== "boolean") return json({ error: "Valeur invalide" }, 400);
+
+  const { data: doublon } = await db.from("boutiques").select("id").eq("slug", slug);
+  if ((doublon ?? []).some((x: { id: string }) => x.id !== id)) return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
+
+  const commun = {
+    slug, nom_public: nomPublic,
+    description: txt(champ("description", actuelle?.description ?? ""), 500) || null,
+    telephone_public: telephone, email_public: email,
+    adresse: txt(champ("adresse", actuelle?.adresse ?? ""), 200) || null,
+    ville: txt(champ("ville", actuelle?.ville ?? ""), 80) || null,
+    quartier: txt(champ("quartier", actuelle?.quartier ?? ""), 80) || null,
+    whatsapp, wave_link: waveLink, om_numero: omNumero,
+    statut, plan_code: planCode,
+    modes_livraison: modes,
+    accepte_commandes: accepteCommandes, ouverte,
+    frais_zone_a: fraisA, frais_zone_b: fraisB, ordre,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (creation) {
+    const activite = txt(b.activite, 60) || null;
+    const { data: org, error: eOrg } = await db.from("organisations").insert({
+      nom: nomPublic, type: "partenaire", statut: statutOrganisation(statut),
+      telephone, email, adresse: commun.adresse, ville: commun.ville,
+      metadata: { activite, cree_via: "admin-boutiques", slug },
+    }).select("id");
+    if (eOrg || !org?.[0]?.id) {
+      console.error("Création organisation :", eOrg?.message);
+      return json({ error: "Erreur serveur" }, 500);
+    }
+    const { data, error } = await db.from("boutiques").insert({
+      ...commun, organisation_id: org[0].id, est_boutique_proprietaire: false,
+    }).select("id");
+    if (error || !data?.[0]?.id) {
+      console.error("Création boutique :", error?.message);
+      await db.from("organisations").delete().eq("id", org[0].id);
+      if (error?.code === "23505") return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
+      return json({ error: "Erreur serveur" }, 500);
+    }
+    await journaliser(db, acteur, "boutique.cree", "boutique", data[0].id, null, {
+      nom_public: nomPublic, slug, statut, plan_code: planCode, activite,
+    });
+    return json({ ok: true, id: data[0].id, slug, organisation_id: org[0].id }, 201);
+  }
+
+  // Mise à jour : synchroniser l'organisation et journaliser les changements utiles.
+  const { data: orgActuelle } = await db.from("organisations").select("*").eq("id", actuelle.organisation_id);
+  const orgAvant = orgActuelle?.[0];
+  const { error } = await db.from("boutiques").update(commun).eq("id", id);
+  if (error) {
+    console.error("Modification boutique :", error.message);
+    if (error.code === "23505") return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
+    return json({ error: "Erreur serveur" }, 500);
+  }
+  if (orgAvant) {
+    const activite = "activite" in b ? (txt(b.activite, 60) || null) : (orgAvant.metadata?.activite ?? null);
+    const metadata = { ...(orgAvant.metadata ?? {}), activite };
+    const { error: eOrg } = await db.from("organisations").update({
+      nom: nomPublic, statut: statutOrganisation(statut), telephone, email,
+      adresse: commun.adresse, ville: commun.ville, metadata, updated_at: new Date().toISOString(),
+    }).eq("id", actuelle.organisation_id);
+    if (eOrg) console.error("Synchronisation organisation :", eOrg.message);
+  }
+  const avant = {
+    nom_public: actuelle.nom_public, slug: actuelle.slug, statut: actuelle.statut,
+    plan_code: actuelle.plan_code, modes_livraison: actuelle.modes_livraison,
+  };
+  const apres = {
+    nom_public: nomPublic, slug, statut, plan_code: planCode, modes_livraison: modes,
+  };
+  await journaliser(db, acteur, "boutique.modifie", "boutique", id, avant, apres);
+  return json({ ok: true, id, slug });
+});

@@ -7,7 +7,7 @@ let current = "";
 (globalThis as any).Deno = { env: { get: (k: string) => process.env[k] }, serve: (h: any) => { handlers[current] = h; } };
 const hp = (pin: string, salt: string) => pbkdf2Sync(pin, salt, 100000, 32, "sha256").toString("hex");
 Object.assign(process.env, { VENDEUR_PIN_SALT: "v-salt", VENDEUR_PIN_HASH: hp("4321", "v-salt"), ADMIN_PIN_SALT: "a-salt", ADMIN_PIN_HASH: hp("654321", "a-salt"), ALLOW_ANY_ORIGIN: "1", TOKEN_SECRET: "secret-de-test", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "y" });
-const names = ["catalogue","commande","commande-marketplace","client-compte","paiement-verifier","vendeur-login","vendeur-commandes","vendeur-statut","vendeur-stock","admin-login","admin-produits","admin-parametres","admin-comptes","admin-journal","suivi","admin-alertes"];
+const names = ["catalogue","commande","commande-marketplace","client-compte","paiement-verifier","vendeur-login","vendeur-commandes","vendeur-statut","vendeur-stock","vendeur-catalogue","admin-login","admin-produits","admin-parametres","admin-comptes","admin-journal","admin-boutiques","suivi","admin-alertes"];
 for (const n of names) { current = n; await import(`./functions/${n}/index.ts`); }
 export const mock = await import("./mock.ts");
 export const auth = await import("./functions/_shared/auth.ts");
@@ -19,6 +19,34 @@ export const seed = () => { let i = 0; return [
   ...grab("PACKS_DEFAUT").map((p: any) => ({ id: "pack-" + slug(p.name.replace(/^Pack /, "")), name: p.name, price: p.price, category: "packs", img: "images/" + p.image, kind: "pack", contenu: p.products, sort: i++ })),
   ...grab("PRODUITS_DEFAUT").map((p: any) => ({ id: slug(p.name), name: p.name, price: p.price, category: p.category, img: p.img, kind: "produit", contenu: null, sort: i++ })) ]; };
 mock.reset(seed());
+if (process.env.DEMO_MULTI === "1") {
+  const principale = mock.tables.boutiques[0];
+  const techId = crypto.randomUUID();
+  mock.tables.boutiques.push({
+    ...principale,
+    id: techId,
+    slug: "tech-plus-demo",
+    nom_public: "Tech Plus Démo",
+    est_boutique_proprietaire: false,
+    quartier: "Plateau",
+    modes_livraison: ["plateforme"],
+    frais_zone_a: 7777,
+    frais_zone_b: 8888,
+    ordre: 2,
+    plan_code: "business",
+  });
+  mock.tables.offres_boutique.push({
+    id: crypto.randomUUID(),
+    boutique_id: techId,
+    produit_id: "oignons",
+    prix_xof: 450,
+    prix_promotionnel_xof: null,
+    gestion_stock: true,
+    stock_disponible: 10,
+    est_disponible: true,
+    statut: "active",
+  });
+}
 export const server = http.createServer(async (req, res) => {
   const name = (req.url ?? "").replace(/^\/functions\/v1\//, "").split("?")[0];
   if (req.url!.startsWith("/__age")) {   // vieillit une commande ou une rupture (tests d'alertes)

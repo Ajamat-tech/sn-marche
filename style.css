@@ -124,6 +124,69 @@ header img {
   color: white;
 }
 
+/* === SÉLECTEUR DE BOUTIQUES === */
+.shop-picker {
+  display: flex;
+  gap: 0.6em;
+  overflow-x: auto;
+  padding: 0.5em 1em 0.2em;
+  margin: 0.2em auto 0;
+  max-width: 1100px;
+  scrollbar-width: thin;
+}
+
+.shop-picker[hidden] {
+  display: none;
+}
+
+.shop-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  background: #fff;
+  color: #333;
+  border: 1px solid #e5e5e5;
+  border-radius: 999px;
+  padding: 0.55em 0.95em;
+  font-size: 0.95em;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.shop-chip:hover {
+  border-color: #F7931A;
+}
+
+.shop-chip.selected {
+  background: #F7931A;
+  border-color: #F7931A;
+  color: #fff;
+}
+
+.shop-chip small {
+  font-size: 0.72em;
+  opacity: 0.75;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  padding: 0.12em 0.45em;
+}
+
+.shop-chip.selected small {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.item-store {
+  color: #777;
+  font-size: 0.78em;
+  margin: 0.25em 0 0.15em;
+}
+
+.cart-item .item-store {
+  margin: 0.1em 0 0.15em;
+}
+
 /* === BOUTON PACK LIBRE === */
 .custom-pack-btn {
   background: #F7931A;

@@ -25,6 +25,12 @@ supabase login
 supabase init                      # une seule fois, à la racine du projet
 supabase link --project-ref <REF>  # REF = identifiant du projet
 ```
+
+Sous Termux, le binaire téléchargé est un exécutable glibc. Le lancer via `grun`, pas directement :
+```
+alias supabase='grun /data/data/com.termux/files/home/dl/supabase'
+supabase --version
+```
 Fusionner `config.toml.example` dans `supabase/config.toml` (les fonctions gèrent leur propre authentification).
 
 Enregistrer les secrets (remplacer par les valeurs affichées) :
@@ -33,7 +39,7 @@ supabase secrets set VENDEUR_PIN_SALT=... VENDEUR_PIN_HASH=... ADMIN_PIN_SALT=..
 ```
 `ALLOWED_ORIGIN` = adresse exacte du site, sans slash final. Elle est obligatoire : sans elle, les navigateurs bloquent tous les appels (aucun site n'est autorisé).
 
-Déployer les 16 fonctions :
+Déployer les 18 fonctions :
 ```
 supabase functions deploy catalogue --no-verify-jwt
 supabase functions deploy commande --no-verify-jwt
@@ -44,10 +50,12 @@ supabase functions deploy vendeur-login --no-verify-jwt
 supabase functions deploy vendeur-commandes --no-verify-jwt
 supabase functions deploy vendeur-statut --no-verify-jwt
 supabase functions deploy vendeur-stock --no-verify-jwt
+supabase functions deploy vendeur-catalogue --no-verify-jwt
 supabase functions deploy admin-login --no-verify-jwt
 supabase functions deploy admin-produits --no-verify-jwt
 supabase functions deploy admin-parametres --no-verify-jwt
 supabase functions deploy admin-comptes --no-verify-jwt
+supabase functions deploy admin-boutiques --no-verify-jwt
 supabase functions deploy admin-journal --no-verify-jwt
 supabase functions deploy suivi --no-verify-jwt
 supabase functions deploy admin-alertes --no-verify-jwt
@@ -63,11 +71,11 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 ## 5. Vérifier
 1. Le site affiche le catalogue (si le serveur est injoignable, il utilise la copie en cache ou le catalogue par défaut).
 2. Passer une commande : elle apparaît dans **Table Editor > commandes** et dans `vendeur.html` (PIN vendeur).
-3. Dans `vendeur.html > Stock`, mettre un produit en rupture : il devient « Indisponible » sur le site.
+3. Dans `vendeur.html > Catalogue`, créer une offre (prix, stock) : elle apparaît sur le site. Dans `Stock`, mettre un produit en rupture : il devient « Indisponible ».
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, puis redéployer `catalogue`, `commande`, `commande-marketplace`, `client-compte`, `paiement-verifier`, `suivi`, `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `admin-produits`, `admin-parametres`. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, puis redéployer `catalogue`, `commande`, `commande-marketplace`, `client-compte`, `paiement-verifier`, `suivi`, `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue`, `admin-produits`, `admin-parametres`, `admin-boutiques`. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
 - `supabase/schema.sql` est la baseline complète de l'état live v9 : 33 tables, 3 vues, 10 fonctions, 61 clés étrangères, 94 index et 9 triggers. Les migrations restent l'historique ; la baseline décrit l'état final.
@@ -84,11 +92,12 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`) |
 | `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
-| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock` | staff ou admin | commandes historiques et marketplace, statuts, ruptures |
+| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace, statuts, ruptures, offres de la boutique |
 | `admin-produits` | admin | créer, modifier, archiver produits et packs |
 | `admin-parametres` | admin | frais, boutique ouverte/fermée, message, horaires de livraison, jours fermés |
 | `admin-alertes` | admin | connexions échouées (24 h), produits en rupture et depuis quand |
-| `admin-comptes` | admin | créer des comptes, réinitialiser un PIN, activer ou désactiver un compte |
+| `admin-boutiques` | admin | créer/modifier les boutiques, leur organisation, statut, plan, contacts et modes de livraison |
+| `admin-comptes` | admin | créer des comptes, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
 

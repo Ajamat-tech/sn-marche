@@ -20,8 +20,23 @@ const boutique = () => ({
   frais_zone_a: 1000,
   frais_zone_b: 1500,
   ordre: 1,
-  plan_code: "standard",
+  plan_code: "starter",
   organisation_id: "11111111-1111-4111-8111-111111111111",
+});
+
+const organisation = () => ({
+  id: "11111111-1111-4111-8111-111111111111",
+  nom: "Maison Casa",
+  type: "partenaire",
+  statut: "actif",
+  telephone: "221781234567",
+  email: null,
+  adresse: "Sicap",
+  ville: "Dakar",
+  pays: "SN",
+  metadata: { activite: "Alimentaire" },
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
 });
 
 const offres = (produits: any[]) => produits.map((p) => ({
@@ -37,8 +52,9 @@ const offres = (produits: any[]) => produits.map((p) => ({
 }));
 
 const initial = (produits: any[] = []) => ({
+  organisations: [organisation()],
   boutiques: [boutique()],
-  plans_boutiques: [{ code: "standard", nom: "Standard", commission_pct: 10, prix_mensuel_xof: 0 }],
+  plans_boutiques: [{ code: "starter", nom: "Starter", commission_pct: 10, prix_mensuel_xof: 0 }],
   offres_boutique: offres(produits),
   produits,
   commandes: [],
@@ -63,7 +79,7 @@ export const reset = (seed: any[]) => {
 };
 
 const pk: Record<string, string> = {
-  boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
+  organisations: "id", boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
   commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", acces: "role", login_attempts: "id",

@@ -106,6 +106,86 @@ ck("marketplace : admin peut avancer malgré rejet", r.s === 200 && sc2.statut =
 r = await call("paiement-verifier", "POST", { paiement_id: p2.id, statut: "confirme" }, a.b.token);
 ck("paiement : réouverture admin", r.s === 200 && p2.statut === "confirme");
 
+r = await call("admin-boutiques", "GET");
+ck("boutiques : authentification admin requise", r.s === 401);
+
+r = await call("admin-boutiques", "GET", undefined, a.b.token);
+ck("boutiques : liste avec activité", r.s === 200 && r.b.length === 1 && r.b[0].slug === "maison-casa" && r.b[0].activite === "Alimentaire");
+
+const nouvelleBoutique = {
+  nom_public: "Tech Plus", slug: "tech-plus", activite: "Téléphonie", statut: "active",
+  plan_code: "business", modes_livraison: ["plateforme"], frais_zone_a: 1500, frais_zone_b: 2000,
+  whatsapp: "221770000000", om_numero: "770000001",
+};
+r = await call("admin-boutiques", "POST", nouvelleBoutique, a.b.token);
+ck("boutiques : création", r.s === 201 && !!r.b.id && r.b.slug === "tech-plus", JSON.stringify(r.b));
+const boutiqueId = r.b.id;
+ck("boutiques : organisation et fiche créées", mock.tables.organisations.length === 2 && mock.tables.boutiques.length === 2 && mock.tables.organisations.some((o: any) => o.metadata?.activite === "Téléphonie"));
+
+r = await call("admin-boutiques", "POST", { ...nouvelleBoutique, nom_public: "Autre" }, a.b.token);
+ck("boutiques : slug déjà pris refusé", r.s === 409);
+
+r = await call("admin-boutiques", "POST", { ...nouvelleBoutique, slug: "statut-invalide", statut: "inconnu" }, a.b.token);
+ck("boutiques : statut invalide refusé", r.s === 400);
+
+r = await call("admin-boutiques", "POST", { id: boutiqueId, nom_public: "Tech Plus Dakar", statut: "suspendue" }, a.b.token);
+const bq = mock.tables.boutiques.find((x: any) => x.id === boutiqueId);
+const org = mock.tables.organisations.find((x: any) => x.id === bq?.organisation_id);
+ck("boutiques : modification et synchronisation organisation", r.s === 200 && bq?.nom_public === "Tech Plus Dakar" && bq?.statut === "suspendue" && org?.nom === "Tech Plus Dakar" && org?.statut === "suspendu");
+
+r = await call("admin-comptes", "POST", { action: "creer", nom: "Awa Tech", login: "techplus", role: "staff", pin: "112233", boutique_id: boutiqueId }, a.b.token);
+ck("boutiques : compte vendeur rattaché", r.s === 200 && r.b.boutique_id === boutiqueId, JSON.stringify(r.b));
+const compteId = r.b.id;
+
+r = await call("vendeur-login", "POST", { login: "techplus", pin: "112233" });
+ck("boutiques : vendeur connecté sur sa boutique", r.s === 200 && r.b.boutique_id === boutiqueId);
+const VT = r.b.token;
+
+r = await call("vendeur-catalogue", "GET");
+ck("catalogue vendeur : authentification requise", r.s === 401);
+r = await call("vendeur-catalogue", "GET", undefined, VT);
+ck("catalogue vendeur : produits sans offre", r.s === 200 && r.b.produits?.length === 76 && r.b.produits.every((p: any) => p.offre === null), `${r.b.produits?.length} produits`);
+r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 0 }, VT);
+ck("catalogue vendeur : prix nul refusé", r.s === 400);
+r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, prix_promotionnel_xof: 450 }, VT);
+ck("catalogue vendeur : promo >= prix refusée", r.s === 400);
+r = await call("vendeur-catalogue", "POST", { produit_id: "produit-inconnu", prix_xof: 450 }, VT);
+ck("catalogue vendeur : produit inconnu refusé", r.s === 404);
+r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
+ck("catalogue vendeur : offre créée", r.s === 201 && !!r.b.id && r.b.boutique_id === boutiqueId && r.b.prix === 450 && r.b.stock_disponible === 10, JSON.stringify(r.b));
+const offreVendeurId = r.b.id;
+r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
+ck("catalogue vendeur : mise à jour sans doublon", r.s === 200 && r.b.id === offreVendeurId && mock.tables.offres_boutique.filter((o: any) => o.boutique_id === boutiqueId && o.produit_id === offre.produit_id).length === 1);
+r = await call("vendeur-catalogue", "POST", { produit_id: "tomates", prix_xof: 700, statut: "archivee" }, VT);
+ck("catalogue vendeur : offre archivée", r.s === 201 && r.b.statut === "archivee");
+r = await call("vendeur-catalogue", "GET", undefined, VT);
+ck("catalogue vendeur : offres rattachées à la boutique", r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offre?.id === offreVendeurId && r.b.produits?.find((p: any) => p.id === "tomates")?.offre?.statut === "archivee");
+r = await call("catalogue");
+ck("catalogue public : offre vendeur visible", r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId && o.prix === 450));
+
+r = await call("admin-comptes", "POST", { action: "boutique", id: compteId, boutique_id: BOUTIQUE }, a.b.token);
+ck("boutiques : compte réaffecté", r.s === 200 && mock.tables.comptes.find((c: any) => c.id === compteId)?.boutique_id === BOUTIQUE);
+
+r = await call("admin-boutiques", "POST", { id: boutiqueId, statut: "active" }, a.b.token);
+ck("boutiques : réactivation", r.s === 200 && mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.statut === "active");
+
+const offreTech = mock.tables.offres_boutique.find((o: any) => o.id === offreVendeurId);
+ck("marketplace multi-boutiques : offre Tech Plus prête", !!offreTech && offreTech.prix_xof === 450);
+const multi = {
+  ...base,
+  cle_idempotence: "cmd:test:marketplace-multi-0001",
+  sous_commandes: [
+    { boutique_id: BOUTIQUE, mode_livraison: "plateforme", lignes: [{ offre_id: offre.id, quantite: 1, prix_attendu: offre.prix_xof }] },
+    { boutique_id: boutiqueId, mode_livraison: "plateforme", lignes: [{ offre_id: offreTech.id, quantite: 1, prix_attendu: offreTech.prix_xof }] },
+  ],
+};
+r = await call("commande-marketplace", "POST", multi, token);
+const parentMulti = mock.tables.commandes_principales.find((c: any) => c.reference === r.b?.reference);
+ck("marketplace multi-boutiques : un seul frais SN Marché",
+  r.s === 201 && r.b.total === offre.prix_xof + offreTech.prix_xof + 1000 &&
+  parentMulti?.total_livraison_xof === 1000 && r.b.sous_commandes?.length === 2,
+  JSON.stringify(r.b));
+
 console.log(fails ? `\n${fails} ECHEC(S)` : "\nTOUT PASSE");
 server.close();
 process.exit(fails ? 1 : 0);
