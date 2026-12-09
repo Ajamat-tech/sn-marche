@@ -181,7 +181,7 @@ const multi = {
 };
 r = await call("commande-marketplace", "POST", multi, token);
 const parentMulti = mock.tables.commandes_principales.find((c: any) => c.reference === r.b?.reference);
-ck("marketplace multi-boutiques : un seul frais Sen Marché",
+ck("marketplace multi-boutiques : un seul frais SN MARKET",
   r.s === 201 && r.b.total === offre.prix_xof + offreTech.prix_xof + 1000 &&
   parentMulti?.total_livraison_xof === 1000 && r.b.sous_commandes?.length === 2,
   JSON.stringify(r.b));

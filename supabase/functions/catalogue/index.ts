@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
   const [produits, boutiques, offres] = await Promise.all([
     db.from("produits").select("*").eq("actif", true).order("sort", { ascending: true }),
     db.from("boutiques")
-      .select("id,slug,nom_public,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,modes_livraison,frais_zone_a,frais_zone_b,ordre")
+      .select("id,slug,nom_public,logo_path,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,modes_livraison,frais_zone_a,frais_zone_b,ordre")
       .eq("statut", "active").order("ordre", { ascending: true }),
     db.from("offres_boutique")
       .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut")
@@ -77,6 +77,7 @@ Deno.serve(async (req) => {
       id: b.id,
       slug: b.slug,
       nom_public: b.nom_public,
+      logo_path: b.logo_path,
       quartier: b.quartier,
       whatsapp: b.whatsapp,
       wave_link: b.wave_link,

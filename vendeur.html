@@ -4,17 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#F7931A" />
-  <title>Espace vendeur – Sen Marché</title>
+  <meta name="theme-color" content="#FF7800" />
+  <title>Espace vendeur – SN MARKET</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
   <link rel="icon" href="logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <style>
     :root {
-      --orange: #F7931A; --orange-d: #d97b0a; --green: #1f9d55; --red: #d64545;
-      --blue: #2f6fdb; --ink: #542000; --muted: #777; --line: #e8e2da; --bg: #FFF3DF; --card: #fff;
+      --orange: #FF7800; --orange-d: #E65600; --green: #1f9d55; --red: #d64545;
+      --blue: #2f6fdb; --ink: #4A1700; --muted: #777; --line: #e8e2da; --bg: #FDF2D4; --card: #fff;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
@@ -139,9 +140,9 @@
   <!-- ===== CONNEXION PAR PIN ===== -->
   <section id="login">
     <div class="login-card">
-      <img src="logo.png" alt="Sen Marché" />
+      <img src="logo.png" alt="SN MARKET" />
       <div class="lock"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
-      <p class="brand-name">Sen Marché</p>
+      <p class="brand-name">SN MARKET</p>
       <h1>Espace vendeur</h1>
       <p id="loginHint">Entrez votre identifiant puis votre code PIN (4 à 8 chiffres), puis validez</p>
       <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Identifiant" maxlength="30" />
@@ -348,7 +349,7 @@ async function submitPin() {
 }
 function logout() {
   token = null; store.del("token"); store.del("nom"); store.del("boutiqueId"); store.del("role"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
-  document.title = "Espace vendeur – Sen Marché";
+  document.title = "Espace vendeur – SN MARKET";
   $("app").classList.add("hidden"); $("login").classList.remove("hidden"); pin = ""; drawDots();
 }
 
@@ -384,7 +385,7 @@ function sonner() {
 }
 function detecterNouvelles() {
   const attente = commandes.filter(c => c.statut === "nouvelle").length;
-  document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – Sen Marché";
+  document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – SN MARKET";
   if (vus === null) { vus = new Set(commandes.map(c => c.id)); return; }   // premier chargement : pas d'alerte
   const fraiches = commandes.filter(c => !vus.has(c.id));
   fraiches.forEach(c => vus.add(c.id));

@@ -7,8 +7,8 @@
 
 body {
   font-family: "Montserrat", "Segoe UI", sans-serif;
-  background: #FFF3DF;
-  color: #542000;
+  background: #FDF2D4;
+  color: #4A1700;
   padding-bottom: 80px;
 }
 
@@ -18,41 +18,45 @@ header {
   top: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(to bottom, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.15) 70%, rgba(255,255,255,0) 100%);
-  color: white;
-  padding: 1em;
+  background: rgba(253, 242, 212, 0.96);
+  border-bottom: 1px solid rgba(74, 23, 0, 0.12);
+  box-shadow: 0 8px 24px rgba(74, 23, 0, 0.08);
+  backdrop-filter: blur(10px);
+  color: #4A1700;
+  padding: 0.75em 1em;
   display: flex;
   align-items: center;
-  gap: 1em;
+  gap: 0.8em;
   z-index: 1000;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
 }
 
-header img {
-  height: 40px;
-  width: 40px;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5));
+.brand-logo {
+  height: 38px;
+  width: auto;
+  max-width: 170px;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(74, 23, 0, 0.08));
 }
 
 .account-link {
   margin-left: auto;
-  color: white;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #4A1700;
+  background: rgba(255, 120, 0, 0.12);
+  border: 1px solid rgba(255, 120, 0, 0.42);
   border-radius: 20px;
   padding: 0.35em 0.8em;
   font-family: inherit;
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.35em;
 }
 
-.account-link:hover { background: rgba(0, 0, 0, 0.32); }
+.account-link:hover { background: rgba(255, 120, 0, 0.22); }
 
-.track-link { margin-left: 0.4em; color: white; text-decoration: none; font-weight: 600; font-size: 0.9em; }
+.track-link { margin-left: 0.4em; color: #4A1700; text-decoration: none; font-weight: 700; font-size: 0.9em; }
 
 /* === HERO === */
 .hero {
@@ -76,6 +80,7 @@ header img {
 
 #welcome {
   transition: opacity 0.4s ease;
+  text-wrap: balance;
 }
 
 .hero-signature {
@@ -99,7 +104,7 @@ header img {
 }
 
 .site-footer strong {
-  color: #542000;
+  color: #4A1700;
 }
 
 /* === FILTRES === */
@@ -120,7 +125,7 @@ header img {
 
 .filters button:hover,
 .filters .selected {
-  background: #F7931A;
+  background: #FF7800;
   color: white;
 }
 
@@ -156,13 +161,23 @@ header img {
 }
 
 .shop-chip:hover {
-  border-color: #F7931A;
+  border-color: #FF7800;
 }
 
 .shop-chip.selected {
-  background: #F7931A;
-  border-color: #F7931A;
+  background: #FF7800;
+  border-color: #FF7800;
   color: #fff;
+}
+
+.shop-chip img {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #FFF7E8;
+  padding: 2px;
 }
 
 .shop-chip small {
@@ -189,7 +204,7 @@ header img {
 
 /* === BOUTON PACK LIBRE === */
 .custom-pack-btn {
-  background: #F7931A;
+  background: #FF7800;
   color: white;
   border: none;
   padding: 0.7em 1.4em;
@@ -201,7 +216,7 @@ header img {
 }
 
 .custom-pack-btn:hover {
-  background: #d97b0a;
+  background: #E65600;
 }
 
 /* === OVERLAY DU PANIER (mobile) === */
@@ -234,7 +249,7 @@ header img {
 
 /* === CARTE PACK === */
 .pack-card {
-  border: 2px solid #F7931A;
+  border: 2px solid #FF7800;
 }
 
 /* === STATUT GÉOLOCALISATION === */
@@ -284,7 +299,7 @@ button > i, a > i, h2 > i, .map-info > i, .toast > i { margin-right: 0.35em; }
 .cart-toggle { display: flex; align-items: center; justify-content: center; }
 
 #searchBar:focus {
-  border: 1px solid #F7931A;
+  border: 1px solid #FF7800;
   outline: none;
 }
 
@@ -330,7 +345,7 @@ button > i, a > i, h2 > i, .map-info > i, .toast > i { margin-right: 0.35em; }
   margin-top: 0.5em;
   padding: 0.4em 1em;
   border: none;
-  background: #F7931A;
+  background: #FF7800;
   color: white;
   border-radius: 25px;
   cursor: pointer;
@@ -338,7 +353,7 @@ button > i, a > i, h2 > i, .map-info > i, .toast > i { margin-right: 0.35em; }
 }
 
 .item button:hover {
-  background: #d97b0a;
+  background: #E65600;
 }
 
 /* === PANIER === */
@@ -389,7 +404,7 @@ button > i, a > i, h2 > i, .map-info > i, .toast > i { margin-right: 0.35em; }
 
 .item-price {
   font-weight: bold;
-  color: #F7931A;
+  color: #FF7800;
   font-size: 0.9em;
 }
 
@@ -432,7 +447,7 @@ button > i, a > i, h2 > i, .map-info > i, .toast > i { margin-right: 0.35em; }
   margin-top: 0.5em;
   font-size: 1.2em;
   font-weight: bold;
-  color: #d97b0a;
+  color: #E65600;
 }
 
 /* === FORM COMMANDE === */
@@ -455,12 +470,12 @@ form textarea {
 
 form input:focus,
 form textarea:focus {
-  border: 1px solid #F7931A;
+  border: 1px solid #FF7800;
   outline: none;
 }
 
 .checkout {
-  background: #F7931A;
+  background: #FF7800;
   color: white;
   border: none;
   padding: 0.7em;
@@ -473,7 +488,7 @@ form textarea:focus {
 }
 
 .checkout:hover {
-  background: #d97b0a;
+  background: #E65600;
 }
 
 /* === BOUTONS PANIER === */
@@ -522,7 +537,7 @@ form textarea:focus {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  background: #F7931A;
+  background: #FF7800;
   color: white;
   padding: 0.8em 1em;
   font-size: 1.5em;
@@ -558,7 +573,7 @@ form textarea:focus {
 .modal-content h2 {
   font-size: 1.3rem;
   margin-bottom: 1em;
-  color: #F7931A;
+  color: #FF7800;
   text-align: center;
 }
 
@@ -590,7 +605,7 @@ form textarea:focus {
 }
 
 .modal-actions .cancel {
-  background-color: #d97b0a;
+  background-color: #E65600;
   color: white;
 }
 
@@ -631,14 +646,14 @@ form textarea:focus {
   border: none;
   border-radius: 8px;
   background: #f0f0f0;
-  color: #542000;
+  color: #4A1700;
   font-family: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .auth-tabs button.active {
-  background: #F7931A;
+  background: #FF7800;
   color: white;
 }
 
@@ -688,13 +703,13 @@ form textarea:focus {
 .account-section-head h3 {
   font-size: 0.95em;
   margin: 0;
-  color: #542000;
+  color: #4A1700;
 }
 
 .account-link-btn {
   border: 0;
   background: transparent;
-  color: #d97b0a;
+  color: #E65600;
   font: inherit;
   font-size: 0.82em;
   font-weight: 600;
@@ -783,7 +798,7 @@ form textarea:focus {
 .account-subtotal {
   text-align: right;
   font-weight: 700;
-  color: #542000;
+  color: #4A1700;
   margin: 0.2em 0 0;
 }
 
@@ -801,7 +816,7 @@ form textarea:focus {
   margin-top: 0.5em;
   font-size: 0.82em;
   font-weight: 600;
-  color: #d97b0a;
+  color: #E65600;
   text-decoration: none;
 }
 
@@ -872,7 +887,7 @@ form textarea:focus {
 .qr-amount {
   font-size: 1.1em;
   margin: 0.6em 0;
-  color: #542000;
+  color: #4A1700;
 }
 .qr-help {
   font-size: 0.9em;
@@ -886,13 +901,13 @@ form textarea:focus {
   justify-content: center;
   padding: 0.6em 1em;
   border-radius: 8px;
-  background: #F7931A;
+  background: #FF7800;
   color: #fff;
   font-weight: 600;
   text-decoration: none;
 }
 .modal-actions .qr-download:hover {
-  background: #e66d00;
+  background: #E65600;
 }
 /* STYLE POUR LA MODALE PACK LIBRE */
 #customPackModal .modal-content {
@@ -914,12 +929,32 @@ form textarea:focus {
 /* === RESPONSIVE === */
 @media screen and (max-width: 480px) {
   header {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.45em;
+    padding: 0.6em 0.7em;
+  }
+
+  .brand-logo {
+    height: 32px;
+    max-width: 120px;
   }
 
   .account-link {
-    margin-left: 0;
+    margin-left: auto;
+    font-size: 0.82em;
+  }
+
+  .track-link {
+    font-size: 0.82em;
+  }
+
+  .hero {
+    padding: 4.5em 1.2em 2.8em;
+    font-size: 1.15em;
+  }
+
+  .hero-signature {
+    font-size: 0.72em;
   }
 
   .item img {
@@ -966,7 +1001,7 @@ form textarea:focus {
 }
 
 #orangeMoneyBtn {
-  background-color: #F7931A;
+  background-color: #FF7800;
 }
 
 #waveBtn {
@@ -999,7 +1034,7 @@ form textarea:focus {
 .qr-btn {
   width: 100%;
   padding: 0.65em 1.2em;
-  border: 2px solid #F7931A;
+  border: 2px solid #FF7800;
   background: #fff;
   color: #b45309;
   font-weight: 700;
@@ -1047,7 +1082,7 @@ body.shop-is-closed header { top: 2.4em; }
 .wave-steps { padding-left: 1.2em; margin: 0.6em 0; font-size: 0.92em; line-height: 1.5; }
 .wave-steps li { margin-bottom: 0.4em; }
 
-/* === IDENTITE SEN MARCHÉ (Brand Book v1) === */
+/* === IDENTITE SN MARKET (Brand Book v2) === */
 h1, h2, .hero { font-family: "Playfair Display", Georgia, serif; }
 
 /* Vert naturel : categories de produits frais */

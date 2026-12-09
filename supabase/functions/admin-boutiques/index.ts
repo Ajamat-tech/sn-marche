@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
   }
   const modes = [...new Set(modesBruts as string[])];
   if (!modes.includes("plateforme")) {
-    return json({ error: "La livraison Sen Marché est obligatoire pour toutes les boutiques" }, 400);
+    return json({ error: "La livraison SN MARKET est obligatoire pour toutes les boutiques" }, 400);
   }
 
   const fraisA = champ("frais_zone_a", actuelle?.frais_zone_a ?? 1000);

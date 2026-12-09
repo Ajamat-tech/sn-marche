@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v31";
+const cacheName = "sn-marche-cache-v32";
 const assets = [
   "./",
   "./index.html",
@@ -10,6 +10,9 @@ const assets = [
   "./manifest.json",
   "./logo.webp",
   "./logo.png",
+  "./images/brand/sn-market-logo.svg",
+  "./images/boutiques/maison-casa.png",
+  "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./images/hero1.webp",

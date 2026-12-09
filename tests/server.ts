@@ -27,6 +27,7 @@ if (process.env.DEMO_MULTI === "1") {
     id: techId,
     slug: "tech-plus-demo",
     nom_public: "Tech Plus Démo",
+    logo_path: null,
     est_boutique_proprietaire: false,
     quartier: "Plateau",
     modes_livraison: ["plateforme"],

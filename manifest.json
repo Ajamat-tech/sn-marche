@@ -1,13 +1,13 @@
 {
-  "name": "Sen Marché",
-  "short_name": "Sen Marché",
+  "name": "SN MARKET",
+  "short_name": "SN MARKET",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FFF3DF",
-  "theme_color": "#F7931A",
+  "background_color": "#FDF2D4",
+  "theme_color": "#FF7800",
   "orientation": "portrait-primary",
   "scope": "./",
-  "description": "Le marché du Sénégal, à portée de main. Marketplace multiservices et multiboutiques.",
+  "description": "Votre marché, toutes vos envies. Marketplace multiservices et multiboutiques au Sénégal.",
   "icons": [
     {
       "src": "icons/icon-192.png",

@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="Sen Marché – Le marché du Sénégal, à portée de main. Marketplace multiservices et multiboutiques." />
-  <meta name="application-name" content="Sen Marché" />
-  <meta name="apple-mobile-web-app-title" content="Sen Marché" />
-  <title>Sen Marché – Le marché du Sénégal</title>
+  <meta name="description" content="SN MARKET – Votre marché, toutes vos envies. Marketplace multiservices et multiboutiques au Sénégal." />
+  <meta name="application-name" content="SN MARKET" />
+  <meta name="apple-mobile-web-app-title" content="SN MARKET" />
+  <meta name="theme-color" content="#FF7800" />
+  <title>SN MARKET – Votre marché, toutes vos envies</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
@@ -14,13 +15,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
   <link rel="icon" href="logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
 </head>
 <body>
   <!-- HEADER -->
   <div id="shopClosed" class="shop-closed hidden" role="status"></div>
   <header>
-    <img src="logo.webp" alt="Logo Sen Marché" />
-    <strong>Sen Marché</strong>
+    <img class="brand-logo" src="images/brand/sn-market-logo.svg" alt="SN MARKET" />
     <button type="button" class="account-link" id="accountBtn" aria-haspopup="dialog">
       <i class="fa-regular fa-user"></i> <span id="accountLabel">Compte</span>
     </button>
@@ -29,8 +30,8 @@
 
   <!-- HERO BIENVENUE -->
   <section class="hero">
-    <div id="welcome" aria-live="polite">Bienvenue sur Sen Marché !</div>
-    <p class="hero-signature">Le marché du Sénégal, à portée de main.</p>
+    <div id="welcome" aria-live="polite">Bienvenue sur SN MARKET !</div>
+    <p class="hero-signature">Votre marché, toutes vos envies.</p>
   </section>
 
   <!-- BOUTIQUES -->
@@ -59,7 +60,7 @@
     <h2><i class="fa-solid fa-cart-shopping"></i> Mon panier (<span id="cart-count">0</span>)</h2>
     <div id="cart-items"></div>
     <div class="total">Total : <span id="total">0 FCFA</span></div>
-    <div class="delivery-fee" id="delivery-fee">Livraison Sen Marché : -</div>
+    <div class="delivery-fee" id="delivery-fee">Livraison SN MARKET : -</div>
     <div class="grand-total">À payer : <span id="grand-total">0 FCFA</span></div>
 
     <form id="orderForm">
@@ -251,7 +252,7 @@
   </div>
 
   <footer class="site-footer">
-    <p><strong>Sen Marché</strong> · Le marché du Sénégal, à portée de main.</p>
+    <p><strong>SN MARKET</strong> · Votre marché, toutes vos envies.</p>
     <p>Plateforme éditée par <strong>Ajamat Tech</strong>, filiale de <strong>Ajamat Business Group</strong>.</p>
   </footer>
 
