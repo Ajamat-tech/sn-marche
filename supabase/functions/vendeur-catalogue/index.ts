@@ -159,6 +159,7 @@ Deno.serve(async (req) => {
     db, acteur, existante ? "offre.modifiee" : "offre.creee", "offre_boutique", offreId,
     existante ? resume(existante) : null,
     { ...resume(row), produit_nom: produits.name, boutique_id: boutiqueId },
+    boutiqueId,
   );
 
   return json({

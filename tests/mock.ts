@@ -56,7 +56,11 @@ const offres = (produits: any[]) => produits.map((p) => ({
 const initial = (produits: any[] = []) => ({
   organisations: [organisation()],
   boutiques: [boutique()],
-  plans_boutiques: [{ code: "starter", nom: "Starter", commission_pct: 10, prix_mensuel_xof: 0 }],
+  plans_boutiques: [
+    { code: "starter", nom: "Starter", commission_pct: 3, prix_mensuel_xof: 0 },
+    { code: "business", nom: "Business", commission_pct: 2.5, prix_mensuel_xof: 5000 },
+    { code: "premium", nom: "Premium", commission_pct: 2, prix_mensuel_xof: 15000 },
+  ],
   offres_boutique: offres(produits),
   produits,
   commandes: [],
@@ -65,6 +69,7 @@ const initial = (produits: any[] = []) => ({
   sous_commande_lignes: [],
   sous_commande_evenements: [],
   paiements: [],
+  commissions: [],
   profils: [],
   adresses_clients: [],
   stocks_mouvements: [],
@@ -85,7 +90,7 @@ const pk: Record<string, string> = {
   commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", acces: "role", login_attempts: "id",
-  comptes: "id", journal: "id",
+  comptes: "id", journal: "id", commissions: "id",
 };
 let seq = 0;
 class Q {
@@ -197,6 +202,7 @@ const rpcCreerCommande = (p: any) => {
     if (!raw.mode_livraison || !modes.includes(raw.mode_livraison)) return { data: null, error: { message: "MODE_LIVRAISON_INVALIDE" } };
     const frais = Number(raw.frais_livraison_xof ?? 0);
     if (!Number.isInteger(frais) || frais < 0) return { data: null, error: { message: "FRAIS_INVALIDES" } };
+    const plan = tables.plans_boutiques.find((p) => p.code === (bq.plan_code ?? "starter"));
 
     const sc: any = {
       id: crypto.randomUUID(),
@@ -214,8 +220,8 @@ const rpcCreerCommande = (p: any) => {
       montant_produits_xof: 0,
       base_commission_xof: 0,
       total_a_payer_xof: frais,
-      plan_code_snapshot: bq.plan_code ?? "standard",
-      commission_pct_snapshot: 0,
+      plan_code_snapshot: plan?.code ?? bq.plan_code ?? "starter",
+      commission_pct_snapshot: Number(plan?.commission_pct ?? 0),
       devise: "XOF",
       created_at: maintenant,
       updated_at: maintenant,
@@ -251,6 +257,13 @@ const rpcCreerCommande = (p: any) => {
     sc.montant_produits_xof = sousTotal;
     sc.base_commission_xof = sousTotal;
     sc.total_a_payer_xof = sousTotal + frais;
+    tables.commissions.push({
+      id: crypto.randomUUID(), sous_commande_id: sc.id, boutique_id: bq.id,
+      plan_code_snapshot: sc.plan_code_snapshot, taux_snapshot: sc.commission_pct_snapshot,
+      base_eligible_xof: sc.base_commission_xof,
+      montant_commission_xof: Math.round(sc.base_commission_xof * sc.commission_pct_snapshot / 100),
+      statut: "a_regler", echeance_at: null, created_at: maintenant, updated_at: maintenant,
+    });
     if (raw.paiement) {
       tables.paiements.push({
         id: crypto.randomUUID(), sous_commande_id: sc.id, nature: "produits", beneficiaire_type: "boutique",
@@ -274,6 +287,70 @@ const rpcCreerCommande = (p: any) => {
   return { data: { deja: false, reference: cp.reference, total: totalCommande, sous_commandes: sorties }, error: null };
 };
 
+const rpcAnnulerSousCommande = (id: string) => {
+  const sc = tables.sous_commandes.find((s) => s.id === id);
+  if (!sc) return { data: null, error: { message: "SOUS_COMMANDE_INTROUVABLE" } };
+  if (["annulee", "refusee", "echec"].includes(sc.statut)) {
+    return { data: { deja: true, statut: sc.statut, liberations: [], paiements_annules: 0 }, error: null };
+  }
+  if (sc.statut === "livree") return { data: null, error: { message: "SOUS_COMMANDE_LIVREE" } };
+
+  const maintenant = new Date().toISOString();
+  sc.statut = "annulee";
+  sc.updated_at = maintenant;
+
+  const liberations: any[] = [];
+  for (const ligne of tables.sous_commande_lignes.filter((l) => l.sous_commande_id === sc.id)) {
+    const offre = tables.offres_boutique.find((o) => o.id === ligne.offre_id);
+    if (!offre || offre.gestion_stock !== true) continue;
+    const avant = Number(offre.stock_disponible ?? 0);
+    offre.stock_disponible = avant + ligne.quantite;
+    offre.updated_at = maintenant;
+    tables.stocks_mouvements.push({
+      id: crypto.randomUUID(), offre_id: offre.id, type_mouvement: "liberation",
+      variation: ligne.quantite, stock_avant: avant, stock_apres: offre.stock_disponible,
+      motif: "Annulation commande", reference_type: "sous_commande", reference_id: sc.id,
+      created_at: maintenant,
+    });
+    liberations.push({ offre_id: offre.id, quantite: ligne.quantite, stock_avant: avant, stock_apres: offre.stock_disponible });
+  }
+
+  let confirmes = 0;
+  let annules = 0;
+  for (const paiement of tables.paiements.filter((p) => p.sous_commande_id === sc.id)) {
+    if (["confirme", "collecte_signalee"].includes(paiement.statut)) {
+      confirmes++;
+    } else if (["en_attente", "initie"].includes(paiement.statut)) {
+      paiement.statut = "annule";
+      paiement.updated_at = maintenant;
+      annules++;
+    }
+  }
+  if (confirmes === 0) sc.paiement_statut = "annule";
+
+  for (const commission of tables.commissions.filter((c) => c.sous_commande_id === sc.id)) {
+    if (["a_calculer", "a_regler", "partiellement_reglee"].includes(commission.statut)) {
+      commission.statut = "annulee";
+      commission.updated_at = maintenant;
+    }
+  }
+
+  const parent = tables.commandes_principales.find((c) => c.id === sc.commande_principale_id);
+  if (parent && !tables.sous_commandes.some((s) =>
+    s.commande_principale_id === parent.id && !["annulee", "refusee", "echec"].includes(s.statut)
+  )) {
+    if (!["terminee", "annulee"].includes(parent.statut)) {
+      parent.statut = "annulee";
+      parent.updated_at = maintenant;
+    }
+  }
+
+  return {
+    data: { deja: false, statut: "annulee", parent_statut: parent?.statut, liberations, paiements_annules: annules },
+    error: null,
+  };
+};
+
 export const createClient = () => ({
   from: (t: string) => new Q(t),
   auth: {
@@ -286,6 +363,7 @@ export const createClient = () => ({
   },
   rpc: async (nom: string, params: any) => {
     if (nom === "creer_commande_marketplace") return rpcCreerCommande(params.p);
+    if (nom === "annuler_sous_commande_marketplace") return rpcAnnulerSousCommande(params.p_sous_commande_id);
     return { data: null, error: { message: "rpc inconnue" } };
   },
 });

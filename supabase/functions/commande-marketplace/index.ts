@@ -284,6 +284,29 @@ Deno.serve(async (req) => {
   }
 
   const resultat = (data ?? {}) as Record<string, unknown>;
+  if (resultat.deja !== true) {
+    // deno-lint-ignore no-explicit-any
+    const sous = Array.isArray(resultat.sous_commandes) ? resultat.sous_commandes as any[] : [];
+    for (const sc of sous) {
+      const { error: eJournal } = await db.from("journal").insert({
+        acteur_id: client.user_id,
+        acteur_nom: nom,
+        acteur_role: "client",
+        action: "commande.creee",
+        ressource: "sous_commande",
+        ressource_id: sc.reference ?? null,
+        avant: null,
+        apres: {
+          commande_principale: resultat.reference,
+          boutique_id: sc.boutique_id ?? null,
+          total: sc.total ?? null,
+          heure,
+        },
+        boutique_id: sc.boutique_id ?? null,
+      });
+      if (eJournal) console.error("Journal commande :", eJournal.message);
+    }
+  }
   return json({
     ok: true,
     deja: resultat.deja === true,

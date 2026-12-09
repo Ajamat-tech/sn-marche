@@ -78,6 +78,53 @@ Deno.serve(async (req) => {
       }, 409);
     }
 
+    if (statut === "annulee") {
+      // Annulation atomique : statut, libération du stock, paiements et parent.
+      const { data: annulation, error: eAnnulation } = await db.rpc("annuler_sous_commande_marketplace", {
+        p_sous_commande_id: sc.id,
+        p_motif: motif,
+      });
+      if (eAnnulation) {
+        const msg = eAnnulation.message ?? "";
+        if (msg.includes("SOUS_COMMANDE_LIVREE")) {
+          return json({ error: "Une commande livrée ne peut pas être annulée", code: "transition_interdite" }, 409);
+        }
+        if (msg.includes("SOUS_COMMANDE_INTROUVABLE")) {
+          return json({ error: "Commande introuvable" }, 404);
+        }
+        console.error("Annulation marketplace :", msg);
+        return json({ error: "Erreur serveur" }, 500);
+      }
+      // deno-lint-ignore no-explicit-any
+      const resultat = (annulation ?? {}) as any;
+      if (resultat.deja) return json({ ok: true, inchange: true, source: "marketplace" });
+
+      const { error: eEvent } = await db.from("sous_commande_evenements").insert({
+        sous_commande_id: sc.id,
+        acteur_user_id: null,
+        acteur_type: acteur.role,
+        evenement: "statut_modifie",
+        ancien_statut: sc.statut,
+        nouveau_statut: "annulee",
+        details: {
+          motif,
+          par_compte: acteur.sub,
+          par_nom: acteur.nom,
+          liberations: resultat.liberations ?? [],
+        },
+      });
+      if (eEvent) console.error("Événement statut marketplace :", eEvent.message);
+      await journaliser(db, acteur, "sous_commande.statut", "sous_commande", sc.id,
+        { statut: sc.statut }, { statut: "annulee", motif }, sc.boutique_id);
+      return json({
+        ok: true,
+        source: "marketplace",
+        liberations: resultat.liberations ?? [],
+        parent_statut: resultat.parent_statut ?? null,
+        paiements_annules: resultat.paiements_annules ?? 0,
+      });
+    }
+
     const nouveau = statutMarketplace(statut);
     const { data, error } = await db.from("sous_commandes")
       .update({ statut: nouveau, updated_at: new Date().toISOString() })
@@ -95,13 +142,12 @@ Deno.serve(async (req) => {
       ancien_statut: sc.statut,
       nouveau_statut: nouveau,
       details: {
-        ...(statut === "annulee" ? { motif } : {}),
         par_compte: acteur.sub,
         par_nom: acteur.nom,
       },
     });
     if (eEvent) console.error("Événement statut marketplace :", eEvent.message);
-    await journaliser(db, acteur, "sous_commande.statut", "sous_commande", sc.id, { statut: sc.statut }, { statut: nouveau, ...(statut === "annulee" ? { motif } : {}) });
+    await journaliser(db, acteur, "sous_commande.statut", "sous_commande", sc.id, { statut: sc.statut }, { statut: nouveau }, sc.boutique_id);
     return json({ ok: true, source: "marketplace" });
   }
 
@@ -123,6 +169,6 @@ Deno.serve(async (req) => {
     return json({ error: "Erreur serveur" }, 500);
   }
   if (!data || data.length === 0) return json({ error: "La commande vient d'être modifiée. Actualisez.", code: "conflit" }, 409);
-  await journaliser(db, acteur, "commande.statut", "commande", id, { statut: de }, { statut, ...(statut === "annulee" ? { motif } : {}) });
+  await journaliser(db, acteur, "commande.statut", "commande", id, { statut: de }, { statut, ...(statut === "annulee" ? { motif } : {}) }, cur[0].boutique_id ?? null);
   return json({ ok: true });
 });

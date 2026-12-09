@@ -10,6 +10,7 @@ const SLUG = /^[a-z0-9-]{2,60}$/;
 const STATUTS = ["brouillon", "en_attente", "active", "suspendue", "refusee", "archivee"];
 const PLANS = ["starter", "business", "premium"];
 const MODES = ["plateforme", "boutique"];
+const MODES_ALIASES: Record<string, string> = { livraison: "plateforme", retrait: "boutique" };
 const MODES_DEFAUT = ["plateforme"];
 const CATEGORIES = ["mode", "tech", "electromenager", "beaute", "alimentation"];
 
@@ -82,10 +83,15 @@ Deno.serve(async (req) => {
   if (!PLANS.includes(planCode)) return json({ error: "Plan invalide" }, 400);
 
   const modesBruts = champ("modes_livraison", actuelle?.modes_livraison ?? MODES_DEFAUT);
-  if (!Array.isArray(modesBruts) || !modesBruts.length || modesBruts.some((m: unknown) => !MODES.includes(m as string))) {
+  if (!Array.isArray(modesBruts) || !modesBruts.length) {
     return json({ error: "Modes de livraison invalides" }, 400);
   }
-  const modes = [...new Set(modesBruts as string[])];
+  // Compatibilité protocole : livraison/retrait sont les libellés publics de plateforme/boutique.
+  const modesNormalises = modesBruts.map((m: unknown) => typeof m === "string" ? (MODES_ALIASES[m] ?? m) : m);
+  if (modesNormalises.some((m: unknown) => !MODES.includes(m as string))) {
+    return json({ error: "Modes de livraison invalides (plateforme/boutique ou livraison/retrait)" }, 400);
+  }
+  const modes = [...new Set(modesNormalises as string[])];
   if (!modes.includes("plateforme")) {
     return json({ error: "La livraison SN MARKET est obligatoire pour toutes les boutiques" }, 400);
   }
@@ -118,6 +124,19 @@ Deno.serve(async (req) => {
   const ouverte = champ("ouverte", actuelle?.ouverte ?? true);
   if (typeof accepteCommandes !== "boolean" || typeof ouverte !== "boolean") return json({ error: "Valeur invalide" }, 400);
 
+  const heureOk = (v: unknown) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const horaireDebut = txt(champ("horaire_debut", actuelle?.horaire_debut ?? "08:00"), 5);
+  const horaireFin = txt(champ("horaire_fin", actuelle?.horaire_fin ?? "21:00"), 5);
+  if (!heureOk(horaireDebut) || !heureOk(horaireFin) || horaireDebut >= horaireFin) {
+    return json({ error: "Horaires invalides (format HH:MM, début avant fin)" }, 400);
+  }
+  const joursBruts = champ("jours_fermes", actuelle?.jours_fermes ?? []);
+  if (!Array.isArray(joursBruts) || joursBruts.some((j: unknown) => !Number.isInteger(j) || (j as number) < 0 || (j as number) > 6)) {
+    return json({ error: "Jours de fermeture invalides" }, 400);
+  }
+  const joursFermes = [...new Set(joursBruts as number[])].sort((a, b) => a - b);
+  const messageFermeture = txt(champ("message_fermeture", actuelle?.message_fermeture ?? ""), 200);
+
   const { data: doublon } = await db.from("boutiques").select("id").eq("slug", slug);
   if ((doublon ?? []).some((x: { id: string }) => x.id !== id)) return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
 
@@ -133,6 +152,8 @@ Deno.serve(async (req) => {
     statut, plan_code: planCode,
     modes_livraison: modes,
     accepte_commandes: accepteCommandes, ouverte,
+    horaire_debut: horaireDebut, horaire_fin: horaireFin,
+    jours_fermes: joursFermes, message_fermeture: messageFermeture,
     frais_zone_a: fraisA, frais_zone_b: fraisB, ordre,
     updated_at: new Date().toISOString(),
   };
@@ -159,7 +180,7 @@ Deno.serve(async (req) => {
     }
     await journaliser(db, acteur, "boutique.cree", "boutique", data[0].id, null, {
       nom_public: nomPublic, slug, statut, plan_code: planCode, activite,
-    });
+    }, data[0].id);
     return json({ ok: true, id: data[0].id, slug, organisation_id: org[0].id }, 201);
   }
 
@@ -188,6 +209,6 @@ Deno.serve(async (req) => {
   const apres = {
     nom_public: nomPublic, slug, statut, plan_code: planCode, modes_livraison: modes,
   };
-  await journaliser(db, acteur, "boutique.modifie", "boutique", id, avant, apres);
+  await journaliser(db, acteur, "boutique.modifie", "boutique", id, avant, apres, id);
   return json({ ok: true, id, slug });
 });

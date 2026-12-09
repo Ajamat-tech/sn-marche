@@ -29,6 +29,13 @@ const paiement = mock.tables.paiements.find((p: any) => p.sous_commande_id === s
 ck("marketplace : sous-commande et paiement créés", !!sc && sc.statut === "nouvelle" && !!paiement && paiement.statut === "initie");
 ck("marketplace : stock réservé", mock.tables.offres_boutique.find((o: any) => o.id === offre.id).stock_disponible === 98);
 ck("marketplace : événement de création", mock.tables.sous_commande_evenements.some((e: any) => e.sous_commande_id === sc.id && e.evenement === "creation"));
+const commission = mock.tables.commissions.find((c: any) => c.sous_commande_id === sc.id);
+ck("marketplace : commission calculée",
+  !!commission && commission.statut === "a_regler" &&
+  commission.montant_commission_xof === Math.round(sc.base_commission_xof * sc.commission_pct_snapshot / 100),
+  JSON.stringify(commission));
+ck("marketplace : création journalisée avec boutique",
+  mock.tables.journal.some((j: any) => j.action === "commande.creee" && j.ressource_id === smcRef && j.boutique_id === BOUTIQUE));
 
 r = await call("client-compte?commandes=1", "GET", undefined, token);
 ck("client-compte : historique", r.s === 200 && r.b.commandes?.length === 1 && r.b.commandes[0].reference === mcRef && r.b.commandes[0].sous_commandes?.[0]?.reference === smcRef && r.b.commandes[0].sous_commandes[0].articles[0].nom === "Oignons", JSON.stringify(r.b));
@@ -40,6 +47,15 @@ ck("client-compte : historique isolé", r.s === 200 && r.b.commandes?.length ===
 r = await call("client-compte?commandes=1", "GET");
 ck("client-compte : authentification requise", r.s === 401);
 
+r = await call("client-commandes", "GET", undefined, token);
+ck("client-commandes : historique du client", r.s === 200 && r.b.commandes?.length === 1 && r.b.commandes[0].reference === mcRef && r.b.commandes[0].sous_commandes?.[0]?.reference === smcRef);
+r = await call("client-commandes", "GET", undefined, "client:" + AUTRE);
+ck("client-commandes : historique isolé", r.s === 200 && r.b.commandes?.length === 0);
+r = await call("client-commandes", "GET");
+ck("client-commandes : authentification requise", r.s === 401);
+r = await call("client-commandes", "POST", {}, token);
+ck("client-commandes : méthode refusée", r.s === 405);
+
 r = await call("client-compte", "POST", { action: "adresse_enregistrer", libelle: "Maison", adresse: "Sicap Liberté 6", ville: "Dakar", principale: true }, token);
 ck("client-compte : adresse ajoutée", r.s === 201 && !!r.b.id);
 const adresseId = r.b.id;
@@ -50,8 +66,10 @@ ck("client-compte : adresse supprimée", r.s === 200 && r.b.ok === true);
 r = await call("client-compte", "GET", undefined, token);
 ck("client-compte : adresse absente", r.s === 200 && !r.b.adresses?.some((a: any) => a.id === adresseId));
 
+const journalAvantRejeu = mock.tables.journal.filter((j: any) => j.action === "commande.creee").length;
 r = await call("commande-marketplace", "POST", base, token);
 ck("marketplace : idempotence", r.s === 200 && r.b.deja === true && r.b.reference === mcRef);
+ck("marketplace : rejeu sans nouvelle journalisation", mock.tables.journal.filter((j: any) => j.action === "commande.creee").length === journalAvantRejeu);
 
 r = await call("commande-marketplace", "POST", { ...base, cle_idempotence: "cmd:test:marketplace-0002", sous_commandes: [{ ...base.sous_commandes[0], lignes: [{ offre_id: offre.id, quantite: 1, prix_attendu: 1 }] }] }, token);
 ck("marketplace : prix falsifié refusé", r.s === 409 && r.b.code === "prix_modifies");
@@ -114,13 +132,34 @@ ck("boutiques : liste avec activité", r.s === 200 && r.b.length === 1 && r.b[0]
 
 const nouvelleBoutique = {
   nom_public: "Tech Plus", slug: "tech-plus", activite: "Téléphonie", statut: "active",
-  plan_code: "business", modes_livraison: ["plateforme"], frais_zone_a: 1500, frais_zone_b: 2000,
+  plan_code: "business", modes_livraison: ["livraison", "retrait"], frais_zone_a: 1500, frais_zone_b: 2000,
   whatsapp: "221770000000", om_numero: "770000001",
+  horaire_debut: "08:00", horaire_fin: "21:00", jours_fermes: [],
 };
 r = await call("admin-boutiques", "POST", nouvelleBoutique, a.b.token);
 ck("boutiques : création", r.s === 201 && !!r.b.id && r.b.slug === "tech-plus", JSON.stringify(r.b));
 const boutiqueId = r.b.id;
 ck("boutiques : organisation et fiche créées", mock.tables.organisations.length === 2 && mock.tables.boutiques.length === 2 && mock.tables.organisations.some((o: any) => o.metadata?.activite === "Téléphonie"));
+const boutiqueTech = mock.tables.boutiques.find((b: any) => b.id === boutiqueId);
+ck("boutiques : modes livraison/retrait normalisés", JSON.stringify(boutiqueTech?.modes_livraison) === '["plateforme","boutique"]');
+ck("boutiques : horaires enregistrés", boutiqueTech?.horaire_debut === "08:00" && boutiqueTech?.horaire_fin === "21:00");
+
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaire_debut: "22:00", horaire_fin: "08:00" }, a.b.token);
+ck("boutiques : horaires inversés refusés", r.s === 400);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, jours_fermes: [0, 7] }, a.b.token);
+ck("boutiques : jour de fermeture invalide refusé", r.s === 400);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaire_debut: "09:00", horaire_fin: "20:00", jours_fermes: [0, 6] }, a.b.token);
+ck("boutiques : horaires modifiés", r.s === 200 && boutiqueTech?.horaire_debut === "09:00" && boutiqueTech?.horaire_fin === "20:00" && JSON.stringify(boutiqueTech?.jours_fermes) === "[0,6]");
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaire_debut: "08:00", horaire_fin: "21:00", jours_fermes: [] }, a.b.token);
+ck("boutiques : horaires réinitialisés", r.s === 200 && JSON.stringify(boutiqueTech?.jours_fermes) === "[]");
+
+r = await call("boutiques");
+ck("boutiques publiques : actives avec id = slug",
+  r.s === 200 && r.b.length === 2 && r.b.every((b: any) => b.id === b.slug && b.statut === "active") &&
+  r.b.some((b: any) => b.slug === "maison-casa") && r.b.some((b: any) => b.slug === "tech-plus"),
+  JSON.stringify(r.b));
+ck("boutiques publiques : aucun UUID exposé",
+  r.b.every((b: any) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id)));
 
 r = await call("admin-boutiques", "POST", { ...nouvelleBoutique, nom_public: "Autre" }, a.b.token);
 ck("boutiques : slug déjà pris refusé", r.s === 409);
@@ -138,6 +177,8 @@ r = await call("admin-boutiques", "POST", { id: boutiqueId, nom_public: "Tech Pl
 const bq = mock.tables.boutiques.find((x: any) => x.id === boutiqueId);
 const org = mock.tables.organisations.find((x: any) => x.id === bq?.organisation_id);
 ck("boutiques : modification et synchronisation organisation", r.s === 200 && bq?.nom_public === "Tech Plus Dakar" && bq?.statut === "suspendue" && org?.nom === "Tech Plus Dakar" && org?.statut === "suspendu");
+r = await call("boutiques");
+ck("boutiques publiques : suspendue absente", r.s === 200 && r.b.length === 1 && r.b[0].slug === "maison-casa");
 
 r = await call("admin-comptes", "POST", { action: "creer", nom: "Awa Tech", login: "techplus", role: "staff", pin: "112233", boutique_id: boutiqueId }, a.b.token);
 ck("boutiques : compte vendeur rattaché", r.s === 200 && r.b.boutique_id === boutiqueId, JSON.stringify(r.b));
@@ -167,13 +208,35 @@ ck("catalogue vendeur : offre archivée", r.s === 201 && r.b.statut === "archive
 r = await call("vendeur-catalogue", "GET", undefined, VT);
 ck("catalogue vendeur : offres rattachées à la boutique", r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offre?.id === offreVendeurId && r.b.produits?.find((p: any) => p.id === "tomates")?.offre?.statut === "archivee");
 r = await call("catalogue");
-ck("catalogue public : offre vendeur visible", r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId && o.prix === 450));
+ck("catalogue public : offre boutique suspendue invisible",
+  r.s === 200 && !r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId));
+r = await call("catalogue?b=tech-plus");
+ck("catalogue ?b : boutique suspendue refusée", r.s === 404 && r.b.code === "boutique_introuvable", JSON.stringify(r.b));
+r = await call("catalogue?boutique=" + boutiqueId);
+ck("catalogue ?boutique refusé", r.s === 400 && r.b.code === "parametre_invalide", JSON.stringify(r.b));
+r = await call("catalogue?b=inconnue");
+ck("catalogue ?b : slug inconnu refusé", r.s === 404 && r.b.code === "boutique_introuvable");
 
 r = await call("admin-comptes", "POST", { action: "boutique", id: compteId, boutique_id: BOUTIQUE }, a.b.token);
 ck("boutiques : compte réaffecté", r.s === 200 && mock.tables.comptes.find((c: any) => c.id === compteId)?.boutique_id === BOUTIQUE);
 
 r = await call("admin-boutiques", "POST", { id: boutiqueId, statut: "active" }, a.b.token);
 ck("boutiques : réactivation", r.s === 200 && mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.statut === "active");
+r = await call("boutiques");
+ck("boutiques publiques : réactivée visible",
+  r.s === 200 && r.b.length === 2 && r.b.some((b: any) => b.id === "tech-plus" && b.id === b.slug));
+
+r = await call("catalogue?b=tech-plus");
+ck("catalogue ?b : uniquement la boutique demandée",
+  r.s === 200 && r.b.boutiques?.length === 1 && r.b.boutiques[0].slug === "tech-plus" &&
+  r.b.produits?.flatMap((p: any) => p.offres_toutes ?? []).every((o: any) => o.boutique_id === boutiqueId));
+r = await call("catalogue?b=maison-casa");
+ck("catalogue ?b : pas de fuite vers l'autre boutique",
+  r.s === 200 && r.b.boutiques?.length === 1 && r.b.boutiques[0].slug === "maison-casa" &&
+  r.b.produits?.flatMap((p: any) => p.offres_toutes ?? []).every((o: any) => o.boutique_id === BOUTIQUE));
+r = await call("catalogue");
+ck("catalogue public : offre vendeur visible après réactivation",
+  r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId && o.prix === 450));
 
 const offreTech = mock.tables.offres_boutique.find((o: any) => o.id === offreVendeurId);
 ck("marketplace multi-boutiques : offre Tech Plus prête", !!offreTech && offreTech.prix_xof === 450);
@@ -191,6 +254,59 @@ ck("marketplace multi-boutiques : un seul frais SN MARKET",
   r.s === 201 && r.b.total === offre.prix_xof + offreTech.prix_xof + 1000 &&
   parentMulti?.total_livraison_xof === 1000 && r.b.sous_commandes?.length === 2,
   JSON.stringify(r.b));
+
+// ===== annulation marketplace : libération du stock et statuts =====
+const stockAvantAnnulation = Number(offre.stock_disponible);
+const annulationPayload = {
+  ...base,
+  cle_idempotence: "cmd:test:marketplace-annulation-0001",
+  sous_commandes: [{
+    ...base.sous_commandes[0],
+    lignes: [{ offre_id: offre.id, quantite: 1, prix_attendu: offre.prix_xof }],
+    paiement: { mode: "wave", reference: "WAVE-TEST-CANCEL" },
+  }],
+};
+r = await call("commande-marketplace", "POST", annulationPayload, token);
+ck("annulation : commande créée", r.s === 201, JSON.stringify(r.b));
+const scAnnRef = r.b.sous_commandes?.[0]?.reference;
+const scAnn = mock.tables.sous_commandes.find((s: any) => s.reference === scAnnRef);
+const parentAnn = mock.tables.commandes_principales.find((c: any) => c.id === scAnn?.commande_principale_id);
+const paiementAnn = mock.tables.paiements.find((p: any) => p.sous_commande_id === scAnn?.id);
+const commissionAnn = mock.tables.commissions.find((c: any) => c.sous_commande_id === scAnn?.id);
+ck("annulation : stock réservé", !!scAnn && Number(offre.stock_disponible) === stockAvantAnnulation - 1);
+r = await call("admin-alertes", "GET", undefined, a.b.token);
+ck("alertes : nouvelle commande marketplace listée",
+  r.s === 200 && r.b.nouvelles_commandes?.some((c: any) => c.reference === scAnnRef && c.source === "marketplace" && c.boutique_id === BOUTIQUE),
+  JSON.stringify(r.b.nouvelles_commandes));
+
+r = await call("vendeur-statut", "POST", { id: scAnnRef, statut: "annulee", motif: "Test P0" }, VT);
+ck("annulation : réponse avec libérations",
+  r.s === 200 && r.b.ok === true && Array.isArray(r.b.liberations) && r.b.liberations.length === 1 && r.b.parent_statut === "annulee",
+  JSON.stringify(r.b));
+ck("annulation : stock libéré", Number(offre.stock_disponible) === stockAvantAnnulation);
+const liberation = mock.tables.stocks_mouvements.find((m: any) =>
+  m.reference_id === scAnn?.id && m.type_mouvement === "liberation");
+ck("annulation : mouvement inverse cohérent",
+  !!liberation && liberation.variation === 1 &&
+  liberation.stock_avant === stockAvantAnnulation - 1 &&
+  liberation.stock_apres === stockAvantAnnulation);
+ck("annulation : paiement et sous-commande annulés",
+  paiementAnn?.statut === "annule" && scAnn?.paiement_statut === "annule");
+ck("annulation : parent annulé", parentAnn?.statut === "annulee");
+ck("annulation : commission annulée", commissionAnn?.statut === "annulee");
+ck("annulation : journal de statut rattaché à la boutique",
+  mock.tables.journal.some((j: any) => j.action === "sous_commande.statut" && j.ressource_id === scAnn?.id && j.boutique_id === BOUTIQUE));
+ck("annulation : événement tracé avec motif",
+  mock.tables.sous_commande_evenements.some((e: any) =>
+    e.sous_commande_id === scAnn?.id && e.nouveau_statut === "annulee" && e.details?.motif === "Test P0"));
+r = await call("admin-alertes", "GET", undefined, a.b.token);
+ck("alertes : commande annulée retirée des nouvelles", r.s === 200 && !r.b.nouvelles_commandes?.some((c: any) => c.reference === scAnnRef));
+
+r = await call("vendeur-statut", "POST", { id: scAnnRef, statut: "annulee", motif: "Test P0" }, VT);
+const nbLiberations = mock.tables.stocks_mouvements.filter((m: any) =>
+  m.reference_id === scAnn?.id && m.type_mouvement === "liberation").length;
+ck("annulation : rejeu sans double libération",
+  r.s === 200 && r.b.inchange === true && nbLiberations === 1);
 
 console.log(fails ? `\n${fails} ECHEC(S)` : "\nTOUT PASSE");
 server.close();

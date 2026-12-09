@@ -2,11 +2,15 @@
 # Ces fonctions gèrent elles-mêmes l'authentification (PIN + jeton signé).
 [functions.catalogue]
 verify_jwt = false
+[functions.boutiques]
+verify_jwt = false
 [functions.commande]
 verify_jwt = false
 [functions.commande-marketplace]
 verify_jwt = false
 [functions.client-compte]
+verify_jwt = false
+[functions.client-commandes]
 verify_jwt = false
 [functions.paiement-verifier]
 verify_jwt = false

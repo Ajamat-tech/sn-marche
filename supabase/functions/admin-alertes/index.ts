@@ -36,5 +36,33 @@ Deno.serve(async (req) => {
   const ruptures = enRupture
     .filter((o) => { if (vues.has(o.produit_id)) return false; vues.add(o.produit_id); return true; })
     .map((o) => ({ id: o.produit_id, name: noms.get(o.produit_id) ?? o.produit_id, depuis: o.updated_at ?? null, boutique_id: o.boutique_id }));
-  return json({ connexions_echouees: connexions, ruptures });
+
+  const [{ data: scs }, { data: legacy }] = await Promise.all([
+    db.from("sous_commandes")
+      .select("id,reference,boutique_id,statut,created_at")
+      .in("statut", ["nouvelle", "acceptee"])
+      .order("created_at", { ascending: true }).limit(100),
+    db.from("commandes")
+      .select("id,boutique_id,statut,created_at")
+      .eq("statut", "nouvelle")
+      .order("created_at", { ascending: true }).limit(100),
+  ]);
+  const maintenant = Date.now();
+  const age = (date: unknown) => {
+    const t = new Date(String(date ?? "")).getTime();
+    return Number.isFinite(t) ? Math.max(0, Math.round((maintenant - t) / 60000)) : 0;
+  };
+  // deno-lint-ignore no-explicit-any
+  const nouvelles = [
+    ...((scs ?? []) as any[]).map((sc) => ({
+      source: "marketplace", reference: sc.reference, boutique_id: sc.boutique_id,
+      statut: sc.statut, depuis: sc.created_at, age_minutes: age(sc.created_at),
+    })),
+    ...((legacy ?? []) as any[]).map((c) => ({
+      source: "legacy", reference: c.id, boutique_id: c.boutique_id ?? null,
+      statut: c.statut, depuis: c.created_at, age_minutes: age(c.created_at),
+    })),
+  ].sort((a, b) => String(a.depuis).localeCompare(String(b.depuis))).slice(0, 100);
+
+  return json({ connexions_echouees: connexions, ruptures, nouvelles_commandes: nouvelles });
 });
