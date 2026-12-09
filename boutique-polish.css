@@ -1,0 +1,174 @@
+/* SN Market - finitions de la page boutique (boutique.html). À charger APRÈS style.css. */
+
+/* Bandes qui défilent à l'horizontale (onglets de boutiques, filtres de catégories) :
+   plus de barre grise de progression ; un fondu sur les bords indique qu'on peut glisser. */
+.defile-x {
+  display: flex; flex-wrap: nowrap; gap: 10px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -ms-overflow-style: none;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  padding: 4px 16px 8px; margin: 0 -16px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+}
+.defile-x::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.defile-x > * { flex: 0 0 auto; scroll-snap-align: start; white-space: nowrap; }
+
+/* Le bouton panier flottant ne doit plus masquer les prix : marge basse sous la liste de produits. */
+.avec-panier-flottant { padding-bottom: 104px; }
+.menu.avec-panier-flottant:empty { display: none; }
+
+/* Les vignettes sans photo n'affichent plus de bande grise en bas. */
+.produit-vide, .carte-sans-photo { background: var(--creme, #FDF2D4); }
+.produit-vide::after, .carte-sans-photo::after { content: none !important; }
+
+@media (prefers-reduced-motion: reduce) { .defile-x { scroll-behavior: auto; } }
+
+/* ===== Adaptations au balisage live ===== */
+
+/* En-tête : retour aux boutiques sur la ligne du logo. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  flex: 0 0 auto;
+  padding: 0.35em 0.6em;
+  border-radius: 999px;
+  background: rgba(255, 120, 0, 0.12);
+  color: #4A1700;
+  font-size: 0.9em;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.back-link:hover { background: rgba(255, 120, 0, 0.22); }
+
+/* Les deux bandes défilantes sont des blocs pleine largeur : pas de marge négative. */
+#shopPicker.defile-x,
+#filters.defile-x {
+  max-width: 1100px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 6px 16px 8px;
+  scrollbar-width: none;
+}
+#shopPicker.defile-x { margin-top: 0; margin-bottom: 0; }
+#filters.defile-x { justify-content: flex-start; gap: 10px; margin-top: 0.4em; margin-bottom: 0.8em; }
+#filters.defile-x button { margin: 0; }
+
+/* Onglet actif : point vert (boutique ouverte) ou gris (fermée). */
+.shop-chip.selected { position: relative; }
+.shop-chip.selected::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: #1f9d55;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+.shop-chip.selected.fermee::after { background: #a5a5a5; }
+
+/* La carte d'identité de la boutique devient une ligne discrète sous les onglets. */
+.shop-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  max-width: none;
+  margin: 0.3em 0 0;
+  padding: 0 0.9em;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #7A5A44;
+  font-size: 0.82em;
+  line-height: 1.35;
+  text-align: center;
+}
+.shop-info img,
+.shop-info > i,
+.shop-info .si-nom,
+.shop-info .si-badge { display: none; }
+.shop-info .si-texte { flex-direction: row; align-items: center; gap: 0.4em; }
+.shop-info .si-meta { font-size: 1em; color: #7A5A44; }
+
+/* Bandeau d'accueil : l'image de légumes reste réservée à l'alimentation. */
+.hero-shop-name { display: none; }
+body.boutique-non-alimentation .hero {
+  background: linear-gradient(135deg, #FFE8C2 0%, #FFC978 100%);
+  color: #4A1700;
+}
+body.boutique-non-alimentation .hero::before { background: transparent; }
+body.boutique-non-alimentation .hero #welcome,
+body.boutique-non-alimentation .hero .hero-signature { display: none; }
+body.boutique-non-alimentation .hero .hero-shop-name {
+  display: block;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+@media (max-width: 480px) {
+  body.boutique-non-alimentation .hero .hero-shop-name { font-size: 1.35em; }
+}
+
+/* Vignettes sans photo : fond crème et icône panier orange pâle. */
+.item.carte-sans-photo { position: relative; }
+.item.carte-sans-photo::before {
+  content: "\f291";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  border-radius: 10px;
+  background: #FDF2D4;
+  color: #F0B36B;
+  font-size: 2.2em;
+  line-height: 1;
+}
+
+/* Le nom de la boutique n'est pas répété sur chaque carte. */
+.item .item-store { display: none; }
+
+/* Produit indisponible : badge discret à la place du grand bouton. */
+.item.out .btn-rupture {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 0.35em;
+  padding: 0.15em 0.55em;
+  border: 1px solid rgba(179, 38, 30, 0.35);
+  border-radius: 999px;
+  background: transparent !important;
+  color: #b3261e !important;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: default !important;
+}
+
+/* Téléphone : en-tête sur une ligne, bandeau plus court, pas de panier sur les prix. */
+@media (max-width: 480px) {
+  header {
+    flex-wrap: nowrap;
+    gap: 0.4em;
+    padding: 0.5em 0.55em;
+  }
+  .brand-logo { height: 28px; max-width: 92px; }
+  .back-link { font-size: 0.78em; padding: 0.3em 0.45em; }
+  .account-link { margin-left: auto; font-size: 0.78em; padding: 0.3em 0.5em; }
+  .track-link { margin-left: 0; font-size: 0.78em; }
+  .hero {
+    min-height: 196px;
+    padding: 68px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .item.carte-sans-photo::before { height: 100px; }
+  .avec-panier-flottant { padding-bottom: 96px; }
+}

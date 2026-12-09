@@ -10,6 +10,7 @@
   <title>SN Market</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="boutique-polish.css" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,25 +22,26 @@
   <!-- HEADER -->
   <div id="shopClosed" class="shop-closed hidden" role="status"></div>
   <header>
+    <a href="index.html" class="back-link"><i class="fa-solid fa-chevron-left"></i> Boutiques</a>
     <img class="brand-logo" src="images/brand/sn-market-logo.svg" alt="SN MARKET" />
     <button type="button" class="account-link" id="accountBtn" aria-haspopup="dialog">
       <i class="fa-regular fa-user"></i> <span id="accountLabel">Compte</span>
     </button>
     <a href="suivi.html" class="track-link"><i class="fa-solid fa-location-crosshairs"></i> Suivi</a>
-    <a href="index.html" class="track-link"><i class="fa-solid fa-store"></i> Toutes les boutiques</a>
   </header>
 
   <!-- HERO BIENVENUE -->
   <section class="hero">
     <div id="welcome" aria-live="polite">Bienvenue sur SN MARKET !</div>
     <p class="hero-signature">Votre marché, toutes vos envies.</p>
+    <div id="heroShopName" class="hero-shop-name"></div>
   </section>
+
+  <!-- BOUTIQUES -->
+  <div class="shop-picker defile-x" id="shopPicker" aria-label="Choisir une boutique" hidden></div>
 
   <!-- IDENTITE DE LA BOUTIQUE CHOISIE -->
   <div class="shop-info" id="shopInfo" hidden></div>
-
-  <!-- BOUTIQUES -->
-  <div class="shop-picker" id="shopPicker" aria-label="Choisir une boutique" hidden></div>
 
   <!-- RECHERCHE -->
   <div class="search-wrap">
@@ -48,7 +50,7 @@
   </div>
 
   <!-- FILTRES CATEGORIES -->
-  <div class="filters" id="filters"></div>
+  <div class="filters defile-x" id="filters"></div>
 
   <!-- BOUTON PACK LIBRE -->
   <div style="text-align:center">
@@ -56,8 +58,8 @@
   </div>
 
   <!-- PACKS & PRODUITS -->
-  <section class="menu" id="packs"></section>
-  <section class="menu" id="menu"></section>
+  <section class="menu avec-panier-flottant" id="packs"></section>
+  <section class="menu avec-panier-flottant" id="menu"></section>
 
   <!-- PANIER -->
   <aside id="cart" aria-label="Panier">

@@ -59,17 +59,28 @@ function renderShopInfo() {
   if (!bq) {
     el.hidden = true;
     el.innerHTML = "";
+    document.body.classList.remove("boutique-alimentation", "boutique-non-alimentation");
+    const heroNomVide = document.getElementById("heroShopName");
+    if (heroNomVide) heroNomVide.textContent = "";
     return;
   }
   const logo = logoBoutique(bq);
   const ouvert = bq.ouvert_maintenant !== false;
   const nom = bq.nom_public || bq.nom || "Boutique";
+  const alimentation = Array.isArray(bq.categories) && bq.categories.includes("alimentation");
   document.title = `${nom} - SN Market`;
+  document.body.classList.toggle("boutique-alimentation", alimentation);
+  document.body.classList.toggle("boutique-non-alimentation", !alimentation);
+  const heroNom = document.getElementById("heroShopName");
+  if (heroNom) heroNom.textContent = nom;
+  const infos = [];
+  if (bq.quartier) infos.push(bq.quartier);
+  if (bq.horaire_debut && bq.horaire_fin) infos.push(`${bq.horaire_debut} – ${bq.horaire_fin}`);
   el.innerHTML = (logo
     ? `<img src="${escapeHtml(logo)}" alt="">`
     : '<i class="fa-solid fa-store" aria-hidden="true"></i>') +
     `<div class="si-texte"><span class="si-nom">${escapeHtml(nom)}</span>` +
-    (bq.quartier ? `<span class="si-meta">${escapeHtml(bq.quartier)}</span>` : "") +
+    (infos.length ? `<span class="si-meta">${escapeHtml(infos.join(" · "))}</span>` : "") +
     `</div><span class="si-badge${ouvert ? "" : " ferme"}">${ouvert ? "Ouvert" : "Fermé"}</span>`;
   el.hidden = false;
 }
@@ -351,7 +362,7 @@ function renderShopPicker() {
       : `<i class="fa-solid fa-store"></i>`;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "shop-chip" + (bq.id === boutiqueSelectionneeId ? " selected" : "");
+    btn.className = "shop-chip" + (bq.id === boutiqueSelectionneeId ? " selected" : "") + (bq.ouvert_maintenant === false ? " fermee" : "");
     btn.setAttribute("aria-pressed", bq.id === boutiqueSelectionneeId ? "true" : "false");
     btn.innerHTML = `${identite}<span>${escapeHtml(bq.nom_public)}</span>` +
       (bq.ouvert_maintenant === false ? "<small>Fermée</small>" : "");
@@ -810,6 +821,13 @@ function updateDeliveryFee(zone = null) {
 }
 
 // === AFFICHAGE DES PRODUITS ===
+const IMAGES_PACK_GENERIQUES = new Set(["mafe.webp", "domoda1.webp", "yassa1.webp", "thieboudienne1.webp"]);
+
+function imagePackGenerique(img) {
+  const nom = String(img || "").split("/").pop().toLowerCase();
+  return IMAGES_PACK_GENERIQUES.has(nom);
+}
+
 function renderProduits(list) {
   const container = document.getElementById("menu");
   if (!container) return;
@@ -825,12 +843,12 @@ function renderProduits(list) {
   list.forEach(p => {
     const isFav = favoris.includes(p.name);
     const div = document.createElement("div");
-    div.className = "item" + (p.disponible === false ? " out" : "");
+    div.className = "item" + (p.img ? "" : " carte-sans-photo") + (p.disponible === false ? " out" : "");
     const bouton = p.disponible === false
       ? `<button type="button" class="btn-rupture" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
       : `<button data-add="${escapeHtml(p.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter</button>`;
     div.innerHTML = `
-      <img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
+      ${p.img ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.onerror=null;this.closest('.item').classList.add('carte-sans-photo');this.remove()">` : ""}
       <span class="category-badge" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span>
       <h3>${escapeHtml(p.name)}</h3>
       ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
@@ -852,13 +870,14 @@ function renderPacks() {
   
   const bq = boutiqueSelectionnee();
   packs.forEach(pack => {
+    const photoPack = pack.img && !imagePackGenerique(pack.img) ? pack.img : "";
     const div = document.createElement("div");
-    div.className = "item pack-card" + (pack.disponible === false ? " out" : "");
+    div.className = "item pack-card" + (photoPack ? "" : " carte-sans-photo") + (pack.disponible === false ? " out" : "");
     const bouton = pack.disponible === false
       ? `<button type="button" class="btn-rupture" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
       : `<button data-add="${escapeHtml(pack.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter au panier</button>`;
     div.innerHTML = `
-      <img src="${escapeHtml(pack.img)}" alt="${escapeHtml(pack.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.png'">
+      ${photoPack ? `<img src="${escapeHtml(photoPack)}" alt="${escapeHtml(pack.name)}" loading="lazy" onerror="this.onerror=null;this.closest('.item').classList.add('carte-sans-photo');this.remove()">` : ""}
       <h3>${escapeHtml(pack.name)}</h3>
       ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
       <p class="price">${pack.price} FCFA</p>

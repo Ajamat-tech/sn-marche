@@ -1,10 +1,11 @@
-const cacheName = "sn-marche-cache-v34";
+const cacheName = "sn-marche-cache-v35";
 const assets = [
   "./",
   "./index.html",
   "./boutique.html",
   "./offline.html",
   "./style.css",
+  "./boutique-polish.css",
   "./accueil.css",
   "./main.js",
   "./accueil.js",
@@ -41,7 +42,12 @@ const assets = [
   "./images/accueil/affiche-ventes-flash.webp",
   "./images/accueil/banniere-hero-dakar.webp",
   "./images/accueil/banniere-livraison.webp",
-  "./images/accueil/banniere-vitrine.webp"
+  "./images/accueil/banniere-vitrine.webp",
+  "./images/accueil/cat-mode.webp",
+  "./images/accueil/cat-tech.webp",
+  "./images/accueil/cat-electromenager.webp",
+  "./images/accueil/cat-beaute.webp",
+  "./images/accueil/cat-alimentation.webp"
 ];
 
 self.addEventListener("install", event => {
