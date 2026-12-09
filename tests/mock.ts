@@ -4,6 +4,8 @@ const boutique = () => ({
   id: BOUTIQUE_ID,
   slug: "maison-casa",
   nom_public: "Maison Casa",
+  logo_path: "images/boutiques/maison-casa.webp",
+  categories: ["alimentation"],
   quartier: "Sicap",
   whatsapp: "221781234567",
   wave_link: "https://pay.wave.com/m/maison-casa",

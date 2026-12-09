@@ -128,6 +128,12 @@ ck("boutiques : slug déjà pris refusé", r.s === 409);
 r = await call("admin-boutiques", "POST", { ...nouvelleBoutique, slug: "statut-invalide", statut: "inconnu" }, a.b.token);
 ck("boutiques : statut invalide refusé", r.s === 400);
 
+r = await call("admin-boutiques", "POST", { id: boutiqueId, categories: ["tech", "inconnue"] }, a.b.token);
+ck("boutiques : catégories invalides refusées", r.s === 400);
+
+r = await call("admin-boutiques", "POST", { id: boutiqueId, categories: ["tech", "electromenager"] }, a.b.token);
+ck("boutiques : catégories enregistrées", r.s === 200 && JSON.stringify(mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.categories) === '["tech","electromenager"]');
+
 r = await call("admin-boutiques", "POST", { id: boutiqueId, nom_public: "Tech Plus Dakar", statut: "suspendue" }, a.b.token);
 const bq = mock.tables.boutiques.find((x: any) => x.id === boutiqueId);
 const org = mock.tables.organisations.find((x: any) => x.id === bq?.organisation_id);
@@ -181,7 +187,7 @@ const multi = {
 };
 r = await call("commande-marketplace", "POST", multi, token);
 const parentMulti = mock.tables.commandes_principales.find((c: any) => c.reference === r.b?.reference);
-ck("marketplace multi-boutiques : un seul frais Sen Marché",
+ck("marketplace multi-boutiques : un seul frais SN MARKET",
   r.s === 201 && r.b.total === offre.prix_xof + offreTech.prix_xof + 1000 &&
   parentMulti?.total_livraison_xof === 1000 && r.b.sous_commandes?.length === 2,
   JSON.stringify(r.b));

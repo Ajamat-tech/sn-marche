@@ -10,6 +10,9 @@ let deliveryFee = DELIVERY_FEES["Zone A"];
 // Boutiques marketplace actives et boutique actuellement parcourue.
 let boutiquesMarketplace = [];
 let boutiqueSelectionneeId = null;
+const SHOP_STORAGE_KEY = "sn_boutique_slug";
+let boutiqueSlugDemandee = "";
+try { boutiqueSlugDemandee = new URLSearchParams(location.search).get("b") || ""; } catch (e) { /* ignoré */ }
 let catalogueComplet = { produits: [], packs: [] };
 const SESSION_KEY = "client_session";
 let sessionClient = null;
@@ -27,12 +30,56 @@ function escapeHtml(value) {
   }[c]));
 }
 
+function logoBoutique(bq) {
+  const chemin = bq && typeof bq.logo_path === "string" ? bq.logo_path.trim() : "";
+  return /^(images\/|https:\/\/)/.test(chemin) ? chemin : "";
+}
+
+function memoriserBoutique(bq) {
+  if (!bq) return;
+  boutiqueSlugDemandee = bq.slug || bq.id || "";
+  try {
+    if (boutiqueSlugDemandee) localStorage.setItem(SHOP_STORAGE_KEY, boutiqueSlugDemandee);
+  } catch (e) { /* ignoré */ }
+  try {
+    if (boutiqueSlugDemandee) {
+      const url = new URL(location.href);
+      if (url.searchParams.get("b") !== boutiqueSlugDemandee) {
+        url.searchParams.set("b", boutiqueSlugDemandee);
+        history.replaceState(null, "", url);
+      }
+    }
+  } catch (e) { /* ignoré */ }
+}
+
+function renderShopInfo() {
+  const el = document.getElementById("shopInfo");
+  if (!el) return;
+  const bq = boutiqueSelectionnee();
+  if (!bq) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  const logo = logoBoutique(bq);
+  const ouvert = bq.ouvert_maintenant !== false;
+  const nom = bq.nom_public || bq.nom || "Boutique";
+  document.title = `${nom} - SN Market`;
+  el.innerHTML = (logo
+    ? `<img src="${escapeHtml(logo)}" alt="">`
+    : '<i class="fa-solid fa-store" aria-hidden="true"></i>') +
+    `<div class="si-texte"><span class="si-nom">${escapeHtml(nom)}</span>` +
+    (bq.quartier ? `<span class="si-meta">${escapeHtml(bq.quartier)}</span>` : "") +
+    `</div><span class="si-badge${ouvert ? "" : " ferme"}">${ouvert ? "Ouvert" : "Fermé"}</span>`;
+  el.hidden = false;
+}
+
 // === MESSAGE BIENVENUE DÉFILANT ===
 function showWelcomeLoop() {
   const slogans = [
     "Vos courses sans stress !",
     "Livraison rapide à Dakar !",
-    "Composez votre panier Sen Marché !",
+    "Composez votre panier !",
     "Des produits frais du marché !",
     "Commandez et détendez-vous."
   ];
@@ -292,16 +339,21 @@ function renderShopPicker() {
   const el = document.getElementById("shopPicker");
   if (!el) return;
   el.innerHTML = "";
-  if (boutiquesMarketplace.length <= 1) {
+  if (!boutiquesMarketplace.length) {
     el.hidden = true;
     return;
   }
   el.hidden = false;
   boutiquesMarketplace.forEach(bq => {
+    const logo = logoBoutique(bq);
+    const identite = logo
+      ? `<img src="${escapeHtml(logo)}" alt="" loading="lazy" onerror="this.replaceWith(document.createElement('i')).className='fa-solid fa-store'">`
+      : `<i class="fa-solid fa-store"></i>`;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "shop-chip" + (bq.id === boutiqueSelectionneeId ? " selected" : "");
-    btn.innerHTML = `<i class="fa-solid fa-store"></i><span>${escapeHtml(bq.nom_public)}</span>` +
+    btn.setAttribute("aria-pressed", bq.id === boutiqueSelectionneeId ? "true" : "false");
+    btn.innerHTML = `${identite}<span>${escapeHtml(bq.nom_public)}</span>` +
       (bq.ouvert_maintenant === false ? "<small>Fermée</small>" : "");
     btn.onclick = () => selectionnerBoutique(bq.id);
     el.appendChild(btn);
@@ -311,6 +363,7 @@ function renderShopPicker() {
 function selectionnerBoutique(id) {
   if (!boutiqueParId(id) || id === boutiqueSelectionneeId) return;
   boutiqueSelectionneeId = id;
+  memoriserBoutique(boutiqueParId(id));
   appliquerFiltreBoutique();
   rafraichirCatalogue();
 }
@@ -321,10 +374,22 @@ function appliquerCatalogue(data) {
     ? data.boutiques.filter(b => b && b.id && b.statut === "active")
     : [];
   boutiquesMarketplace = boutiques;
-  if (!boutiqueSelectionneeId || !boutiqueParId(boutiqueSelectionneeId)) {
+  const demandee = boutiques.find(b => b && (
+    (b.slug && String(b.slug) === String(boutiqueSlugDemandee)) ||
+    (b.id && String(b.id) === String(boutiqueSlugDemandee))
+  ));
+  if (boutiqueSlugDemandee && !demandee) {
+    try { localStorage.removeItem(SHOP_STORAGE_KEY); } catch (e) { /* ignoré */ }
+    location.replace("index.html");
+    return;
+  }
+  if (demandee) {
+    boutiqueSelectionneeId = demandee.id;
+  } else if (!boutiqueSelectionneeId || !boutiqueParId(boutiqueSelectionneeId)) {
     const principale = boutiques.find(b => b.est_boutique_proprietaire) || boutiques[0];
     boutiqueSelectionneeId = principale ? principale.id : null;
   }
+  memoriserBoutique(boutiqueParId(boutiqueSelectionneeId));
   if (data.boutique && typeof data.boutique === "object") {
     boutique = { ...data.boutique };
   }
@@ -347,6 +412,7 @@ function appliquerCatalogue(data) {
 function rafraichirCatalogue() {
   appliquerBoutique();
   renderShopPicker();
+  renderShopInfo();
   renderFilters(produits);
   renderProduits(produits);
   renderPacks();
@@ -442,7 +508,7 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
     return;
   }
   if (bq && (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme"))) {
-    showToast(`${bq.nom_public} n'accepte pas la livraison Sen Marché`, "error");
+    showToast(`${bq.nom_public} n'accepte pas la livraison SN MARKET`, "error");
     return;
   }
   const fiche = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
@@ -736,7 +802,7 @@ function updateDeliveryFee(zone = null) {
   }
   
   deliveryFee = fee;
-  feeEl.textContent = `Livraison Sen Marché : ${fee} FCFA`;
+  feeEl.textContent = `Livraison SN MARKET : ${fee} FCFA`;
   const grandEl = document.getElementById("grand-total");
   const cartTotal = calculerTotal();
   if (grandEl) grandEl.textContent = `${cartTotal > 0 ? cartTotal + fee : 0} FCFA`;
@@ -1341,7 +1407,7 @@ function verifierBoutiquesPanier(heure) {
       return false;
     }
     if (!Array.isArray(bq.modes_livraison) || !bq.modes_livraison.includes("plateforme")) {
-      showToast(`${bq.nom_public} n'accepte pas la livraison Sen Marché`, "error");
+      showToast(`${bq.nom_public} n'accepte pas la livraison SN MARKET`, "error");
       return false;
     }
     if (heure && bq.horaire_debut && bq.horaire_fin && (heure < bq.horaire_debut || heure > bq.horaire_fin)) {
@@ -1415,7 +1481,7 @@ async function envoyerCommandeMarketplace(payload, jeton = null) {
 
 function construireMessageMarketplace(commande) {
   const date = new Date(commande.date).toLocaleDateString("fr-FR");
-  return `*NOUVELLE COMMANDE MARKETPLACE - Sen Marché*\n\n` +
+  return `*NOUVELLE COMMANDE MARKETPLACE - SN MARKET*\n\n` +
     `*Commande n° :* ${commande.id}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${commande.nom}\n` +
@@ -1425,7 +1491,7 @@ function construireMessageMarketplace(commande) {
     `*Contenu de la commande :*\n` +
     commande.panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${commande.sousTotal} FCFA` +
-    `\n*Livraison Sen Marché :* ${commande.fraisLivraison} FCFA` +
+    `\n*Livraison SN MARKET :* ${commande.fraisLivraison} FCFA` +
     `\n*TOTAL :* ${commande.total} FCFA` +
     (commande.paiement ? `\n*Paiement :* ${commande.paiement.mode}, référence ${commande.paiement.ref}` : "");
 }
@@ -1525,7 +1591,7 @@ async function handleOrderSubmit(e) {
   }
 
   // Construction du message WhatsApp
-  const message = `*NOUVELLE COMMANDE - Sen Marché*\n\n` +
+  const message = `*NOUVELLE COMMANDE - SN MARKET*\n\n` +
     `*Commande n° :* ${numero}\n` +
     `*Date :* ${date}\n` +
     `*Client :* ${nom}\n` +
@@ -1535,7 +1601,7 @@ async function handleOrderSubmit(e) {
     `*Contenu de la commande :*\n` +
     panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
     `\n\n*Sous-total :* ${sousTotal} FCFA` +
-    `\n*Livraison Sen Marché :* ${fraisLivraison} FCFA` +
+    `\n*Livraison SN MARKET :* ${fraisLivraison} FCFA` +
     `\n*TOTAL :* ${total} FCFA` +
     (paiementValide ? `\n*Paiement :* Wave, référence ${paiementValide.ref} (${paiementValide.montant} FCFA)` : "");
 
@@ -1777,7 +1843,22 @@ function confirmerPaiementWave() {
 
 // === INITIALISATION ===
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("Sen Marché initialisé");
+  console.log("SN MARKET initialisé");
+
+  if (!boutiqueSlugDemandee) {
+    try { boutiqueSlugDemandee = localStorage.getItem(SHOP_STORAGE_KEY) || ""; } catch (e) { /* ignoré */ }
+  }
+  if (!boutiqueSlugDemandee) {
+    location.replace("index.html");
+    return;
+  }
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.get("b") !== boutiqueSlugDemandee) {
+      url.searchParams.set("b", boutiqueSlugDemandee);
+      history.replaceState(null, "", url);
+    }
+  } catch (e) { /* ignoré */ }
 
   sessionClient = lireSessionClient();
   updateAccountUI();
