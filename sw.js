@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v33";
+const cacheName = "sn-marche-cache-v34";
 const assets = [
   "./",
   "./index.html",
@@ -49,7 +49,7 @@ self.addEventListener("install", event => {
     caches.open(cacheName).then(cache =>
       Promise.all(
         assets.map(url =>
-          cache.add(url).catch(error => console.warn(`Cache ignoré pour ${url}:`, error))
+          cache.add(new Request(url, { cache: "reload" })).catch(error => console.warn(`Cache ignoré pour ${url}:`, error))
         )
       )
     )
@@ -92,7 +92,7 @@ self.addEventListener("fetch", event => {
 
   if (isNavigation) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
@@ -109,7 +109,7 @@ self.addEventListener("fetch", event => {
 
   event.respondWith(
     caches.match(request).then(cached => {
-      const network = fetch(request)
+      const network = fetch(request, { cache: "no-cache" })
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
