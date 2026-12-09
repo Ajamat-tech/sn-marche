@@ -1,17 +1,25 @@
-const cacheName = "sn-marche-cache-v32";
+const cacheName = "sn-marche-cache-v33";
 const assets = [
   "./",
   "./index.html",
+  "./boutique.html",
   "./offline.html",
   "./style.css",
+  "./accueil.css",
   "./main.js",
+  "./accueil.js",
+  "./accueil-photos.js",
   "./config.js",
   "./suivi.html",
   "./manifest.json",
   "./logo.webp",
   "./logo.png",
+  "./images/favicon.png",
   "./images/brand/sn-market-logo.svg",
+  "./images/brand/sn-market-logo-sombre.svg",
   "./images/boutiques/maison-casa.png",
+  "./images/boutiques/maison-casa.webp",
+  "./icons/apple-touch-icon.png",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -19,7 +27,21 @@ const assets = [
   "./images/orange-money.png",
   "./images/wave-logo.png",
   "./images/qr-orange-money.png",
-  "./images/placeholder.png"
+  "./images/placeholder.png",
+  "./images/accueil/affiche-beaute.webp",
+  "./images/accueil/affiche-high-tech.webp",
+  "./images/accueil/affiche-lancement-dakar.webp",
+  "./images/accueil/affiche-mode-wax.webp",
+  "./images/accueil/affiche-multi-categories.webp",
+  "./images/accueil/affiche-partenaire-commander.webp",
+  "./images/accueil/affiche-partenaire-pack.webp",
+  "./images/accueil/affiche-pop-geometrique.webp",
+  "./images/accueil/affiche-sombre-premium.webp",
+  "./images/accueil/affiche-vendez.webp",
+  "./images/accueil/affiche-ventes-flash.webp",
+  "./images/accueil/banniere-hero-dakar.webp",
+  "./images/accueil/banniere-livraison.webp",
+  "./images/accueil/banniere-vitrine.webp"
 ];
 
 self.addEventListener("install", event => {

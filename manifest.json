@@ -1,13 +1,13 @@
 {
-  "name": "SN MARKET",
-  "short_name": "SN MARKET",
+  "name": "SN Market",
+  "short_name": "SN Market",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FDF2D4",
   "theme_color": "#FF7800",
   "orientation": "portrait-primary",
   "scope": "./",
-  "description": "Votre marché, toutes vos envies. Marketplace multiservices et multiboutiques au Sénégal.",
+  "description": "Toutes les boutiques, un seul marché.",
   "icons": [
     {
       "src": "icons/icon-192.png",
