@@ -11,6 +11,7 @@ const STATUTS = ["brouillon", "en_attente", "active", "suspendue", "refusee", "a
 const PLANS = ["starter", "business", "premium"];
 const MODES = ["plateforme", "boutique"];
 const MODES_DEFAUT = ["plateforme"];
+const CATEGORIES = ["mode", "tech", "electromenager", "beaute", "alimentation"];
 
 const txt = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const slugifier = (s: string): string =>
@@ -89,6 +90,12 @@ Deno.serve(async (req) => {
     return json({ error: "La livraison SN MARKET est obligatoire pour toutes les boutiques" }, 400);
   }
 
+  const categoriesBrutes = champ("categories", actuelle?.categories ?? []);
+  if (!Array.isArray(categoriesBrutes) || categoriesBrutes.some((c: unknown) => !CATEGORIES.includes(c as string))) {
+    return json({ error: "Catégories invalides" }, 400);
+  }
+  const categories = [...new Set(categoriesBrutes as string[])];
+
   const fraisA = champ("frais_zone_a", actuelle?.frais_zone_a ?? 1000);
   const fraisB = champ("frais_zone_b", actuelle?.frais_zone_b ?? 1500);
   const fraisOk = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 50000;
@@ -121,6 +128,7 @@ Deno.serve(async (req) => {
     adresse: txt(champ("adresse", actuelle?.adresse ?? ""), 200) || null,
     ville: txt(champ("ville", actuelle?.ville ?? ""), 80) || null,
     quartier: txt(champ("quartier", actuelle?.quartier ?? ""), 80) || null,
+    categories,
     whatsapp, wave_link: waveLink, om_numero: omNumero,
     statut, plan_code: planCode,
     modes_livraison: modes,

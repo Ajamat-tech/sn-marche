@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
-  <link rel="icon" href="logo.png" />
+  <link rel="icon" href="images/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <style>
@@ -240,6 +240,8 @@
           <label class="f" for="bActivite">Type d'activité</label>
           <input class="inp" id="bActivite" maxlength="60" list="activites" placeholder="Alimentaire, téléphonie, électroménager..." />
           <datalist id="activites"><option value="Alimentaire"></option><option value="Téléphonie"></option><option value="Électroménager"></option><option value="Mode"></option><option value="Beauté"></option><option value="Maison"></option><option value="Autre"></option></datalist>
+          <label class="f">Catégories de l'accueil</label>
+          <div class="days" id="bCategories"><label><input type="checkbox" value="alimentation" /> Alimentation</label><label><input type="checkbox" value="mode" /> Mode</label><label><input type="checkbox" value="tech" /> High-tech</label><label><input type="checkbox" value="electromenager" /> Électroménager</label><label><input type="checkbox" value="beaute" /> Beauté</label></div>
           <label class="f" for="bDescription">Présentation</label>
           <textarea class="inp" id="bDescription" maxlength="500" rows="3" placeholder="Ce que propose la boutique"></textarea>
           <div class="two">
@@ -762,6 +764,8 @@ function ouvrirBoutiqueForm(id = null) {
   $("bNom").value = b?.nom_public || "";
   $("bSlug").value = b?.slug || "";
   $("bActivite").value = b?.activite || "";
+  const categories = Array.isArray(b?.categories) ? b.categories : [];
+  $("bCategories").querySelectorAll("input").forEach(i => { i.checked = categories.includes(i.value); });
   $("bDescription").value = b?.description || "";
   $("bTelephone").value = b?.telephone_public || "";
   $("bWhatsapp").value = b?.whatsapp || "";
@@ -803,6 +807,7 @@ async function enregistrerBoutique(e) {
     nom_public: $("bNom").value.trim(),
     slug: $("bSlug").value.trim(),
     activite: $("bActivite").value.trim(),
+    categories: [...$("bCategories").querySelectorAll("input:checked")].map(i => i.value),
     description: $("bDescription").value.trim(),
     telephone_public: $("bTelephone").value.trim(),
     whatsapp: $("bWhatsapp").value.trim(),

@@ -28,6 +28,7 @@ if (process.env.DEMO_MULTI === "1") {
     slug: "tech-plus-demo",
     nom_public: "Tech Plus Démo",
     logo_path: null,
+    categories: ["tech", "electromenager"],
     est_boutique_proprietaire: false,
     quartier: "Plateau",
     modes_livraison: ["plateforme"],
