@@ -2,266 +2,120 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="SN MARKET – Votre marché, toutes vos envies. Marketplace multiservices et multiboutiques au Sénégal." />
-  <meta name="application-name" content="SN MARKET" />
-  <meta name="apple-mobile-web-app-title" content="SN MARKET" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SN Market - Toutes les boutiques, un seul marché</title>
+  <meta name="description" content="SN Market réunit les boutiques du Sénégal : mode, téléphones, beauté, électroménager, alimentation. Livraison partout au Sénégal." />
   <meta name="theme-color" content="#FF7800" />
-  <title>SN MARKET – Votre marché, toutes vos envies</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" />
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="accueil.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
-  <link rel="icon" href="logo.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+  <link rel="icon" href="images/favicon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 </head>
 <body>
-  <!-- HEADER -->
-  <div id="shopClosed" class="shop-closed hidden" role="status"></div>
-  <header>
-    <img class="brand-logo" src="images/brand/sn-market-logo.svg" alt="SN MARKET" />
-    <button type="button" class="account-link" id="accountBtn" aria-haspopup="dialog">
-      <i class="fa-regular fa-user"></i> <span id="accountLabel">Compte</span>
-    </button>
-    <a href="suivi.html" class="track-link"><i class="fa-solid fa-location-crosshairs"></i> Suivi</a>
+  <header class="top">
+    <a href="index.html" class="brand" aria-label="SN Market, accueil"><img src="images/brand/sn-market-logo.svg" alt="SN Market" width="373" height="165" /></a>
+    <nav class="top-nav" aria-label="Navigation principale">
+      <a href="suivi.html" aria-label="Suivre une commande"><i class="fa-solid fa-location-crosshairs"></i> <span class="lbl">Suivre une commande</span></a>
+      <a href="#boutiques" aria-label="Voir les boutiques"><i class="fa-solid fa-store"></i> <span class="lbl">Boutiques</span></a>
+    </nav>
   </header>
 
-  <!-- HERO BIENVENUE -->
-  <section class="hero">
-    <div id="welcome" aria-live="polite">Bienvenue sur SN MARKET !</div>
-    <p class="hero-signature">Votre marché, toutes vos envies.</p>
-  </section>
-
-  <!-- BOUTIQUES -->
-  <div class="shop-picker" id="shopPicker" aria-label="Choisir une boutique" hidden></div>
-
-  <!-- RECHERCHE -->
-  <div class="search-wrap">
-    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-    <input type="search" id="searchBar" placeholder="Rechercher un produit..." aria-label="Rechercher un produit" />
-  </div>
-
-  <!-- FILTRES CATEGORIES -->
-  <div class="filters" id="filters"></div>
-
-  <!-- BOUTON PACK LIBRE -->
-  <div style="text-align:center">
-    <button class="custom-pack-btn" onclick="ouvrirPackLibre()"><i class="fa-solid fa-gift"></i> Créer mon pack libre</button>
-  </div>
-
-  <!-- PACKS & PRODUITS -->
-  <section class="menu" id="packs"></section>
-  <section class="menu" id="menu"></section>
-
-  <!-- PANIER -->
-  <aside id="cart" aria-label="Panier">
-    <h2><i class="fa-solid fa-cart-shopping"></i> Mon panier (<span id="cart-count">0</span>)</h2>
-    <div id="cart-items"></div>
-    <div class="total">Total : <span id="total">0 FCFA</span></div>
-    <div class="delivery-fee" id="delivery-fee">Livraison SN MARKET : -</div>
-    <div class="grand-total">À payer : <span id="grand-total">0 FCFA</span></div>
-
-    <form id="orderForm">
-      <label for="clientName">Nom</label>
-      <input type="text" id="clientName" required autocomplete="name" />
-
-      <label for="clientPhone">Téléphone</label>
-      <input type="tel" id="clientPhone" required autocomplete="tel" />
-
-      <label for="clientAddress">Adresse</label>
-      <textarea id="clientAddress" rows="2" required autocomplete="street-address"></textarea>
-
-      <label for="deliveryTime">Heure souhaitée</label>
-      <input type="time" id="deliveryTime" required />
-
-      <input type="hidden" id="lat">
-      <input type="hidden" id="lng">
-      <div id="location-info" class="map-info"><i class="fa-solid fa-location-dot"></i> Localisation en cours...</div>
-
-      <button type="submit" class="checkout">Commander via WhatsApp</button>
-    </form>
-
-    <!-- BOUTONS DE PAIEMENT -->
-    <button id="orangeMoneyBtn" type="button">
-      <img src="images/orange-money.png" alt="Orange Money" class="logo-pay">
-      <span>Payer avec Orange Money</span>
-    </button>
-
-    <button id="waveBtn" type="button">
-      <img src="images/wave-logo.png" alt="Wave" class="logo-pay">
-      <span>Payer avec Wave</span>
-    </button>
-
-    <button id="qrOmBtn" type="button" class="qr-btn" onclick="openQrModal()">
-      <i class="fa-solid fa-qrcode"></i> Payer par QR Orange Money
-    </button>
-    <p class="payment-hint" id="paymentHint">Orange Money : montant pré-rempli ou QR. Wave : suivez les étapes pour payer le montant exact.</p>
-
-    <!-- ACTIONS PANIER -->
-    <div class="cart-actions">
-      <button type="button" onclick="viderPanier()"><i class="fa-solid fa-trash-can"></i> Vider le panier</button>
-      <button type="button" onclick="fermerPanier()"><i class="fa-solid fa-xmark"></i> Fermer</button>
-    </div>
-  </aside>
-
-  <!-- BOUTON FLOTTANT PANIER -->
-  <div class="cart-toggle" onclick="toggleCart()" role="button" aria-label="Ouvrir le panier"><i class="fa-solid fa-cart-shopping"></i></div>
-
-  <!-- MODALE PACK DÉTAIL -->
-  <div id="packModal" class="modal" role="dialog" aria-modal="true">
-    <div class="modal-content" id="packModalContent"></div>
-  </div>
-
-  <!-- MODALE PACK LIBRE -->
-  <div id="customPackModal" class="modal" role="dialog" aria-modal="true">
-    <div class="modal-content">
-      <h2>Créer mon propre pack</h2>
-      <form id="customPackForm">
-        <div id="customPackItems" class="pack-items"></div>
-        <div class="modal-actions">
-          <button type="button" class="cancel" onclick="fermerPackLibre()">Annuler</button>
-          <button type="submit" class="confirm">Ajouter au panier</button>
+  <main>
+    <!-- HERO ANIME -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <h1 id="heroTitle" class="sr">SN Market : toutes les boutiques, un seul marché</h1>
+      <div class="accueil-mots">
+        <p class="salut" id="salut" aria-live="off">Bienvenue !</p>
+        <p class="hero-mot" id="motAlea" aria-live="off"></p>
+      </div>
+      <div class="stage" id="stage" role="group" aria-roledescription="carrousel" aria-label="Bannières SN Market">
+        <div class="slides" id="slides"></div>
+        <div class="slide-ctl" id="slideCtl" hidden>
+          <button type="button" id="slidePause" aria-label="Mettre le diaporama en pause"><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
+          <div class="dots" id="dots"></div>
         </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODALE QR ORANGE MONEY -->
-  <div id="waveModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="waveTitle">
-    <div class="modal-content" style="text-align:left">
-      <h2 id="waveTitle"><img src="images/wave-logo.png" alt="" style="height:1.2em;vertical-align:-0.2em"> Payer avec Wave</h2>
-      <p class="qr-amount">Montant exact à payer : <strong id="waveAmount">0 FCFA</strong></p>
-      <ol class="wave-steps">
-        <li>Copiez le montant ci-dessous.</li>
-        <li>Ouvrez Wave et saisissez <strong>exactement</strong> ce montant.</li>
-        <li>Une fois le paiement fait, revenez ici et indiquez la référence de la transaction (reçue par SMS ou visible dans Wave).</li>
-      </ol>
-      <div class="modal-actions" style="margin-bottom:10px">
-        <button type="button" id="waveCopy"><i class="fa-solid fa-copy"></i> Copier le montant</button>
-        <button type="button" id="waveOpen"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ouvrir Wave</button>
       </div>
-      <label for="waveRef" style="display:block;font-size:.9em;color:#666;margin:8px 0 4px">Référence de la transaction</label>
-      <input type="text" id="waveRef" maxlength="30" autocomplete="off" placeholder="Ex. T_XXXXXXXX" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;text-transform:uppercase">
-      <div class="modal-actions" style="margin-top:14px">
-        <button type="button" class="cancel" id="waveClose">Fermer</button>
-        <button type="button" id="waveConfirm"><i class="fa-solid fa-check"></i> J'ai payé</button>
-      </div>
-      <p style="font-size:.8em;color:#888;margin:10px 0 0">Votre commande sera préparée après vérification du paiement par la boutique.</p>
-    </div>
-  </div>
-
-  <div id="qrModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
-    <div class="modal-content qr-modal-content">
-      <h2 id="qrModalTitle">Payer par QR Orange Money</h2>
-      <img src="images/qr-orange-money.png" alt="QR code Orange Money business" class="qr-image">
-      <p class="qr-amount">Montant à payer : <strong id="qrTotal">0 FCFA</strong></p>
-      <p class="qr-help">Scannez ce QR code avec l’application Orange Money, ou enregistrez-le pour le scanner depuis un autre téléphone.</p>
-      <div class="modal-actions">
-        <a class="qr-download" href="images/qr-orange-money.png" download="QR-Orange-Money-Ajamat.png">Enregistrer</a>
-        <button type="button" class="cancel" onclick="closeQrModal()">Fermer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODALE COMPTE CLIENT -->
-  <div id="accountModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
-    <div class="modal-content account-modal">
-      <h2 id="accountTitle"><i class="fa-regular fa-user"></i> Mon compte</h2>
-      <button type="button" class="account-close" id="accountClose" aria-label="Fermer">&times;</button>
-
-      <div id="accountLoggedOut">
-        <div class="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
-          <button type="button" id="authTabConnexion" class="active" role="tab" aria-selected="true">Connexion</button>
-          <button type="button" id="authTabInscription" role="tab" aria-selected="false">Créer un compte</button>
-        </div>
-        <form id="authForm">
-          <label for="authName" id="authNameLabel" hidden>Nom complet</label>
-          <input type="text" id="authName" autocomplete="name" minlength="2" maxlength="60" hidden>
-          <label for="authPhone">Téléphone</label>
-          <input type="tel" id="authPhone" autocomplete="tel" inputmode="tel" required placeholder="77 000 00 00">
-          <label for="authPassword">Mot de passe</label>
-          <input type="password" id="authPassword" autocomplete="current-password" minlength="6" maxlength="72" required>
-          <p class="auth-help" id="authHelp">6 caractères minimum. Aucun SMS n'est envoyé.</p>
-          <p class="auth-message" id="authMessage" role="alert" hidden></p>
-          <button type="submit" class="checkout" id="authSubmit">Se connecter</button>
+      <div class="hero-bar">
+        <form class="hero-search" id="rechercheForm" role="search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" id="rechercheBoutiques" placeholder="Rechercher une boutique" aria-label="Rechercher une boutique" autocomplete="off" />
+          <button type="submit">Rechercher</button>
         </form>
-      </div>
-
-      <div id="accountLoggedIn" hidden>
-        <p class="account-hello">Bonjour <strong id="accountName"></strong></p>
-        <p class="account-phone" id="accountPhone"></p>
-
-        <section class="account-section" aria-labelledby="accountOrdersTitle">
-          <div class="account-section-head">
-            <h3 id="accountOrdersTitle"><i class="fa-solid fa-receipt"></i> Mes commandes</h3>
-            <button type="button" class="account-link-btn" id="accountOrdersRefresh">Actualiser</button>
-          </div>
-          <div id="accountOrders" class="account-orders" aria-live="polite">
-            <p class="account-empty">Chargement…</p>
-          </div>
-        </section>
-
-        <section class="account-section" aria-labelledby="accountAddressesTitle">
-          <div class="account-section-head">
-            <h3 id="accountAddressesTitle"><i class="fa-solid fa-location-dot"></i> Mes adresses</h3>
-            <button type="button" class="account-link-btn" id="accountAddressAdd">Ajouter</button>
-          </div>
-          <div id="accountAddresses" class="account-addresses" aria-live="polite">
-            <p class="account-empty">Chargement…</p>
-          </div>
-          <form id="accountAddressForm" class="account-address-form" hidden>
-            <label for="addressLibelle">Libellé</label>
-            <input type="text" id="addressLibelle" maxlength="40" placeholder="Maison, bureau…">
-            <label for="addressText">Adresse</label>
-            <textarea id="addressText" rows="2" maxlength="200" required placeholder="Rue, quartier, repère"></textarea>
-            <label for="addressVille">Ville</label>
-            <input type="text" id="addressVille" maxlength="60" placeholder="Dakar">
-            <label for="addressInstructions">Instructions</label>
-            <input type="text" id="addressInstructions" maxlength="200" placeholder="Appeler avant, portail…">
-            <p class="auth-message" id="accountAddressMessage" role="alert" hidden></p>
-            <div class="modal-actions">
-              <button type="button" class="cancel" id="accountAddressCancel">Annuler</button>
-              <button type="submit" class="confirm">Enregistrer</button>
-            </div>
-          </form>
-        </section>
-
-        <div class="modal-actions">
-          <button type="button" class="cancel" id="accountLogout">Se déconnecter</button>
-          <button type="button" class="confirm" id="accountCloseBottom">Fermer</button>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#boutiques">Découvrir les boutiques <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <button type="button" class="hero-cta alt" id="surprise"><i class="fa-solid fa-dice" aria-hidden="true"></i> Surprends-moi</button>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- MODALE COMMANDE ENVOYEE -->
-  <div id="orderDoneModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="orderDoneTitle">
-    <div class="modal-content" style="text-align:center">
-      <h2 id="orderDoneTitle"><i class="fa-solid fa-circle-check" style="color:#2e7d32"></i> Commande envoyée</h2>
-      <p>Votre numéro de commande :</p>
-      <p style="font-size:1.4em;font-weight:700;letter-spacing:.05em" id="orderDoneId"></p>
-      <p style="color:#777;font-size:.9em" id="orderDoneHint">Conservez-le pour suivre votre livraison.</p>
-      <p id="orderDoneNote" style="display:none;color:#8a5a00;background:#fff3cd;border-radius:8px;padding:.6em;font-size:.9em"><i class="fa-solid fa-triangle-exclamation"></i> Votre commande est transmise par WhatsApp, mais pas encore enregistrée dans le suivi. Nouvel essai automatique en cours.</p>
-      <div class="modal-actions">
-        <button type="button" class="cancel" onclick="document.getElementById('orderDoneModal').classList.remove('active')">Fermer</button>
-        <a class="qr-download" id="orderDoneLink" href="suivi.html"><i class="fa-solid fa-location-crosshairs"></i> Suivre ma commande</a>
+    <!-- BANDEAU DEFILANT -->
+    <div class="marquee" aria-hidden="true"><div class="marquee-piste" id="piste"></div></div>
+
+    <!-- GARANTIES -->
+    <ul class="trust" aria-label="Nos engagements">
+      <li class="rev"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><strong>Achats sécurisés</strong>Prix et stock vérifiés</span></li>
+      <li class="rev"><i class="fa-solid fa-truck-fast" aria-hidden="true"></i><span><strong>Livraison au Sénégal</strong>Zones de Dakar et au-delà</span></li>
+      <li class="rev"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i><span><strong>Wave et Orange Money</strong>Paiement simple</span></li>
+    </ul>
+
+    <!-- CATEGORIES -->
+    <section class="bloc" aria-labelledby="catTitle">
+      <h2 id="catTitle" class="rev">Explorer par catégorie</h2>
+      <div class="cats" id="cats" role="group" aria-label="Filtrer les boutiques par catégorie">
+        <button type="button" class="cat rev" data-cat="mode"><span class="cat-ic"><i class="fa-solid fa-shirt" aria-hidden="true"></i></span>Mode</button>
+        <button type="button" class="cat rev" data-cat="tech"><span class="cat-ic"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i></span>Téléphones et tech</button>
+        <button type="button" class="cat rev" data-cat="electromenager"><span class="cat-ic"><i class="fa-solid fa-blender" aria-hidden="true"></i></span>Électroménager</button>
+        <button type="button" class="cat rev" data-cat="beaute"><span class="cat-ic"><i class="fa-solid fa-spray-can-sparkles" aria-hidden="true"></i></span>Beauté</button>
+        <button type="button" class="cat rev" data-cat="alimentation"><span class="cat-ic"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i></span>Alimentation</button>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <footer class="site-footer">
-    <p><strong>SN MARKET</strong> · Votre marché, toutes vos envies.</p>
-    <p>Plateforme éditée par <strong>Ajamat Tech</strong>, filiale de <strong>Ajamat Business Group</strong>.</p>
+    <!-- BOUTIQUES -->
+    <section class="bloc" id="boutiques" aria-labelledby="shopsTitle">
+      <div class="bloc-tete">
+        <h2 id="shopsTitle">Nos boutiques</h2>
+        <button type="button" id="resetFiltres" class="lien hidden"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Tout afficher</button>
+      </div>
+      <div id="shopState" class="etat" role="status" aria-live="polite">Chargement des boutiques...</div>
+      <div id="shopGrid" class="shop-grid"></div>
+    </section>
+
+    <!-- A LA UNE : affiches en ordre aleatoire -->
+    <section class="bloc hidden" id="uneSection" aria-labelledby="uneTitle">
+      <div class="bloc-tete">
+        <h2 id="uneTitle">À la une</h2>
+        <div class="fleches">
+          <button type="button" id="uneG" aria-label="Affiches précédentes"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" id="uneD" aria-label="Affiches suivantes"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="une" id="une" tabindex="0" aria-label="Affiches à la une"></div>
+    </section>
+
+    <!-- DEVENIR VENDEUR -->
+    <section class="vendre rev" aria-labelledby="vendreTitle">
+      <div>
+        <h2 id="vendreTitle">Vous avez une boutique ?</h2>
+        <p>Rejoignez SN Market : vous gérez votre catalogue, vos prix et vos commandes, et vous encaissez directement vos paiements.</p>
+      </div>
+      <a id="vendreBtn" class="hero-cta alt" href="#"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ouvrir ma boutique</a>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <img src="images/brand/sn-market-logo-sombre.svg" alt="SN Market" width="160" height="71" />
+    <p>Achats sécurisés &middot; Livraison partout au Sénégal</p>
+    <p class="pied-liens"><a href="#boutiques">Toutes les boutiques</a> &middot; <a href="suivi.html">Suivre une commande</a></p>
+    <p class="pied-legal">SN Market est une plateforme Groupe Ajamat. Chaque boutique est responsable de ses produits et de ses prix.</p>
   </footer>
 
-  <!-- TOAST DE CONFIRMATION -->
-  <div id="confirmationToast" class="toast hidden" role="status" aria-live="polite">
-    Commande envoyée avec succès !
-  </div>
-
-  <!-- SERVICE WORKER -->
+  <script src="config.js"></script>
+  <script src="accueil-photos.js"></script>
+  <script src="accueil.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
@@ -269,9 +123,5 @@
         .catch(err => console.error("Service Worker erreur :", err));
     }
   </script>
-  
-  <!-- SCRIPT PRINCIPAL -->
-  <script src="config.js"></script>
-  <script src="main.js"></script>
 </body>
 </html>

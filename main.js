@@ -10,6 +10,9 @@ let deliveryFee = DELIVERY_FEES["Zone A"];
 // Boutiques marketplace actives et boutique actuellement parcourue.
 let boutiquesMarketplace = [];
 let boutiqueSelectionneeId = null;
+const SHOP_STORAGE_KEY = "sn_boutique_slug";
+let boutiqueSlugDemandee = "";
+try { boutiqueSlugDemandee = new URLSearchParams(location.search).get("b") || ""; } catch (e) { /* ignoré */ }
 let catalogueComplet = { produits: [], packs: [] };
 const SESSION_KEY = "client_session";
 let sessionClient = null;
@@ -30,6 +33,45 @@ function escapeHtml(value) {
 function logoBoutique(bq) {
   const chemin = bq && typeof bq.logo_path === "string" ? bq.logo_path.trim() : "";
   return /^(images\/|https:\/\/)/.test(chemin) ? chemin : "";
+}
+
+function memoriserBoutique(bq) {
+  if (!bq) return;
+  boutiqueSlugDemandee = bq.slug || bq.id || "";
+  try {
+    if (boutiqueSlugDemandee) localStorage.setItem(SHOP_STORAGE_KEY, boutiqueSlugDemandee);
+  } catch (e) { /* ignoré */ }
+  try {
+    if (boutiqueSlugDemandee) {
+      const url = new URL(location.href);
+      if (url.searchParams.get("b") !== boutiqueSlugDemandee) {
+        url.searchParams.set("b", boutiqueSlugDemandee);
+        history.replaceState(null, "", url);
+      }
+    }
+  } catch (e) { /* ignoré */ }
+}
+
+function renderShopInfo() {
+  const el = document.getElementById("shopInfo");
+  if (!el) return;
+  const bq = boutiqueSelectionnee();
+  if (!bq) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  const logo = logoBoutique(bq);
+  const ouvert = bq.ouvert_maintenant !== false;
+  const nom = bq.nom_public || bq.nom || "Boutique";
+  document.title = `${nom} - SN Market`;
+  el.innerHTML = (logo
+    ? `<img src="${escapeHtml(logo)}" alt="">`
+    : '<i class="fa-solid fa-store" aria-hidden="true"></i>') +
+    `<div class="si-texte"><span class="si-nom">${escapeHtml(nom)}</span>` +
+    (bq.quartier ? `<span class="si-meta">${escapeHtml(bq.quartier)}</span>` : "") +
+    `</div><span class="si-badge${ouvert ? "" : " ferme"}">${ouvert ? "Ouvert" : "Fermé"}</span>`;
+  el.hidden = false;
 }
 
 // === MESSAGE BIENVENUE DÉFILANT ===
@@ -321,6 +363,7 @@ function renderShopPicker() {
 function selectionnerBoutique(id) {
   if (!boutiqueParId(id) || id === boutiqueSelectionneeId) return;
   boutiqueSelectionneeId = id;
+  memoriserBoutique(boutiqueParId(id));
   appliquerFiltreBoutique();
   rafraichirCatalogue();
 }
@@ -331,10 +374,22 @@ function appliquerCatalogue(data) {
     ? data.boutiques.filter(b => b && b.id && b.statut === "active")
     : [];
   boutiquesMarketplace = boutiques;
-  if (!boutiqueSelectionneeId || !boutiqueParId(boutiqueSelectionneeId)) {
+  const demandee = boutiques.find(b => b && (
+    (b.slug && String(b.slug) === String(boutiqueSlugDemandee)) ||
+    (b.id && String(b.id) === String(boutiqueSlugDemandee))
+  ));
+  if (boutiqueSlugDemandee && !demandee) {
+    try { localStorage.removeItem(SHOP_STORAGE_KEY); } catch (e) { /* ignoré */ }
+    location.replace("index.html");
+    return;
+  }
+  if (demandee) {
+    boutiqueSelectionneeId = demandee.id;
+  } else if (!boutiqueSelectionneeId || !boutiqueParId(boutiqueSelectionneeId)) {
     const principale = boutiques.find(b => b.est_boutique_proprietaire) || boutiques[0];
     boutiqueSelectionneeId = principale ? principale.id : null;
   }
+  memoriserBoutique(boutiqueParId(boutiqueSelectionneeId));
   if (data.boutique && typeof data.boutique === "object") {
     boutique = { ...data.boutique };
   }
@@ -357,6 +412,7 @@ function appliquerCatalogue(data) {
 function rafraichirCatalogue() {
   appliquerBoutique();
   renderShopPicker();
+  renderShopInfo();
   renderFilters(produits);
   renderProduits(produits);
   renderPacks();
@@ -1788,6 +1844,21 @@ function confirmerPaiementWave() {
 // === INITIALISATION ===
 document.addEventListener("DOMContentLoaded", () => {
   console.log("SN MARKET initialisé");
+
+  if (!boutiqueSlugDemandee) {
+    try { boutiqueSlugDemandee = localStorage.getItem(SHOP_STORAGE_KEY) || ""; } catch (e) { /* ignoré */ }
+  }
+  if (!boutiqueSlugDemandee) {
+    location.replace("index.html");
+    return;
+  }
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.get("b") !== boutiqueSlugDemandee) {
+      url.searchParams.set("b", boutiqueSlugDemandee);
+      history.replaceState(null, "", url);
+    }
+  } catch (e) { /* ignoré */ }
 
   sessionClient = lireSessionClient();
   updateAccountUI();

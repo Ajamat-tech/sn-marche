@@ -129,6 +129,86 @@ header {
   color: white;
 }
 
+/* === IDENTITE DE LA BOUTIQUE CHOISIE === */
+.shop-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  margin: 1em auto 0;
+  max-width: 1100px;
+  padding: 0.7em 0.9em;
+  background: #fff;
+  border: 1px solid rgba(74, 23, 0, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(74, 23, 0, 0.06);
+}
+
+.shop-info[hidden] {
+  display: none;
+}
+
+.shop-info img {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #FDF2D4;
+  padding: 4px;
+}
+
+.shop-info > i {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #FDF2D4;
+  color: #FF7800;
+  font-size: 1.2em;
+}
+
+.shop-info .si-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.shop-info .si-nom {
+  font-weight: 800;
+  color: #4A1700;
+}
+
+.shop-info .si-meta {
+  font-size: 0.82em;
+  color: #7A5A44;
+}
+
+.shop-info .si-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 0.78em;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.35em 0.7em;
+  background: rgba(31, 157, 85, 0.14);
+  color: #1f9d55;
+  white-space: nowrap;
+}
+
+.shop-info .si-badge.ferme {
+  background: rgba(214, 69, 69, 0.12);
+  color: #d64545;
+}
+
+@media screen and (max-width: 480px) {
+  .shop-info {
+    margin: 0.8em 0.9em 0;
+  }
+}
+
 /* === SÉLECTEUR DE BOUTIQUES === */
 .shop-picker {
   display: flex;
