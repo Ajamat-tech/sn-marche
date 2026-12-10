@@ -5,7 +5,7 @@
   var CFG = window.APP_CONFIG || {};
   var API_URL = CFG.API_URL || "";
   var API_ON = Boolean(API_URL) && API_URL.indexOf("TON-PROJECT-REF") === -1;
-  var WHATSAPP = CFG.WHATSAPP_NUMBER || "221781033796";
+  var WHATSAPP = CFG.WHATSAPP_NUMBER || "221762063629";
   var PAGE_BOUTIQUE = "boutique.html";
   var LOGO_OK = /^(https:\/\/[^\s<>"']+|[A-Za-z0-9_.\/-]+\.(png|webp|jpe?g|svg))$/;
   var CATEGORIES = {

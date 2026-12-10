@@ -3,5 +3,5 @@
 //   API_URL: "https://<REF>.supabase.co/functions/v1"
 window.APP_CONFIG = {
   API_URL: "https://sxnljgluhkldmztgyopk.supabase.co/functions/v1",
-  WHATSAPP_NUMBER: "221781033796"
+  WHATSAPP_NUMBER: "221762063629"
 };

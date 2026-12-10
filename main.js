@@ -1,7 +1,7 @@
 // === CONFIGURATION ===
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
 const API_ENABLED = Boolean(API_URL) && !API_URL.includes("TON-PROJECT-REF");
-const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221781033796";
+const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221762063629";
 const OM_NUMBER = "784079827";
 const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
