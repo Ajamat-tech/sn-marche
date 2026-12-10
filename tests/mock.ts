@@ -125,6 +125,7 @@ class Q {
   eq(k: string, v: any) { this.filters.push((r) => r[k] === v); return this; }
   neq(k: string, v: any) { this.filters.push((r) => r[k] !== v); return this; }
   in(k: string, v: any[]) { this.filters.push((r) => v.includes(r[k])); return this; }
+  is(k: string, v: any) { this.filters.push((r) => (v === null ? r[k] == null : r[k] === v)); return this; }
   gte(k: string, v: any) { this.filters.push((r) => r[k] >= v); return this; }
   lte(k: string, v: any) { this.filters.push((r) => r[k] <= v); return this; }
   or(expr: string) {
@@ -133,6 +134,7 @@ class Q {
       const [k, op, v] = part.split(".");
       if (op === "eq") return String(r[k]) === v;
       if (op === "neq") return String(r[k]) !== v;
+      if (op === "is") return v === "null" ? r[k] == null : String(r[k]) === v;
       return false;
     }));
     return this;
