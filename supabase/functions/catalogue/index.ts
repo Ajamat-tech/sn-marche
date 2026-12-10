@@ -19,6 +19,16 @@ Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "Méthode non autorisée" }, 405);
 
   const db = getDb();
+  const url = new URL(req.url, "http://localhost");
+  if (url.searchParams.has("boutique")) {
+    return json({ error: "Paramètre « boutique » non autorisé ; utilisez « b=<slug> »", code: "parametre_invalide" }, 400);
+  }
+  const slugBrut = url.searchParams.get("b");
+  const slug = slugBrut === null ? null : slugBrut.trim().toLowerCase();
+  if (slug !== null && !/^[a-z0-9-]{2,60}$/.test(slug)) {
+    return json({ error: "Slug de boutique invalide", code: "slug_invalide" }, 400);
+  }
+
   const [produits, boutiques, offres] = await Promise.all([
     db.from("produits").select("*").eq("actif", true).order("sort", { ascending: true }),
     db.from("boutiques")
@@ -35,6 +45,19 @@ Deno.serve(async (req) => {
     return json({ error: "Erreur serveur" }, 500);
   }
 
+  // deno-lint-ignore no-explicit-any
+  const boutiquesActives = (boutiques.data ?? []) as any[];
+  const selection = slug === null ? null : boutiquesActives.find((b) => b.slug === slug) ?? null;
+  if (slug !== null && !selection) {
+    return json({ error: "Boutique introuvable", code: "boutique_introuvable" }, 404);
+  }
+  // deno-lint-ignore no-explicit-any
+  const boutiquesVisibles = (selection ? [selection] : boutiquesActives) as any[];
+  const idsVisibles = new Set(boutiquesVisibles.map((b) => String(b.id).toLowerCase()));
+  // Une offre ne doit jamais être visible si sa boutique n'est plus active.
+  // deno-lint-ignore no-explicit-any
+  const offresVisibles = ((offres.data ?? []) as any[]).filter((o) => idsVisibles.has(String(o.boutique_id).toLowerCase()));
+
   const par = await lireParametres(db);
   const frais = { A: par.frais_zone_a, B: par.frais_zone_b };
   const boutique = {
@@ -46,7 +69,7 @@ Deno.serve(async (req) => {
   const offresParProduit = new Map<string, any[]>();
   // deno-lint-ignore no-explicit-any
   const toutesParProduit = new Map<string, any[]>();
-  for (const o of offres.data ?? []) {
+  for (const o of offresVisibles) {
     const offre = {
       boutique_id: o.boutique_id,
       offre_id: o.id,
@@ -70,10 +93,16 @@ Deno.serve(async (req) => {
   }
 
   // deno-lint-ignore no-explicit-any
+  const produitsVisibles = ((produits.data ?? []) as any[]).filter((p) => {
+    const aOffre = (toutesParProduit.get(p.id)?.length ?? 0) > 0;
+    return slug === null ? (p.boutique_proprietaire_id == null || aOffre) : aOffre;
+  });
+
+  // deno-lint-ignore no-explicit-any
   return json({
     frais,
     boutique,
-    boutiques: (boutiques.data ?? []).map((b: any) => ({
+    boutiques: boutiquesVisibles.map((b: any) => ({
       id: b.id,
       slug: b.slug,
       nom_public: b.nom_public,
@@ -95,7 +124,7 @@ Deno.serve(async (req) => {
       modes_livraison: b.modes_livraison,
       frais: { A: b.frais_zone_a, B: b.frais_zone_b },
     })),
-    produits: (produits.data ?? []).map((p: any) => {
+    produits: produitsVisibles.map((p: any) => {
       const liste = offresParProduit.get(p.id) ?? [];
       return {
         id: p.id, name: p.name, price: p.price, category: p.category, img: p.img,

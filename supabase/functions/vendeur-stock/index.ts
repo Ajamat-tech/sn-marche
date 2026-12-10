@@ -48,6 +48,6 @@ Deno.serve(async (req) => {
 
   await journaliser(db, acteur, "stock.modifie", "offre_boutique", offre.id,
     { disponible: offre.est_disponible, produit_id: id },
-    { disponible, boutique_id: offre.boutique_id });
+    { disponible, boutique_id: offre.boutique_id }, offre.boutique_id);
   return json({ ok: true, offre_id: offre.id, disponible });
 });

@@ -157,6 +157,7 @@ r = await st("CMD-OPN006", "annulee", A, "Erreur"); ck("livrée : annulation int
 r = await call("admin-journal?limit=300", "GET", undefined, A);
 ck("journal : accessible à l'admin", r.s === 200 && r.b.length > 5);
 ck("journal : changement de statut tracé avec acteur, avant et après", r.b.some((j: any) => j.action === "commande.statut" && j.ressource_id === "CMD-OPN006" && j.acteur_nom === "Awa" && j.avant?.statut === "nouvelle" && j.apres?.statut === "preparation"));
+ck("journal : statut rattaché à la boutique", r.b.some((j: any) => j.action === "commande.statut" && j.ressource_id === "CMD-OPN006" && j.boutique_id === mock.tables.boutiques[0].id));
 ck("journal : connexion et création de compte tracées", r.b.some((j: any) => j.action === "connexion") && r.b.some((j: any) => j.action === "compte.cree"));
 ck("journal : stock tracé", r.b.some((j: any) => j.action === "stock.modifie" && j.acteur_nom === "Awa"));
 ck("journal : jamais de PIN", !JSON.stringify(r.b).match(/7777|pin_hash|pin_salt/));

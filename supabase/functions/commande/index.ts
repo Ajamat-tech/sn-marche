@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   if (heure < par.horaire_debut || heure > par.horaire_fin) {
     return json({ error: `Livraison possible entre ${par.horaire_debut} et ${par.horaire_fin}`, code: "creneau_invalide" }, 400);
   }
-  const { data: catalogue } = await db.from("produits").select("*").eq("actif", true);
+  const { data: catalogue } = await db.from("produits").select("*").eq("actif", true).is("boutique_proprietaire_id", null);
   // deno-lint-ignore no-explicit-any
   const parNom = new Map((catalogue ?? []).map((p: any) => [p.name, p]));
 

@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
       console.error("Création compte :", error.message);
       return json({ error: "Erreur serveur" }, 500);
     }
-    await journaliser(db, acteur, "compte.cree", "compte", data?.[0]?.id ?? login, null, { login, nom, role: b.role, boutique_id });
+    await journaliser(db, acteur, "compte.cree", "compte", data?.[0]?.id ?? login, null, { login, nom, role: b.role, boutique_id }, boutique_id);
     return json({ ok: true, id: data?.[0]?.id, boutique_id });
   }
 
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     const rec = await newPinRecord(b.pin);
     const { error } = await db.from("comptes").update({ pin_salt: rec.salt, pin_hash: rec.hash }).eq("id", id);
     if (error) return json({ error: "Erreur serveur" }, 500);
-    await journaliser(db, acteur, "compte.pin", "compte", id, null, { login: c.login });
+    await journaliser(db, acteur, "compte.pin", "compte", id, null, { login: c.login }, c.boutique_id ?? null);
     return json({ ok: true });
   }
   if (b.action === "actif") {
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     if (id === acteur.sub && !b.actif) return json({ error: "Vous ne pouvez pas désactiver votre propre compte" }, 400);
     const { error } = await db.from("comptes").update({ actif: b.actif }).eq("id", id);
     if (error) return json({ error: "Erreur serveur" }, 500);
-    await journaliser(db, acteur, b.actif ? "compte.active" : "compte.desactive", "compte", id, { actif: c.actif }, { actif: b.actif, login: c.login });
+    await journaliser(db, acteur, b.actif ? "compte.active" : "compte.desactive", "compte", id, { actif: c.actif }, { actif: b.actif, login: c.login }, c.boutique_id ?? null);
     return json({ ok: true });
   }
   if (b.action === "boutique") {
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     if (!boutique_id) return json({ error: "Boutique introuvable" }, 400);
     const { error } = await db.from("comptes").update({ boutique_id }).eq("id", id);
     if (error) return json({ error: "Erreur serveur" }, 500);
-    await journaliser(db, acteur, "compte.boutique", "compte", id, { boutique_id: c.boutique_id ?? null }, { boutique_id, login: c.login });
+    await journaliser(db, acteur, "compte.boutique", "compte", id, { boutique_id: c.boutique_id ?? null }, { boutique_id, login: c.login }, boutique_id);
     return json({ ok: true, boutique_id });
   }
   return json({ error: "Action inconnue" }, 400);

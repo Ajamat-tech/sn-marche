@@ -87,7 +87,8 @@ Deno.serve(async (req) => {
   await journaliser(db, acteur, cible === "confirme" ? "paiement.verifie" : "paiement.rejete",
     "paiement", paiement.id,
     { statut: paiement.statut, sous_commande_id: sc.id },
-    { statut: cible, motif: cible === "echec" ? motif : null, reouverture_admin: reouvertureAdmin });
+    { statut: cible, motif: cible === "echec" ? motif : null, reouverture_admin: reouvertureAdmin },
+    sc.boutique_id);
 
   return json({ ok: true, paiement_id: paiement.id, statut: cible, sous_commande_id: sc.id, reference: sc.reference });
 });
