@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   if (!c || chiffres.slice(-4) !== tel) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
 
   return json({
-    id: c.id, statut: c.statut, date: c.created_at, heure: c.heure, total: c.total,
+    id: c.id, statut: c.statut, date: c.created_at, heure: c.heure, dateLivraison: c.date_livraison ?? null, total: c.total,
     motif: c.statut === "annulee" ? (c.motif_annulation ?? null) : null,
     // deno-lint-ignore no-explicit-any
     articles: (c.panier ?? []).map((p: any) => ({ name: p.name, quantity: p.quantity })),
@@ -90,7 +90,8 @@ async function suiviMarketplace(db: any, id: string, tel: string): Promise<Respo
     id: sousCommande ? sousCommande.reference : parent.reference,
     statut,
     date: sousCommande ? sousCommande.created_at : parent.created_at,
-    heure: null,
+    heure: parent.heure_livraison ?? null,
+    dateLivraison: parent.date_livraison ?? null,
     total: sousCommande ? sousCommande.total_a_payer_xof : parent.total_commande_xof,
     motif: statut === "annulee" ? "Commande annulée" : null,
     // deno-lint-ignore no-explicit-any

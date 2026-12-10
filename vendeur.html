@@ -476,6 +476,14 @@ function render() {
 
   $("orders").innerHTML = liste.length ? liste.map(carte).join("") : `<div class="empty">Aucune commande ici.</div>`;
 }
+function livraisonTexte(c) {
+  const jour = c.dateLivraison
+    ? new Date(`${c.dateLivraison}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })
+    : "";
+  const heure = String(c.heure || "");
+  const heureTxt = !heure ? "" : heure === "dès que possible" ? heure : `à ${heure}`;
+  return `Livraison souhaitée${jour ? ` le ${jour}` : ""}${heureTxt ? ` ${heureTxt}` : ""}`;
+}
 function carte(c) {
   const d = new Date(c.date);
   const tel = String(c.tel || "").replace(/[^\d+]/g, "");
@@ -506,7 +514,7 @@ function carte(c) {
   return `
   <article class="order ${esc(c.statut)}">
     <div class="o-head">
-      <div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", {hour:"2-digit",minute:"2-digit"})} · Livraison souhaitée ${esc(c.heure)}</div></div>
+      <div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", {hour:"2-digit",minute:"2-digit"})} · ${esc(livraisonTexte(c))}</div></div>
       <span class="badge ${esc(c.statut)}">${esc(lbl)}</span>
     </div>
     <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>

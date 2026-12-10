@@ -23,8 +23,16 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
 
   const nom = txt(b.nom, 100), tel = txt(b.tel, 20), adresse = txt(b.adresse, 300), heure = txt(b.heure, 10);
+  const dateLivraison = txt(b.date_livraison ?? b.dateLivraison, 10);
   if (!nom || !adresse || !/^[0-9+\s().-]{7,20}$/.test(tel) || !/^\d{2}:\d{2}$/.test(heure)) {
     return json({ error: "Informations client invalides" }, 400);
+  }
+  if (dateLivraison) {
+    const d = new Date(`${dateLivraison}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLivraison) || Number.isNaN(d.getTime()) ||
+        d.toISOString().slice(0, 10) !== dateLivraison || dateLivraison < new Date().toISOString().slice(0, 10)) {
+      return json({ error: "Jour de livraison invalide" }, 400);
+    }
   }
   if (!Array.isArray(b.panier) || b.panier.length < 1 || b.panier.length > 50) {
     return json({ error: "Panier invalide" }, 400);
@@ -105,7 +113,7 @@ Deno.serve(async (req) => {
     : "CMD-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
 
   const { error } = await db.from("commandes").insert({
-    id, nom, tel, adresse, heure, boutique_id: boutiqueId,
+    id, nom, tel, adresse, heure, date_livraison: dateLivraison || null, boutique_id: boutiqueId,
     lat, lng: coord(b.lng, 180),
     panier, sous_total: sousTotal, frais_livraison: fraisLivraison, total, ip,
     paiement_mode: paiementMode, paiement_ref: paiementRef,

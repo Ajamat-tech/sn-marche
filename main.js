@@ -279,6 +279,12 @@ function appliquerBoutique() {
     champHeure.max = boutique.fin;
     champHeure.title = `Livraison entre ${boutique.debut} et ${boutique.fin}`;
   }
+  const champDate = document.getElementById("deliveryDate");
+  if (champDate) {
+    const aujourdhui = dateAujourdhuiLocale();
+    champDate.min = aujourdhui;
+    if (!champDate.value || champDate.value < aujourdhui) champDate.value = aujourdhui;
+  }
 }
 
 // Retourne true si on peut commander ; sinon affiche la raison.
@@ -490,6 +496,7 @@ function toggleCart() {
   if (overlay) {
     overlay.classList.toggle("active", cart.classList.contains("open"));
   }
+  document.body.classList.toggle("cart-open", cart.classList.contains("open"));
 }
 
 function fermerPanier() {
@@ -499,6 +506,7 @@ function fermerPanier() {
   if (overlay) {
     overlay.classList.remove("active");
   }
+  document.body.classList.remove("cart-open");
 }
 
 function viderPanier(silencieux = false) {
@@ -1247,6 +1255,18 @@ function dateCourte(iso) {
   return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function dateAujourdhuiLocale() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formaterJourLivraison(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
 function renderAccountOrders(commandes) {
   const el = document.getElementById("accountOrders");
   if (!el) return;
@@ -1458,6 +1478,7 @@ function construirePayloadMarketplace(commande) {
     adresse: commande.adresse,
     ville: "",
     instructions: "",
+    date_livraison: commande.dateLivraison,
     heure: commande.heure,
     lat: Number.isFinite(lat) ? lat : null,
     lng: Number.isFinite(lng) ? lng : null,
@@ -1506,6 +1527,7 @@ function construireMessageMarketplace(commande) {
     `*Client :* ${commande.nom}\n` +
     `*Téléphone :* ${commande.tel}\n` +
     `*Adresse :* ${commande.adresse}\n` +
+    (commande.dateLivraison ? `*Jour de livraison :* ${formaterJourLivraison(commande.dateLivraison)}\n` : "") +
     `*Heure souhaitée :* ${commande.heure}\n\n` +
     `*Contenu de la commande :*\n` +
     commande.panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
@@ -1573,11 +1595,16 @@ async function handleOrderSubmit(e) {
   const nom = document.getElementById("clientName")?.value.trim();
   const tel = document.getElementById("clientPhone")?.value.trim();
   const adresse = document.getElementById("clientAddress")?.value.trim();
+  const dateLivraison = document.getElementById("deliveryDate")?.value;
   const heure = document.getElementById("deliveryTime")?.value;
   
   // Validation
-  if (!nom || !tel || !adresse || !heure) {
+  if (!nom || !tel || !adresse || !dateLivraison || !heure) {
     showToast("Veuillez remplir tous les champs", "error");
+    return;
+  }
+  if (dateLivraison < dateAujourdhuiLocale()) {
+    showToast("Choisissez un jour de livraison à partir d'aujourd'hui", "error");
     return;
   }
   
@@ -1616,6 +1643,7 @@ async function handleOrderSubmit(e) {
     `*Client :* ${nom}\n` +
     `*Téléphone :* ${tel}\n` +
     `*Adresse :* ${adresse}\n` +
+    `*Jour de livraison :* ${formaterJourLivraison(dateLivraison)}\n` +
     `*Heure souhaitée :* ${heure}\n\n` +
     `*Contenu de la commande :*\n` +
     panier.map(p => `  - ${p.boutique_nom ? `[${p.boutique_nom}] ` : ""}${p.name} x${p.quantity} = ${p.price * p.quantity} FCFA`).join("\n") +
@@ -1628,7 +1656,7 @@ async function handleOrderSubmit(e) {
   const commande = {
     id: numero,
     date: new Date().toISOString(),
-    nom, tel, adresse, heure,
+    nom, tel, adresse, dateLivraison, heure,
     lat: document.getElementById("lat")?.value || null,
     lng: document.getElementById("lng")?.value || null,
     panier: panier.map(p => ({
