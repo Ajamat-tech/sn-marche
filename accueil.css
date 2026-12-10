@@ -240,3 +240,43 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; }
   .cats .cat:last-child { grid-column: span 2; aspect-ratio: 2 / 1; }
   .cat-lab { font-size: .88rem; }
 }
+
+/* ---- Comment ça marche : switch client / partenaire ---- */
+.comment { margin-top: 44px; }
+#partenaire { scroll-margin-top: 40px; }
+.switch { display: inline-flex; padding: 5px; gap: 4px; border-radius: 100px; background: var(--creme); border: 1px solid var(--bord); margin-bottom: 20px; max-width: 100%; }
+.switch button { border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--doux); padding: 11px 20px; border-radius: 100px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background .25s, color .25s; }
+.switch button.on { background: var(--orange); color: #fff; box-shadow: 0 4px 12px rgba(255,120,0,.3); }
+.panneau { background: #fff; border: 1px solid var(--bord); border-radius: 24px; padding: 26px; animation: panIn .35s ease; }
+@keyframes panIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.chapeau { margin: 0 0 18px; font-size: 1.05rem; font-weight: 600; }
+.etapes { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: e; }
+.etapes li { position: relative; background: var(--creme-2); border: 1px solid var(--bord); border-radius: 18px; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 6px; counter-increment: e; }
+.etapes li::after { content: counter(e); position: absolute; top: 12px; right: 14px; font-weight: 900; font-size: 1.6rem; color: var(--bord); }
+.etapes li > i { font-size: 1.3rem; color: var(--orange); }
+.etapes span { color: var(--doux); font-size: .9rem; }
+.avantages { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.avantages li { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; font-size: .92rem; }
+.avantages li i { color: var(--orange); margin-top: 3px; width: 18px; text-align: center; }
+@media (max-width: 700px) {
+  .switch { display: flex; width: 100%; }
+  .switch button { flex: 1; justify-content: center; padding: 11px 8px; font-size: .85rem; }
+  .etapes, .avantages { grid-template-columns: 1fr; }
+  .panneau { padding: 20px 16px; }
+}
+/* ---- Pages d'information ---- */
+.page-info { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+.page-info h1 { font-size: 2rem; font-weight: 900; letter-spacing: -.5px; margin: 0 0 6px; }
+.page-info .maj { color: var(--doux); font-size: .85rem; margin: 0 0 24px; }
+.page-info h2 { font-size: 1.2rem; font-weight: 800; margin: 28px 0 8px; }
+.page-info p, .page-info li { color: #5b3a25; }
+.page-info a { color: var(--orange-fonce); }
+.page-info a.hero-cta { color: #fff; }
+.page-info .fiche { display: grid; grid-template-columns: 200px 1fr; gap: 8px 16px; background: #fff; border: 1px solid var(--bord); border-radius: 18px; padding: 18px; }
+.page-info .fiche dt { font-weight: 700; } .page-info .fiche dd { margin: 0; }
+.page-info .a-completer { background: #FFF1C2; border-radius: 4px; padding: 0 4px; font-weight: 600; }
+.valeurs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin: 14px 0; }
+.valeurs div { background: #fff; border: 1px solid var(--bord); border-radius: 18px; padding: 16px; }
+.valeurs i { color: var(--orange); font-size: 1.3rem; display: block; margin-bottom: 6px; }
+@media (max-width: 700px) { .page-info .fiche, .valeurs { grid-template-columns: 1fr; } .page-info h1 { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { .panneau { animation: none; } }

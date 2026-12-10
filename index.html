@@ -96,6 +96,49 @@
       <div class="une" id="une" tabindex="0" aria-label="Affiches à la une"></div>
     </section>
 
+    <!-- COMMENT CA MARCHE : SWITCH CLIENT / PARTENAIRE -->
+    <span id="partenaire" class="sr" aria-hidden="true"></span>
+    <section class="bloc comment rev" id="comment" aria-labelledby="commentTitle">
+      <h2 id="commentTitle">Comment ça marche ?</h2>
+      <div class="switch" role="tablist" aria-label="Choisir votre profil">
+        <button type="button" role="tab" id="tabClient" aria-selected="true" aria-controls="panClient" class="on"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Je suis client</button>
+        <button type="button" role="tab" id="tabPartenaire" aria-selected="false" aria-controls="panPartenaire" tabindex="-1"><i class="fa-solid fa-store" aria-hidden="true"></i> Je suis partenaire</button>
+      </div>
+
+      <div class="panneau" id="panClient" role="tabpanel" aria-labelledby="tabClient">
+        <p class="chapeau">Un seul compte pour acheter dans toutes les boutiques du marché.</p>
+        <ol class="etapes">
+          <li><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><b>Choisissez</b><span>Parcourez les boutiques par catégorie et remplissez un seul panier, même avec des articles de plusieurs boutiques.</span></li>
+          <li><i class="fa-solid fa-wallet" aria-hidden="true"></i><b>Commandez et payez</b><span>Réglez par Wave ou Orange Money directement à la boutique, ou en espèces à la livraison selon la boutique.</span></li>
+          <li><i class="fa-solid fa-truck-fast" aria-hidden="true"></i><b>Suivez et recevez</b><span>Suivez chaque commande depuis votre compte, puis recevez-la chez vous ou retirez-la en boutique.</span></li>
+        </ol>
+        <ul class="avantages">
+          <li><i class="fa-solid fa-store" aria-hidden="true"></i> Toutes les boutiques au même endroit</li>
+          <li><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Un panier pour plusieurs boutiques</li>
+          <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Prix et stock vérifiés au moment de la commande</li>
+          <li><i class="fa-solid fa-receipt" aria-hidden="true"></i> Historique et suivi de vos commandes</li>
+        </ul>
+        <a class="hero-cta" href="#boutiques"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Découvrir les boutiques</a>
+      </div>
+
+      <div class="panneau hidden" id="panPartenaire" role="tabpanel" aria-labelledby="tabPartenaire">
+        <p class="chapeau">Vendez à toute la clientèle de SN Market sans créer votre propre site.</p>
+        <ol class="etapes">
+          <li><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><b>Contactez-nous</b><span>Écrivez-nous sur WhatsApp. Nous ouvrons votre boutique et votre espace vendeur.</span></li>
+          <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><b>Remplissez votre catalogue</b><span>Ajoutez vos produits avec photos, fixez vos prix et gérez votre stock depuis votre téléphone.</span></li>
+          <li><i class="fa-solid fa-bell" aria-hidden="true"></i><b>Recevez et encaissez</b><span>Vous êtes alerté à chaque commande, vous la préparez, et le client vous paie directement.</span></li>
+        </ol>
+        <ul class="avantages">
+          <li><i class="fa-solid fa-users" aria-hidden="true"></i> Une clientèle déjà présente sur la plateforme</li>
+          <li><i class="fa-solid fa-tags" aria-hidden="true"></i> Vous fixez vos prix et gérez votre catalogue</li>
+          <li><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Paiements encaissés directement par vous</li>
+          <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Commandes, stock et ventes dans un seul espace</li>
+          <li><i class="fa-solid fa-percent" aria-hidden="true"></i> Pas de frais d'entrée : une commission uniquement sur les ventes réalisées</li>
+        </ul>
+        <a id="vendreBtn2" class="hero-cta alt" href="#"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Devenir partenaire</a>
+      </div>
+    </section>
+
     <!-- DEVENIR VENDEUR -->
     <section class="vendre rev" aria-labelledby="vendreTitle">
       <div>
@@ -110,6 +153,7 @@
     <img src="images/brand/sn-market-logo-sombre.svg" alt="SN Market" width="160" height="71" />
     <p>Achats sécurisés &middot; Livraison partout au Sénégal</p>
     <p class="pied-liens"><a href="#boutiques">Toutes les boutiques</a> &middot; <a href="suivi.html">Suivre une commande</a></p>
+    <p class="pied-liens"><a href="a-propos.html">À propos</a> &middot; <a href="mentions-legales.html">Mentions légales</a> &middot; <a href="conditions.html">Conditions d'utilisation</a> &middot; <a href="confidentialite.html">Confidentialité</a></p>
     <p class="pied-legal">SN Market est une plateforme Groupe Ajamat. Chaque boutique est responsable de ses produits et de ses prix.</p>
   </footer>
 
