@@ -53,8 +53,11 @@ Deno.serve(async (req) => {
   if (req.method === "GET") {
     const [{ data: produits, error: eProduits }, { data: offres, error: eOffres }] = await Promise.all([
       db.from("produits")
-        .select("id,name,price,category,img,kind,disponible,actif,sort")
-        .eq("actif", true).order("sort", { ascending: true }),
+        .select("id,name,price,category,img,kind,disponible,actif,sort,boutique_proprietaire_id")
+        .eq("actif", true)
+        // produits de la plateforme + produits privés de CETTE boutique uniquement
+        .or(`boutique_proprietaire_id.is.null,boutique_proprietaire_id.eq.${boutiqueId}`)
+        .order("sort", { ascending: true }),
       db.from("offres_boutique")
         .select("id,produit_id,sku_boutique,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,updated_at")
         .eq("boutique_id", boutiqueId),
@@ -72,7 +75,9 @@ Deno.serve(async (req) => {
       boutique_id: boutiqueId,
       boutique: { id: boutique.id, nom_public: boutique.nom_public, statut: boutique.statut },
       // deno-lint-ignore no-explicit-any
-      produits: (produits ?? []).map((p: any) => ({ ...p, offre: parProduit.get(p.id) ?? null })),
+      produits: (produits ?? []).map((p: any) => ({
+        ...p, mien: p.boutique_proprietaire_id === boutiqueId, boutique_proprietaire_id: undefined, offre: parProduit.get(p.id) ?? null,
+      })),
     });
   }
 
@@ -87,9 +92,13 @@ Deno.serve(async (req) => {
   if (!/^[a-z0-9-]{2,60}$/.test(produitId)) return json({ error: "Produit invalide" }, 400);
 
   const { data: produits, error: eProduit } = await db.from("produits")
-    .select("id,name,price,actif").eq("id", produitId).eq("actif", true).maybeSingle();
+    .select("id,name,price,actif,boutique_proprietaire_id").eq("id", produitId).eq("actif", true).maybeSingle();
   if (eProduit) { console.error("Catalogue vendeur :", eProduit.message); return json({ error: "Erreur serveur" }, 500); }
   if (!produits) return json({ error: "Produit introuvable ou archivé" }, 404);
+  // Un produit privé n'est utilisable que par sa boutique.
+  if (produits.boutique_proprietaire_id && produits.boutique_proprietaire_id !== boutiqueId) {
+    return json({ error: "Produit introuvable ou archivé" }, 404);
+  }
 
   const prix = entier(b.prix_xof);
   if (prix === null || prix < 1 || prix > 1_000_000) return json({ error: "Prix invalide" }, 400);

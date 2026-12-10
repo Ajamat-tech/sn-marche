@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { slug, detecterImage, imageAutorisee } from "../supabase/functions/_shared/produits.ts";
+assert.equal(slug("Robe Wax  Été !"), "robe-wax-ete");
+assert.equal(detecterImage(Uint8Array.from([0xff,0xd8,0xff,0xe0,0,0])).ext, "jpg");
+assert.equal(detecterImage(Uint8Array.from([0x89,0x50,0x4e,0x47,0,0,0,0,0,0])).ext, "png");
+assert.equal(detecterImage(Uint8Array.from([0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50,0])).ext, "webp");
+assert.equal(detecterImage(new TextEncoder().encode("<svg onload=x>")), null);
+const U = "https://x.supabase.co", id = "0b9f3b2e-1111-4222-8333-444455556666";
+assert.ok(imageAutorisee("images/a/b.webp", U, "casa"));
+assert.ok(!imageAutorisee("images/../config.js", U, "casa"));
+assert.ok(!imageAutorisee("https://evil.example/a.png", U, "casa"));
+assert.ok(imageAutorisee(`${U}/storage/v1/object/public/produits-images/casa/${id}.webp`, U, "casa"));
+assert.ok(!imageAutorisee(`${U}/storage/v1/object/public/produits-images/autre/${id}.webp`, U, "casa"));
+assert.ok(!imageAutorisee(`${U}/storage/v1/object/public/produits-images/casa/../autre/${id}.webp`, U, "casa"));
+console.log("produits.test OK");
