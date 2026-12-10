@@ -93,6 +93,12 @@ Deno.serve(async (req) => {
   }
 
   // deno-lint-ignore no-explicit-any
+  const produitsVisibles = ((produits.data ?? []) as any[]).filter((p) => {
+    const aOffre = (toutesParProduit.get(p.id)?.length ?? 0) > 0;
+    return slug === null ? (p.boutique_proprietaire_id == null || aOffre) : aOffre;
+  });
+
+  // deno-lint-ignore no-explicit-any
   return json({
     frais,
     boutique,
@@ -118,9 +124,7 @@ Deno.serve(async (req) => {
       modes_livraison: b.modes_livraison,
       frais: { A: b.frais_zone_a, B: b.frais_zone_b },
     })),
-    produits: ((produits.data ?? []) as any[]).filter((p) =>
-      slug === null || (toutesParProduit.get(p.id)?.length ?? 0) > 0
-    ).map((p: any) => {
+    produits: produitsVisibles.map((p: any) => {
       const liste = offresParProduit.get(p.id) ?? [];
       return {
         id: p.id, name: p.name, price: p.price, category: p.category, img: p.img,
