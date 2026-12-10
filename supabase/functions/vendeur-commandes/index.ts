@@ -24,6 +24,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const historique = (data ?? []).map((c: any) => ({
     id: c.id, date: c.created_at, nom: c.nom, tel: c.tel, adresse: c.adresse, heure: c.heure,
+    dateLivraison: c.date_livraison ?? null,
     lat: c.lat, lng: c.lng, panier: c.panier,
     sousTotal: c.sous_total, fraisLivraison: c.frais_livraison, total: c.total, statut: c.statut, motif: c.motif_annulation ?? null,
     paiement: c.paiement_mode ? { mode: c.paiement_mode, ref: c.paiement_ref } : null,
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
         return sortie;
       };
       const [parents, lignes, paiements] = await Promise.all([
-        parLots("commandes_principales", "id,reference,client_nom,client_telephone,adresse_livraison,ville_livraison,instructions_livraison,latitude,longitude,created_at", "id", parentIds),
+        parLots("commandes_principales", "id,reference,client_nom,client_telephone,adresse_livraison,ville_livraison,instructions_livraison,latitude,longitude,date_livraison,heure_livraison,created_at", "id", parentIds),
         parLots("sous_commande_lignes", "sous_commande_id,nom_produit_snapshot,prix_unitaire_xof,quantite", "sous_commande_id", ids),
         parLots("paiements", "id,sous_commande_id,mode_paiement,reference_prestataire,cle_idempotence,statut,verifie_at,motif_rejet", "sous_commande_id", ids),
       ]);
@@ -79,7 +80,8 @@ Deno.serve(async (req) => {
         const adresse = [parent.adresse_livraison, parent.ville_livraison, parent.instructions_livraison].filter(Boolean).join(" · ");
         marketplace.push({
           id: s.reference, date: s.created_at, nom: parent.client_nom, tel: parent.client_telephone,
-          adresse, heure: "dès que possible", lat: parent.latitude, lng: parent.longitude,
+          adresse, heure: parent.heure_livraison || "dès que possible", dateLivraison: parent.date_livraison ?? null,
+          lat: parent.latitude, lng: parent.longitude,
           // deno-lint-ignore no-explicit-any
           panier: (lignesParSousCommande.get(s.id) ?? []).map((l: any) => ({ name: l.nom_produit_snapshot, price: l.prix_unitaire_xof, quantity: l.quantite })),
           sousTotal: s.total_a_payer_xof - s.frais_livraison_xof,

@@ -1,8 +1,12 @@
-const cacheName = "sn-marche-cache-v35";
+const cacheName = "sn-marche-cache-v37";
 const assets = [
   "./",
   "./index.html",
   "./boutique.html",
+  "./a-propos.html",
+  "./mentions-legales.html",
+  "./conditions.html",
+  "./confidentialite.html",
   "./offline.html",
   "./style.css",
   "./boutique-polish.css",

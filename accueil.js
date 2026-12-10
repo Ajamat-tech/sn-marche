@@ -269,10 +269,37 @@
   });
   document.getElementById("vendreBtn").href = "https://wa.me/" + encodeURIComponent(WHATSAPP) +
     "?text=" + encodeURIComponent("Bonjour, je souhaite ouvrir ma boutique sur SN Market.");
+  var vendre2 = document.getElementById("vendreBtn2");
+  if (vendre2) vendre2.href = document.getElementById("vendreBtn").href;
 
   salutation(); motsAleatoires(); diaporama(); pauseBouton(); affiches(); bandeau(); inclinaison(); surprise();
   if (mq.addEventListener) mq.addEventListener("change", diaporama);
   reveler(document.querySelectorAll(".rev"));
   window.addEventListener("storage", salutation);
   charger();
+})();
+
+/* ---- Switch client / partenaire ---- */
+(function () {
+  var tabs = [document.getElementById("tabClient"), document.getElementById("tabPartenaire")];
+  var pans = [document.getElementById("panClient"), document.getElementById("panPartenaire")];
+  if (!tabs[0] || !tabs[1]) return;
+  function choisir(i, focus) {
+    tabs.forEach(function (t, k) {
+      t.classList.toggle("on", k === i); t.setAttribute("aria-selected", k === i ? "true" : "false"); t.tabIndex = k === i ? 0 : -1;
+      pans[k].classList.toggle("hidden", k !== i);
+    });
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { choisir(i); });
+    t.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); choisir(1 - i, true); }
+    });
+  });
+  function ouvrirPartenaire() { choisir(1); }
+  if (location.hash === "#partenaire") ouvrirPartenaire();
+  window.addEventListener("hashchange", function () {
+    if (location.hash === "#partenaire") ouvrirPartenaire();
+  });
 })();

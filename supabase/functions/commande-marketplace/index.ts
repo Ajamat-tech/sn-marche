@@ -22,6 +22,12 @@ const uuid = (v: unknown): string | null => {
   const s = txt(v, 36).toLowerCase();
   return UUID.test(s) ? s : null;
 };
+const dateIso = (v: unknown): string => {
+  const s = txt(v, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : "";
+};
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -49,9 +55,16 @@ Deno.serve(async (req) => {
   const ville = txt(b.ville, 60);
   const instructions = txt(b.instructions, 200);
   const heure = txt(b.heure, 5);
+  const dateLivraison = dateIso(b.date_livraison);
   if (!nom || !tel) return json({ error: "Profil client incomplet", code: "profil_incomplet" }, 400);
   if (adresse.length < 5) return json({ error: "Adresse de livraison invalide", code: "adresse_invalide" }, 400);
   if (!/^\d{2}:\d{2}$/.test(heure)) return json({ error: "Heure de livraison invalide", code: "heure_invalide" }, 400);
+  if (b.date_livraison !== undefined && b.date_livraison !== null && b.date_livraison !== "" && !dateLivraison) {
+    return json({ error: "Jour de livraison invalide", code: "date_livraison_invalide" }, 400);
+  }
+  if (dateLivraison && dateLivraison < new Date().toISOString().slice(0, 10)) {
+    return json({ error: "Le jour de livraison est déjà passé", code: "date_livraison_invalide" }, 400);
+  }
 
   const lat = coord(b.lat, 90);
   const lng = coord(b.lng, 180);
@@ -284,6 +297,11 @@ Deno.serve(async (req) => {
   }
 
   const resultat = (data ?? {}) as Record<string, unknown>;
+  const { error: eCreneau } = await db.from("commandes_principales")
+    .update({ date_livraison: dateLivraison || null, heure_livraison: heure })
+    .eq("cle_idempotence", cle);
+  if (eCreneau) console.error("Enregistrement jour/heure livraison :", eCreneau.message);
+
   if (resultat.deja !== true) {
     // deno-lint-ignore no-explicit-any
     const sous = Array.isArray(resultat.sous_commandes) ? resultat.sous_commandes as any[] : [];
@@ -300,6 +318,7 @@ Deno.serve(async (req) => {
           commande_principale: resultat.reference,
           boutique_id: sc.boutique_id ?? null,
           total: sc.total ?? null,
+          date_livraison: dateLivraison || null,
           heure,
         },
         boutique_id: sc.boutique_id ?? null,
@@ -314,6 +333,7 @@ Deno.serve(async (req) => {
     total: resultat.total,
     sous_commandes: resultat.sous_commandes ?? [],
     cle_idempotence: cle,
+    date_livraison: dateLivraison || null,
     heure,
   }, resultat.deja === true ? 200 : 201);
 });

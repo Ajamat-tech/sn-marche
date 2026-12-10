@@ -172,3 +172,36 @@ body.boutique-non-alimentation .hero .hero-shop-name {
   .item.carte-sans-photo::before { height: 100px; }
   .avec-panier-flottant { padding-bottom: 96px; }
 }
+
+/* Panier : hauteur adaptée au viewport mobile et champs date/heure confortables. */
+#cart {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding-bottom: calc(1.5em + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-bottom: 1.5em;
+}
+#cart form input[type="date"],
+#cart form input[type="time"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+body.cart-open .cart-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 480px) {
+  #cart {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 1.25em 0.95em calc(1.25em + env(safe-area-inset-bottom, 0px));
+  }
+  #cart form input,
+  #cart form textarea {
+    font-size: 16px;
+  }
+}

@@ -106,7 +106,7 @@ async function chercher(id, tel, silencieux) {
       const liste = JSON.parse(localStorage.getItem("commandes") || "[]");
       const c = liste.find(x => x.id === id && String(x.tel).replace(/\D/g, "").slice(-4) === tel);
       if (!c) throw new Error("Commande introuvable");
-      data = { id: c.id, statut: c.statut, date: c.date, heure: c.heure, total: c.total, articles: c.panier, motif: c.motif || null };
+      data = { id: c.id, statut: c.statut, date: c.date, heure: c.heure, dateLivraison: c.dateLivraison || null, total: c.total, articles: c.panier, motif: c.motif || null };
     }
     courant = { id, tel };
     afficher(data);
@@ -120,7 +120,11 @@ function afficher(d) {
   $("result").classList.remove("hidden");
   $("rId").textContent = d.id;
   const dt = new Date(d.date);
-  $("rSub").textContent = `Passée le ${dt.toLocaleDateString("fr-FR")} à ${dt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · Livraison souhaitée ${d.heure} · ${fcfa(d.total)}`;
+  const jourLivraison = d.dateLivraison
+    ? new Date(`${d.dateLivraison}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+    : "";
+  const heureLivraison = d.heure && d.heure !== "dès que possible" ? `à ${d.heure}` : (d.heure || "");
+  $("rSub").textContent = `Passée le ${dt.toLocaleDateString("fr-FR")} à ${dt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · Livraison souhaitée${jourLivraison ? ` le ${jourLivraison}` : ""}${heureLivraison ? ` ${heureLivraison}` : ""} · ${fcfa(d.total)}`;
   const annulee = d.statut === "annulee";
   $("rCancel").classList.toggle("hidden", !annulee);
   $("rCancelTxt").textContent = d.motif ? `Cette commande a été annulée. Motif : ${d.motif}` : "Cette commande a été annulée.";
