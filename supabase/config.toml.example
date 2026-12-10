@@ -24,6 +24,10 @@ verify_jwt = false
 verify_jwt = false
 [functions.vendeur-catalogue]
 verify_jwt = false
+[functions.vendeur-image]
+verify_jwt = false
+[functions.vendeur-produit]
+verify_jwt = false
 [functions.admin-login]
 verify_jwt = false
 [functions.admin-produits]
