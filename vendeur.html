@@ -120,6 +120,11 @@
     .offer-row .offer-action { flex: 0 0 auto; align-self: center; border: 1px solid var(--orange); color: var(--orange-d); background: #fff; padding: 8px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; }
     .offer-row.has-offer { border-left: 3px solid var(--green); }
     .offer-row.no-offer { border-left: 3px solid var(--line); }
+    .nouveau-produit { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 11px; border-radius: 12px; border: 1px dashed var(--orange); background: #fff; color: var(--orange-d); font-weight: 700; }
+    .photo-zone { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .photo-zone img, .photo-zone .vide { width: 84px; height: 84px; flex: 0 0 84px; border-radius: 12px; border: 1px solid var(--line); object-fit: cover; background: #f6f1ea; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.6rem; }
+    .photo-zone label { border: 1px solid var(--orange); color: var(--orange-d); background: #fff; padding: 9px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; cursor: pointer; }
+    .offer-row .prod-action { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; padding: 8px 10px; border-radius: 10px; font-size: .85rem; color: var(--muted); }
     .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 30; }
     .modal-card { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
     .modal-card h2 { margin: 0 0 4px; font-size: 1.2rem; }
@@ -189,6 +194,7 @@
           <button type="button" data-cf="offre">Mes offres</button>
           <button type="button" data-cf="sans">Sans offre</button>
         </div>
+        <button type="button" class="nouveau-produit" id="newProductBtn"><i class="fa-solid fa-plus"></i> Nouveau produit</button>
         <div id="catalogueList"></div>
       </div>
 
@@ -203,6 +209,42 @@
         <div id="stockList"></div>
       </div>
     </main>
+  </div>
+
+  <!-- ===== CRÉATION / MODIFICATION D'UN PRODUIT ===== -->
+  <div id="prodModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="prodTitle">
+    <form class="modal-card" id="prodForm">
+      <h2 id="prodTitle">Nouveau produit</h2>
+      <p class="sub">Ce produit n'apparaît que dans votre boutique.</p>
+      <div class="photo-zone">
+        <div class="vide" id="prodPhotoVide"><i class="fa-solid fa-image"></i></div>
+        <img id="prodPhoto" class="hidden" alt="Photo du produit" />
+        <label for="prodFile"><i class="fa-solid fa-camera"></i> Choisir une photo</label>
+        <input id="prodFile" type="file" accept="image/*" class="hidden" />
+      </div>
+      <label class="field">Nom du produit
+        <input id="prodName" type="text" maxlength="80" required />
+      </label>
+      <label class="field">Catégorie
+        <input id="prodCat" type="text" maxlength="30" list="prodCatList" required placeholder="ex : robes, chaussures, riz" />
+        <datalist id="prodCatList"></datalist>
+      </label>
+      <label class="field">Prix (FCFA)
+        <input id="prodPrice" type="number" min="1" max="1000000" step="1" required />
+      </label>
+      <div id="prodStockBloc">
+        <label class="check-line"><input id="prodManageStock" type="checkbox" /> Gérer le stock</label>
+        <label class="field hidden" id="prodStockField">Stock disponible
+          <input id="prodStock" type="number" min="0" max="100000" step="1" value="1" />
+        </label>
+        <label class="check-line"><input id="prodAvailable" type="checkbox" checked /> Disponible à la vente</label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="prodCancel">Annuler</button>
+        <button type="submit" class="primary" id="prodSave">Enregistrer</button>
+      </div>
+      <button type="button" class="danger hidden" id="prodArchive" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;color:var(--red);border:1px solid var(--line);background:#fff"><i class="fa-solid fa-box-archive"></i> Archiver ce produit</button>
+    </form>
   </div>
 
   <!-- ===== ÉDITION D'UNE OFFRE ===== -->
@@ -625,6 +667,7 @@ function renderCatalogue() {
     html += `<div class="stock-row offer-row ${o ? "has-offer" : "no-offer"}">
       <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
         <span>${details}</span></div>
+      ${p.mien ? `<button type="button" class="prod-action" data-prod="${esc(p.id)}" aria-label="Modifier le produit"><i class="fa-solid fa-pen"></i></button>` : ""}
       <button type="button" class="offer-action" data-offer-product="${esc(p.id)}">${o ? "Modifier" : "Créer l'offre"}</button>
     </div>`;
   }
@@ -700,6 +743,90 @@ async function enregistrerOffre(event) {
   }
 }
 
+/* ===== Produits créés par le vendeur ===== */
+let prodActif = null, prodImgUrl = "", prodImgBase64 = "";
+const IMG_MAX_COTE = 1200, IMG_MAX_OCTETS = 600 * 1024;
+
+function reduireImage(fichier) {            // redimensionne et compresse dans le navigateur (WebP)
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(fichier), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, IMG_MAX_COTE / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let q = 0.85;
+      const essai = () => c.toBlob(b => {
+        if (!b) return reject(new Error("Image illisible"));
+        if (b.size > IMG_MAX_OCTETS && q > 0.4) { q -= 0.15; return essai(); }
+        if (b.size > IMG_MAX_OCTETS) return reject(new Error("Image trop lourde"));
+        const fr = new FileReader();
+        fr.onload = () => resolve({ b64: String(fr.result).split(",")[1], apercu: URL.createObjectURL(b) });
+        fr.readAsDataURL(b);
+      }, "image/webp", q);
+      essai();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Image illisible")); };
+    img.src = url;
+  });
+}
+
+function afficherPhoto(src) {
+  $("prodPhoto").src = src || ""; $("prodPhoto").classList.toggle("hidden", !src);
+  $("prodPhotoVide").classList.toggle("hidden", !!src);
+}
+
+function ouvrirProduit(id) {
+  const p = id ? produitsCatalogue.find(x => x.id === id && x.mien) : null;
+  prodActif = p || null; prodImgUrl = p ? p.img : ""; prodImgBase64 = "";
+  $("prodTitle").textContent = p ? "Modifier le produit" : "Nouveau produit";
+  $("prodName").value = p ? p.name : ""; $("prodCat").value = p ? p.category : "";
+  $("prodPrice").value = p ? p.price : ""; $("prodFile").value = "";
+  $("prodStockBloc").classList.toggle("hidden", !!p);   // stock et disponibilité d'un produit existant : onglets Offres / Stock
+  $("prodManageStock").checked = false; $("prodStock").value = 1; $("prodAvailable").checked = true;
+  $("prodStockField").classList.add("hidden");
+  $("prodArchive").classList.toggle("hidden", !p);
+  const cats = [...new Set(produitsCatalogue.map(x => x.category))];
+  $("prodCatList").innerHTML = cats.map(c => `<option value="${esc(c)}">`).join("");
+  afficherPhoto(p && p.img && !p.img.endsWith("placeholder.png") ? p.img : "");
+  $("prodModal").classList.remove("hidden"); $("prodName").focus();
+}
+function fermerProduit() { $("prodModal").classList.add("hidden"); prodActif = null; }
+
+async function appelProduit(chemin, corps) {
+  const r = await fetch(`${API_URL}/${chemin}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(corps) });
+  if (r.status === 401 || r.status === 403) { fermerProduit(); toast("Session expirée"); logout(); throw new Error("session"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Échec de l'enregistrement");
+  return d;
+}
+
+async function enregistrerProduit(event) {
+  event.preventDefault();
+  const prix = Number.parseInt($("prodPrice").value, 10);
+  if (!Number.isInteger(prix) || prix < 1 || prix > 1000000) { toast("Prix invalide"); return; }
+  const gestion = $("prodManageStock").checked, stock = Number.parseInt($("prodStock").value, 10);
+  if (!prodActif && gestion && (!Number.isInteger(stock) || stock < 0)) { toast("Stock invalide"); return; }
+  const bouton = $("prodSave"); bouton.disabled = true; bouton.textContent = "Enregistrement…";
+  try {
+    let img = prodImgUrl;
+    if (prodImgBase64) { img = (await appelProduit("vendeur-image", { data: prodImgBase64 })).url; }
+    const corps = { name: $("prodName").value.trim(), category: $("prodCat").value.trim(), price: prix, img };
+    if (prodActif) await appelProduit("vendeur-produit", { ...corps, action: "modifier", id: prodActif.id });
+    else await appelProduit("vendeur-produit", { ...corps, action: "creer", gestion_stock: gestion, stock_disponible: gestion ? stock : null, est_disponible: $("prodAvailable").checked });
+    const creation = !prodActif;
+    fermerProduit(); await chargerCatalogue(); toast(creation ? "Produit créé" : "Produit modifié");
+  } catch (e) { if (e.message !== "session") toast(e.message || "Échec de l'enregistrement"); }
+  finally { bouton.disabled = false; bouton.textContent = "Enregistrer"; }
+}
+
+async function archiverProduit() {
+  if (!prodActif || !confirm(`Archiver « ${prodActif.name} » ? Il ne sera plus vendu.`)) return;
+  try { await appelProduit("vendeur-produit", { action: "archiver", id: prodActif.id }); fermerProduit(); await chargerCatalogue(); toast("Produit archivé"); }
+  catch (e) { if (e.message !== "session") toast(e.message || "Échec"); }
+}
+
 function changerVue(v) {
   $("ordersView").classList.toggle("hidden", v !== "commandes");
   $("catalogueView").classList.toggle("hidden", v !== "catalogue");
@@ -748,6 +875,18 @@ document.addEventListener("DOMContentLoaded", () => {
   $("catalogueTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cf; if (!f) return; filtreCatalogue = f; $("catalogueTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.cf === f)); renderCatalogue(); });
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-offer-product]"); if (b) ouvrirOffre(b.dataset.offerProduct); });
   $("offerForm").addEventListener("submit", enregistrerOffre);
+  $("newProductBtn").addEventListener("click", () => ouvrirProduit(null));
+  $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-prod]"); if (b) ouvrirProduit(b.dataset.prod); });
+  $("prodForm").addEventListener("submit", enregistrerProduit);
+  $("prodCancel").addEventListener("click", fermerProduit);
+  $("prodArchive").addEventListener("click", archiverProduit);
+  $("prodManageStock").addEventListener("change", () => $("prodStockField").classList.toggle("hidden", !$("prodManageStock").checked));
+  $("prodModal").addEventListener("click", e => { if (e.target === $("prodModal")) fermerProduit(); });
+  $("prodFile").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const r = await reduireImage(f); prodImgBase64 = r.b64; afficherPhoto(r.apercu); }
+    catch (err) { prodImgBase64 = ""; toast(err.message || "Image illisible"); }
+  });
   $("offerCancel").addEventListener("click", fermerOffre);
   $("offerManageStock").addEventListener("change", majChampStock);
   $("offerModal").addEventListener("click", e => { if (e.target === $("offerModal")) fermerOffre(); });
