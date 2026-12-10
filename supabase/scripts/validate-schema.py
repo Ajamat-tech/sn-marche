@@ -83,16 +83,16 @@ def main() -> int:
         checks = {
             "tables": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'", "33"),
             "vues": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v'", "3"),
-            "fonctions": ("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'", "10"),
+            "fonctions": ("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'", "12"),
             "sequences": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='S'", "4"),
             "rls": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity", "33"),
             "policies": ("select count(*) from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'", "0"),
             "pk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='p'", "33"),
             "unique": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='u'", "14"),
-            "check": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='c'", "107"),
-            "fk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='f'", "61"),
-            "index": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='i'", "94"),
-            "triggers": ("select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal", "9"),
+            "check": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='c'", "108"),
+            "fk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='f'", "62"),
+            "index": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='i'", "95"),
+            "triggers": ("select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal", "10"),
             "grants_anon": ("select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated')", "0"),
             "exec_anon": ("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'EXECUTE')", "0"),
             "exec_auth": ("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')", "0"),
@@ -115,7 +115,7 @@ def main() -> int:
                 print(f"- {failure}", file=sys.stderr)
             return 1
 
-        print("Schéma valide : 33 tables, 3 vues, 10 fonctions, 61 FK, 0 accès anon/authenticated.")
+        print("Schéma valide : 33 tables, 3 vues, 12 fonctions, 62 FK, 0 accès anon/authenticated.")
         return 0
     finally:
         if started:

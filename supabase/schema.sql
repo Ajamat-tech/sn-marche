@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-07T22:02:10+00:00.
+-- Générée le 2026-12-10T03:54:11+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -95,7 +95,8 @@ create table public."boutiques" (
     "jours_fermes" jsonb default '[]'::jsonb not null,
     "frais_zone_a" integer default 1000 not null,
     "frais_zone_b" integer default 1500 not null,
-    "ordre" integer default 0 not null
+    "ordre" integer default 0 not null,
+    "categories" text[] default '{}'::text[] not null
 );
 
 create table public."commande_evenements" (
@@ -128,7 +129,8 @@ create table public."commandes" (
     "motif_annulation" text,
     "paiement_mode" text,
     "paiement_ref" text,
-    "boutique_id" uuid
+    "boutique_id" uuid,
+    "date_livraison" date
 );
 
 create table public."commandes_principales" (
@@ -151,7 +153,9 @@ create table public."commandes_principales" (
     "devise" text default 'XOF'::text not null,
     "cle_idempotence" text,
     "created_at" timestamp with time zone default now() not null,
-    "updated_at" timestamp with time zone default now() not null
+    "updated_at" timestamp with time zone default now() not null,
+    "date_livraison" date,
+    "heure_livraison" text
 );
 
 create table public."commissions" (
@@ -399,7 +403,8 @@ create table public."produits" (
     "sort" integer default 0 not null,
     "updated_at" timestamp with time zone default now() not null,
     "rupture_depuis" timestamp with time zone,
-    "cree_par_boutique_id" uuid
+    "cree_par_boutique_id" uuid,
+    "boutique_proprietaire_id" uuid
 );
 
 create table public."profils" (
@@ -520,6 +525,7 @@ alter table public."ajustements_commissions" add constraint "ajustements_commiss
 alter table public."ajustements_commissions" add constraint "ajustements_commissions_variation_base_xof_check" CHECK (variation_base_xof <> 0);
 alter table public."boutiques" add constraint "boutiques_pkey" PRIMARY KEY (id);
 alter table public."boutiques" add constraint "boutiques_slug_key" UNIQUE (slug);
+alter table public."boutiques" add constraint "boutiques_categories_valides" CHECK (categories <@ ARRAY['mode'::text, 'tech'::text, 'electromenager'::text, 'beaute'::text, 'alimentation'::text]);
 alter table public."boutiques" add constraint "boutiques_frais_ck" CHECK (frais_zone_a >= 0 AND frais_zone_b >= 0);
 alter table public."boutiques" add constraint "boutiques_modes_livraison_check" CHECK (cardinality(modes_livraison) > 0 AND modes_livraison <@ ARRAY['plateforme'::text, 'boutique'::text]);
 alter table public."boutiques" add constraint "boutiques_statut_check" CHECK (statut = ANY (ARRAY['brouillon'::text, 'en_attente'::text, 'active'::text, 'suspendue'::text, 'refusee'::text, 'archivee'::text]));
@@ -706,6 +712,7 @@ alter table public."paiements" add constraint "paiements_sous_commande_id_fkey" 
 alter table public."paiements" add constraint "paiements_verifie_par_compte_id_fkey" FOREIGN KEY (verifie_par_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
 alter table public."partenaires" add constraint "partenaires_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE;
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_organisation_operatrice_id_fkey" FOREIGN KEY (organisation_operatrice_id) REFERENCES organisations(id);
+alter table public."produits" add constraint "produits_boutique_proprietaire_id_fkey" FOREIGN KEY (boutique_proprietaire_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."produits" add constraint "produits_cree_par_boutique_id_fkey" FOREIGN KEY (cree_par_boutique_id) REFERENCES boutiques(id);
 alter table public."profils" add constraint "profils_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public."reglements_commissions" add constraint "reglements_commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
@@ -761,6 +768,7 @@ CREATE UNIQUE INDEX paiements_provider_reference_unique ON public.paiements USIN
 CREATE INDEX paiements_suborder_status_idx ON public.paiements USING btree (sous_commande_id, statut);
 CREATE INDEX paiements_verification_idx ON public.paiements USING btree (statut, verifie_at);
 CREATE INDEX produits_actif_idx ON public.produits USING btree (actif, kind, sort);
+CREATE INDEX produits_proprietaire_idx ON public.produits USING btree (boutique_proprietaire_id) WHERE (boutique_proprietaire_id IS NOT NULL);
 CREATE INDEX reglements_commissions_store_date_idx ON public.reglements_commissions USING btree (boutique_id, created_at DESC);
 CREATE INDEX remboursements_payment_status_idx ON public.remboursements USING btree (paiement_id, statut);
 CREATE INDEX sous_commande_evenements_order_date_idx ON public.sous_commande_evenements USING btree (sous_commande_id, created_at DESC);
@@ -774,6 +782,138 @@ CREATE INDEX stocks_mouvements_offre_date_idx ON public.stocks_mouvements USING 
 CREATE INDEX stocks_mouvements_reference_idx ON public.stocks_mouvements USING btree (reference_type, reference_id);
 
 -- Fonctions
+CREATE OR REPLACE FUNCTION public.annuler_sous_commande_marketplace(p_sous_commande_id uuid, p_motif text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_sc record;
+  v_parent record;
+  v_ligne record;
+  v_offre record;
+  v_avant integer;
+  v_liberations jsonb := '[]'::jsonb;
+  v_paiements_annules integer := 0;
+  v_paiements_confirmes integer := 0;
+  v_parent_statut text;
+begin
+  select * into v_sc
+    from public.sous_commandes
+   where id = p_sous_commande_id
+   for update;
+  if not found then
+    raise exception 'SOUS_COMMANDE_INTROUVABLE';
+  end if;
+
+  -- Sérialise les annulations d'une même commande principale.
+  select * into v_parent
+    from public.commandes_principales
+   where id = v_sc.commande_principale_id
+   for update;
+
+  if v_sc.statut in ('annulee', 'refusee', 'echec') then
+    return jsonb_build_object(
+      'deja', true,
+      'statut', v_sc.statut,
+      'liberations', v_liberations,
+      'paiements_annules', 0
+    );
+  end if;
+  if v_sc.statut = 'livree' then
+    raise exception 'SOUS_COMMANDE_LIVREE';
+  end if;
+
+  update public.sous_commandes
+     set statut = 'annulee', updated_at = now()
+   where id = v_sc.id;
+
+  for v_ligne in
+    select * from public.sous_commande_lignes
+     where sous_commande_id = v_sc.id
+     order by created_at, id
+  loop
+    select * into v_offre
+      from public.offres_boutique
+     where id = v_ligne.offre_id
+     for update;
+
+    if found and v_offre.gestion_stock then
+      v_avant := coalesce(v_offre.stock_disponible, 0);
+      update public.offres_boutique
+         set stock_disponible = v_avant + v_ligne.quantite,
+             updated_at = now()
+       where id = v_offre.id;
+
+      insert into public.stocks_mouvements(
+        offre_id, type_mouvement, variation, stock_avant, stock_apres,
+        motif, reference_type, reference_id
+      ) values (
+        v_offre.id, 'liberation', v_ligne.quantite, v_avant, v_avant + v_ligne.quantite,
+        left('Annulation commande' || coalesce(' : ' || nullif(p_motif, ''), ''), 200),
+        'sous_commande', v_sc.id::text
+      );
+
+      v_liberations := v_liberations || jsonb_build_object(
+        'offre_id', v_offre.id,
+        'quantite', v_ligne.quantite,
+        'stock_avant', v_avant,
+        'stock_apres', v_avant + v_ligne.quantite
+      );
+    end if;
+  end loop;
+
+  select count(*) into v_paiements_confirmes
+    from public.paiements
+   where sous_commande_id = v_sc.id
+     and statut in ('confirme', 'collecte_signalee');
+
+  with maj as (
+    update public.paiements
+       set statut = 'annule', updated_at = now()
+     where sous_commande_id = v_sc.id
+       and statut in ('en_attente', 'initie')
+     returning 1
+  )
+  select count(*) into v_paiements_annules from maj;
+
+  if v_paiements_confirmes = 0 then
+    update public.sous_commandes
+       set paiement_statut = 'annule', updated_at = now()
+     where id = v_sc.id;
+  end if;
+
+  update public.commissions
+     set statut = 'annulee', updated_at = now()
+   where sous_commande_id = v_sc.id
+     and statut in ('a_calculer', 'a_regler', 'partiellement_reglee');
+
+  if not exists (
+    select 1
+      from public.sous_commandes
+     where commande_principale_id = v_sc.commande_principale_id
+       and statut not in ('annulee', 'refusee', 'echec')
+  ) then
+    update public.commandes_principales
+       set statut = 'annulee', updated_at = now()
+     where id = v_sc.commande_principale_id
+       and statut not in ('terminee', 'annulee');
+  end if;
+
+  select statut into v_parent_statut
+    from public.commandes_principales
+   where id = v_sc.commande_principale_id;
+
+  return jsonb_build_object(
+    'deja', false,
+    'statut', 'annulee',
+    'parent_statut', v_parent_statut,
+    'liberations', v_liberations,
+    'paiements_annules', v_paiements_annules
+  );
+end
+$function$;
+
 CREATE OR REPLACE FUNCTION public.creer_commande_marketplace(p jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -947,6 +1087,43 @@ CREATE OR REPLACE FUNCTION public.journal_interdit()
  SET search_path TO 'pg_catalog'
 AS $function$
 begin raise exception 'Le journal est en ajout seul'; end $function$;
+
+CREATE OR REPLACE FUNCTION public.trg_commission_sous_commande()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_montant integer;
+begin
+  if new.base_commission_xof is null or new.base_commission_xof <= 0 then
+    return null;
+  end if;
+  if new.plan_code_snapshot is null or new.commission_pct_snapshot is null then
+    return null;
+  end if;
+
+  v_montant := round(new.base_commission_xof::numeric * new.commission_pct_snapshot / 100.0)::integer;
+
+  insert into public.commissions(
+    sous_commande_id, boutique_id, plan_code_snapshot, taux_snapshot,
+    base_eligible_xof, montant_commission_xof, statut
+  ) values (
+    new.id, new.boutique_id, new.plan_code_snapshot, new.commission_pct_snapshot,
+    new.base_commission_xof, v_montant, 'a_regler'
+  )
+  on conflict (sous_commande_id) do update
+    set boutique_id = excluded.boutique_id,
+        plan_code_snapshot = excluded.plan_code_snapshot,
+        taux_snapshot = excluded.taux_snapshot,
+        base_eligible_xof = excluded.base_eligible_xof,
+        montant_commission_xof = excluded.montant_commission_xof,
+        updated_at = now()
+    where public.commissions.statut in ('a_calculer', 'a_regler', 'partiellement_reglee');
+
+  return null;
+end
+$function$;
 
 CREATE OR REPLACE FUNCTION public.trg_totaux_commande_principale()
  RETURNS trigger
@@ -1202,6 +1379,7 @@ CREATE TRIGGER trg_valider_beneficiaire_paiement BEFORE INSERT OR UPDATE ON paie
 CREATE TRIGGER trg_evenements_ajout_seul BEFORE DELETE OR UPDATE ON sous_commande_evenements FOR EACH ROW EXECUTE FUNCTION evenements_interdit_modif();
 CREATE CONSTRAINT TRIGGER ctrg_totaux_lignes AFTER INSERT OR UPDATE ON sous_commande_lignes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_totaux_sous_commande();
 CREATE CONSTRAINT TRIGGER ctrg_totaux_sc AFTER INSERT OR UPDATE ON sous_commandes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_totaux_sous_commande();
+CREATE TRIGGER trg_commission_sc AFTER INSERT OR UPDATE OF sous_total_brut_xof, base_commission_xof, plan_code_snapshot, commission_pct_snapshot ON sous_commandes FOR EACH ROW EXECUTE FUNCTION trg_commission_sous_commande();
 
 -- Row Level Security
 alter table public."abonnements_boutiques" enable row level security;

@@ -144,7 +144,7 @@ flowchart LR
 ### 4.3 Base de données
 
 - PostgreSQL Supabase.
-- Baseline `supabase/schema.sql` : 33 tables, 3 vues, 10 fonctions, 61 clés étrangères, 94 index, 9 triggers.
+- Baseline `supabase/schema.sql` : 33 tables, 3 vues, 12 fonctions, 62 clés étrangères, 95 index, 10 triggers.
 - RLS activée partout, aucune policy, aucun grant direct à `anon` ou `authenticated`.
 - Accès uniquement via les Edge Functions en `service_role`.
 - Privilèges par défaut durcis pour les nouveaux objets.

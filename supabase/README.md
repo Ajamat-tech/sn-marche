@@ -4,7 +4,7 @@ Ce dossier contient tout le backend de la plateforme SN MARKET : commandes de to
 
 ## 1. Créer le projet et la base
 1. Créer un projet sur https://supabase.com.
-2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète de l'état live v9 : 33 tables, 10 fonctions, 3 vues), puis `seed.sql`.
+2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète de l'état live v9 : 33 tables, 12 fonctions, 3 vues), puis `seed.sql`.
    Les migrations de `supabase/migrations/` documentent l'historique déjà intégré à cette baseline : ne pas les rejouer sur une base créée avec `schema.sql`. Pour une base existante, appliquer uniquement les nouvelles migrations dans l'ordre.
    La sécurité repose sur RLS active et aucun grant `anon`/`authenticated` : le navigateur ne peut rien lire ni écrire directement, seules les fonctions `service_role` y accèdent.
 
@@ -74,15 +74,15 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 
 ## 5. Vérifier
 1. Le site affiche le catalogue (si le serveur est injoignable, il utilise la copie en cache ou le catalogue par défaut).
-2. Passer une commande : elle apparaît dans **Table Editor > commandes** et dans `vendeur.html` (PIN vendeur).
+2. Passer une commande en choisissant le **jour** et l'heure de livraison : elle apparaît dans **Table Editor > commandes** et dans `vendeur.html` (PIN vendeur), avec le créneau demandé.
 3. Dans `vendeur.html > Catalogue`, créer une offre (prix, stock) : elle apparaît sur le site. Dans `Stock`, mettre un produit en rupture : il devient « Indisponible ».
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, puis `20261210120000_produits_vendeur.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier`, `catalogue` et `commande` ; déployer les fonctions `boutiques`, `client-commandes`, `vendeur-image` et `vendeur-produit` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `client-commandes`, `vendeur-image` et `vendeur-produit` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
-- `supabase/schema.sql` est la baseline complète de l'état live v9 : 33 tables, 3 vues, 10 fonctions, 61 clés étrangères, 94 index et 9 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde.
+- `supabase/schema.sql` est la baseline complète de l'état live v9 : 33 tables, 3 vues, 12 fonctions, 62 clés étrangères, 95 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison demandés.
 - Régénérer après une migration : `SUPABASE_ACCESS_TOKEN=... python3 supabase/scripts/generate-schema.py supabase/schema.sql`.
 - Valider sur un PostgreSQL local jetable : `python3 supabase/scripts/validate-schema.py` (nécessite `initdb`, `pg_ctl` et `psql`). Le script vérifie la structure, les privilèges et l'absence d'accès `anon`/`authenticated`.
 - Ne pas rejouer `schema.sql` sur une base existante : appliquer uniquement les nouvelles migrations.
@@ -92,13 +92,13 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 |---|---|---|
 | `catalogue` | public (lecture) | produits actifs, offres par boutique, stock, frais de livraison |
 | `boutiques` | public (lecture) | boutiques actives, identifiant public = slug, sans UUID |
-| `commande` | public | enregistre une commande historique après vérification |
-| `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré |
+| `commande` | public | enregistre une commande historique après vérification, avec jour et heure de livraison demandés |
+| `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré, jour et heure enregistrés sur la commande principale |
 | `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`) |
 | `client-commandes` | client connecté | historique des 20 dernières commandes du client, sans données d’un autre client |
 | `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
-| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace, statuts, ruptures, offres de la boutique |
+| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres de la boutique |
 | `vendeur-produit`, `vendeur-image` | staff ou admin | créer/modifier/archiver ses produits privés et téléverser une photo (700 Ko maximum) |
 | `admin-produits` | admin | créer, modifier, archiver produits et packs |
 | `admin-parametres` | admin | frais, boutique ouverte/fermée, message, horaires de livraison, jours fermés |
@@ -106,7 +106,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-boutiques` | admin | créer/modifier les boutiques, leur organisation, statut, plan, contacts, modes de livraison (alias `livraison`/`retrait` acceptés) et horaires |
 | `admin-comptes` | admin | créer des comptes, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
-| `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
+| `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, jour/heure demandés, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
 
 ## Comptes et journal (staff/admin)
 - **Compte principal** : l'admin se connecte avec le PIN des secrets (`ADMIN_PIN_*`), sans identifiant. Dans l'onglet Équipe, créer d'abord un compte staff par personne (identifiant + PIN).
@@ -127,6 +127,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 
 ## Limites connues
 - Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique).
+- Le jour et l'heure de livraison sont des souhaits du client : aucun créneau n'est garanti, aucune capacité par jour n'est contrôlée et le vendeur peut les ajuster lors de la préparation.
 - Un PIN de 4 chiffres reste faible face à un attaquant déterminé qui change d'adresse IP : préférer 6 chiffres ou plus pour l'admin.
 - Les fonctions sont testées sur le projet live et avec une base simulée : `bash tests/prepare.sh`, puis `cd tests && npx tsx run2.ts ../main.js` et `npx tsx marketplace.ts ../main.js`. La suite marketplace couvre aussi l'historique client et les adresses. `node --experimental-strip-types tests/produits.test.mjs` couvre les aides produits (slug, détection d'image, URL autorisée). La CI exécute les suites.
 - La baseline `schema.sql` est validée localement, mais la restauration complète d'une sauvegarde Supabase n'est pas encore testée ; une sauvegarde de référence existe dans `backups/maison-casa/`.
