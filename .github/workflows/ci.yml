@@ -102,5 +102,5 @@ jobs:
           create table auth.users(id uuid primary key);
           SQL
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "33"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "34"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
