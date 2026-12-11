@@ -44,3 +44,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.admin-boutiques]
 verify_jwt = false
+[functions.admin-commissions]
+verify_jwt = false
