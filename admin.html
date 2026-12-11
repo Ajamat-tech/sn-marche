@@ -163,6 +163,7 @@
         <button type="button" data-t="cmd"><i class="fa-solid fa-receipt"></i> Commandes<span class="badge-n" id="badgeCmd"></span></button>
         <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
         <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
+        <button type="button" data-t="com"><i class="fa-solid fa-percent"></i> Commissions<span class="badge-n" id="badgeCom"></span></button>
         <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Équipe</button>
         <button type="button" data-t="set"><i class="fa-solid fa-gear"></i> Paramètres</button>
       </nav>
@@ -280,6 +281,27 @@
         </form>
       </section>
 
+      <section id="t-com" class="hidden">
+        <div class="card">
+          <h3><i class="fa-solid fa-hand-holding-dollar"></i> À réclamer (commandes livrées, pas encore relevées)</h3>
+          <p style="color:var(--muted);font-size:.85rem;margin:0 0 10px">Choisissez la date limite de livraison, puis émettez le relevé de chaque boutique et envoyez-le par WhatsApp.</p>
+          <label class="f" for="comJusquAu">Commandes livrées jusqu'au</label>
+          <input class="inp" id="comJusquAu" type="date" style="max-width:200px" />
+          <div id="comARelever" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <div class="row between"><h3 style="margin:0"><i class="fa-solid fa-file-invoice-dollar"></i> Relevés émis</h3>
+            <button class="btn" id="comRefresh" type="button" aria-label="Actualiser"><i class="fa-solid fa-rotate"></i></button></div>
+          <div class="chips" id="comFiltres" style="margin:10px 0">
+            <button type="button" class="sel" data-cf="emis">À régler</button>
+            <button type="button" data-cf="regle">Réglés</button>
+            <button type="button" data-cf="annule">Annulés</button>
+            <button type="button" data-cf="">Tous</button>
+          </div>
+          <div id="comReleves"></div>
+        </div>
+      </section>
+
       <!-- Paramètres -->
       <!-- Equipe -->
       <section id="t-eq" class="hidden">
@@ -369,6 +391,29 @@
       </div>
     </form>
   </div>
+  <div class="modal" id="comModal" role="dialog" aria-modal="true" aria-labelledby="comTitle">
+    <div class="box">
+      <h2 id="comTitle"><i class="fa-solid fa-file-invoice-dollar"></i> Relevé</h2>
+      <div class="sub" id="comSub" style="color:var(--muted);font-size:.9rem"></div>
+      <label class="f" for="comMsg">Message WhatsApp</label>
+      <textarea class="inp" id="comMsg" rows="9" readonly style="font-size:.85rem"></textarea>
+      <div class="row between" style="margin:8px 0 14px">
+        <button class="btn" type="button" id="comCopy"><i class="fa-solid fa-copy"></i> Copier le message</button>
+        <button class="btn" type="button" id="comClose">Fermer</button>
+      </div>
+      <div id="comRegler">
+        <h3 style="margin:0 0 6px;font-size:.95rem">Enregistrer le règlement</h3>
+        <label class="f" for="comMode">Mode</label>
+        <select class="inp" id="comMode"><option value="wave">Wave</option><option value="orange_money">Orange Money</option><option value="especes">Espèces</option><option value="autre">Autre</option></select>
+        <label class="f" for="comRef">Référence du paiement</label>
+        <input class="inp" id="comRef" maxlength="80" />
+        <div class="row between" style="margin-top:12px">
+          <button class="btn danger" type="button" id="comAnnuler"><i class="fa-solid fa-ban"></i> Annuler le relevé</button>
+          <button class="btn dark" type="button" id="comOk"><i class="fa-solid fa-circle-check"></i> Marquer réglé</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="toast" class="hidden" role="status"></div>
 
 <script src="config.js"></script>
@@ -452,7 +497,7 @@ function ouvrir() {
 }
 async function chargerTout() {
   if (!API_ENABLED) return;
-  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes(), chargerBoutiques(true)]);
+  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes(), chargerBoutiques(true), chargerCommissions()]);
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { chargerCommandes(true); chargerParametres(true); chargerAlertes(); }, 30000);
 }
@@ -899,7 +944,8 @@ const ACTIONS = {
   "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié",
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
   "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
-  "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée"
+  "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée",
+  "releve.emis": "Relevé de commission émis", "releve.regle": "Relevé de commission réglé", "releve.annule": "Relevé de commission annulé"
 };
 let comptes = [];
 async function chargerEquipe() {
@@ -969,11 +1015,74 @@ async function chargerJournal() {
   } catch (e) { if (e.message !== "session") $("journal").textContent = "Chargement impossible"; }
 }
 
+/* ===== COMMISSIONS ===== */
+let comData = { a_relever: [], releves: [] }, comFiltre = "emis", comActif = null;
+const LABEL_REL = { emis: "À régler", regle: "Réglé", annule: "Annulé" };
+const dateCourte = iso => iso ? new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("fr-FR") : "";
+async function chargerCommissions() {
+  if (!$("comJusquAu").value) $("comJusquAu").value = new Date().toISOString().slice(0, 10);
+  try { comData = await api("admin-commissions"); renderCommissions(); }
+  catch (e) { if (e.message !== "session") toast("Commissions : chargement impossible", true); }
+}
+function renderCommissions() {
+  const ar = comData.a_relever;
+  $("comARelever").innerHTML = ar.length ? ar.map(b => `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)">
+      <div style="flex:1;min-width:0"><b>${esc(b.boutique)}</b><br><span style="font-size:.8rem;color:var(--muted)">${b.nb_commandes} commande(s) livrée(s) · ventes ${fcfa(b.base_xof)}</span></div>
+      <b>${fcfa(b.montant_xof)}</b>
+      <button class="btn dark" type="button" data-ce="${esc(b.boutique_id)}"><i class="fa-solid fa-file-invoice"></i> Émettre</button></div>`).join("")
+    : '<p style="color:var(--muted);margin:0">Aucune commission livrée à réclamer.</p>';
+  const retard = comData.releves.filter(r => r.en_retard).length;
+  $("badgeCom").textContent = retard || ""; $("badgeCom").classList.toggle("hidden", !retard);
+  const l = comData.releves.filter(r => !comFiltre || r.statut === comFiltre);
+  $("comReleves").innerHTML = l.length ? l.map(r => `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)">
+      <div style="flex:1;min-width:0"><b>${esc(r.boutique)}</b> <span style="font-size:.8rem;color:var(--muted)">${esc(r.reference)}</span><br>
+        <span style="font-size:.8rem;color:${r.en_retard ? "var(--red,#c0392b)" : "var(--muted)"}">${LABEL_REL[r.statut] || r.statut}${r.statut === "emis" && r.echeance ? " · échéance " + dateCourte(r.echeance) + (r.en_retard ? " (en retard)" : "") : ""}${r.statut === "regle" && r.regle_at ? " · le " + new Date(r.regle_at).toLocaleDateString("fr-FR") : ""}</span></div>
+      <b>${fcfa(r.montant_xof)}</b>
+      <button class="btn" type="button" data-cr="${esc(r.id)}"><i class="fa-solid fa-eye"></i> Ouvrir</button></div>`).join("")
+    : '<p style="color:var(--muted);margin:0">Aucun relevé.</p>';
+  $("comFiltres").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.cf === comFiltre));
+}
+async function emettreReleve(boutiqueId) {
+  try {
+    const r = await api("admin-commissions", "POST", { action: "emettre", boutique_id: boutiqueId, jusqu_au: $("comJusquAu").value });
+    toast("Relevé " + r.reference + " émis"); await chargerCommissions(); ouvrirReleve(r.id);
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function ouvrirReleve(id) {
+  try {
+    const d = await api("admin-commissions?releve=" + encodeURIComponent(id));
+    comActif = d.releve;
+    $("comTitle").innerHTML = `<i class="fa-solid fa-file-invoice-dollar"></i> ${esc(d.releve.reference)}`;
+    $("comSub").textContent = `${d.boutique} · ${fcfa(d.releve.montant_xof)} · ${LABEL_REL[d.releve.statut] || d.releve.statut}`;
+    $("comMsg").value = d.message; $("comRef").value = "";
+    $("comRegler").classList.toggle("hidden", d.releve.statut !== "emis");
+    $("comModal").classList.add("active");
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function actionReleve(action) {
+  if (!comActif) return;
+  const corps = { action, releve_id: comActif.id };
+  if (action === "regler") {
+    corps.mode = $("comMode").value; corps.reference = $("comRef").value.trim();
+    if (corps.mode !== "especes" && !corps.reference) return toast("Indiquez la référence du paiement", true);
+  }
+  if (action === "annuler") { corps.motif = "Annulé depuis l'administration"; }
+  try {
+    await api("admin-commissions", "POST", corps);
+    $("comModal").classList.remove("active"); toast(action === "regler" ? "Relevé marqué réglé" : "Relevé annulé"); await chargerCommissions();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function copierMessage() {
+  try { await navigator.clipboard.writeText($("comMsg").value); toast("Message copié"); }
+  catch { $("comMsg").select(); toast("Sélectionné : copiez-le manuellement"); }
+}
+
 /* ===== INITIALISATION ===== */
 function onglet(t) {
   if (t === "eq" && API_ENABLED) chargerEquipe();
   if (t === "btq" && API_ENABLED) chargerBoutiques();
-  ["dash", "cmd", "cat", "btq", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  if (t === "com" && API_ENABLED) chargerCommissions();
+  ["dash", "cmd", "cat", "btq", "com", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
@@ -991,6 +1100,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("boutiqueList").addEventListener("click", e => { const b = e.target.closest("button[data-ba]"); if (b) actionBoutique(b.dataset.ba, b.dataset.id); });
   $("bNom").addEventListener("input", () => { if (!$("bId").value && !slugManuel) $("bSlug").value = slugifier($("bNom").value); });
   $("bSlug").addEventListener("input", () => { slugManuel = true; });
+  $("comARelever").addEventListener("click", e => { const b = e.target.closest("button[data-ce]"); if (b) emettreReleve(b.dataset.ce); });
+  $("comReleves").addEventListener("click", e => { const b = e.target.closest("button[data-cr]"); if (b) ouvrirReleve(b.dataset.cr); });
+  $("comFiltres").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { comFiltre = b.dataset.cf; renderCommissions(); } });
+  $("comRefresh").addEventListener("click", chargerCommissions);
+  $("comCopy").addEventListener("click", copierMessage);
+  $("comClose").addEventListener("click", () => $("comModal").classList.remove("active"));
+  $("comOk").addEventListener("click", () => actionReleve("regler"));
+  $("comAnnuler").addEventListener("click", () => { if (confirm("Annuler ce relevé ? Les commissions redeviennent à relever.")) actionReleve("annuler"); });
   $("tabs").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.t; if (t) onglet(t); });
   $("periods").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; periode = Number(b.dataset.p); $("periods").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); renderDash(); });
   $("csvBtn").addEventListener("click", exporterCsv);
@@ -1019,7 +1136,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const it = JSON.parse($("alerts").dataset.items || "[]")[Number(li.dataset.i)]; if (!it) return;
     if (it.cible) { filtreCmd = it.cible; $("cmdSearch").value = ""; renderCmd(); onglet("cmd"); } else if (it.onglet) onglet(it.onglet);
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); fermerBoutiqueForm(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); $("comModal").classList.remove("active"); fermerBoutiqueForm(); } });
   const t = store.get("admintoken");
   if (t && API_ENABLED) { token = t; ouvrir(); }
 });
