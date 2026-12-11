@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-10T03:54:11+00:00.
+-- Générée le 2026-12-11T00:34:37+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -169,7 +169,8 @@ create table public."commissions" (
     "statut" text default 'a_regler'::text not null,
     "echeance_at" timestamp with time zone,
     "created_at" timestamp with time zone default now() not null,
-    "updated_at" timestamp with time zone default now() not null
+    "updated_at" timestamp with time zone default now() not null,
+    "releve_id" uuid
 );
 
 create table public."comptes" (
@@ -430,6 +431,24 @@ create table public."reglements_commissions" (
     "created_at" timestamp with time zone default now() not null
 );
 
+create table public."releves_commission" (
+    "id" uuid default gen_random_uuid() not null,
+    "reference" text not null,
+    "boutique_id" uuid not null,
+    "jusqu_au" date not null,
+    "nb_commandes" integer not null,
+    "base_xof" integer not null,
+    "montant_xof" integer not null,
+    "statut" text default 'emis'::text not null,
+    "echeance" date,
+    "mode_reglement" text,
+    "reference_paiement" text,
+    "regle_at" timestamp with time zone,
+    "note" text,
+    "cree_par" text,
+    "created_at" timestamp with time zone default now() not null
+);
+
 create table public."remboursements" (
     "id" uuid default gen_random_uuid() not null,
     "paiement_id" uuid not null,
@@ -631,6 +650,13 @@ alter table public."reglements_commissions" add constraint "reglements_commissio
 alter table public."reglements_commissions" add constraint "reglements_commissions_mode_reglement_check" CHECK (mode_reglement = ANY (ARRAY['wave'::text, 'orange_money'::text, 'free_money'::text, 'virement'::text, 'especes'::text, 'autre'::text]));
 alter table public."reglements_commissions" add constraint "reglements_commissions_montant_xof_check" CHECK (montant_xof > 0);
 alter table public."reglements_commissions" add constraint "reglements_commissions_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'confirme'::text, 'rejete'::text]));
+alter table public."releves_commission" add constraint "releves_commission_pkey" PRIMARY KEY (id);
+alter table public."releves_commission" add constraint "releves_commission_reference_key" UNIQUE (reference);
+alter table public."releves_commission" add constraint "releves_commission_base_xof_check" CHECK (base_xof >= 0);
+alter table public."releves_commission" add constraint "releves_commission_mode_reglement_check" CHECK (mode_reglement = ANY (ARRAY['wave'::text, 'orange_money'::text, 'especes'::text, 'autre'::text]));
+alter table public."releves_commission" add constraint "releves_commission_montant_xof_check" CHECK (montant_xof >= 0);
+alter table public."releves_commission" add constraint "releves_commission_nb_commandes_check" CHECK (nb_commandes > 0);
+alter table public."releves_commission" add constraint "releves_commission_statut_check" CHECK (statut = ANY (ARRAY['emis'::text, 'regle'::text, 'annule'::text]));
 alter table public."remboursements" add constraint "remboursements_pkey" PRIMARY KEY (id);
 alter table public."remboursements" add constraint "remboursements_montant_xof_check" CHECK (montant_xof > 0);
 alter table public."remboursements" add constraint "remboursements_statut_check" CHECK (statut = ANY (ARRAY['demande'::text, 'approuve'::text, 'en_cours'::text, 'confirme'::text, 'refuse'::text, 'echec'::text]));
@@ -681,6 +707,7 @@ alter table public."commandes" add constraint "commandes_boutique_id_fkey" FOREI
 alter table public."commandes_principales" add constraint "commandes_principales_client_user_id_fkey" FOREIGN KEY (client_user_id) REFERENCES auth.users(id) ON DELETE RESTRICT;
 alter table public."commissions" add constraint "commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."commissions" add constraint "commissions_plan_code_snapshot_fkey" FOREIGN KEY (plan_code_snapshot) REFERENCES plans_boutiques(code);
+alter table public."commissions" add constraint "commissions_releve_id_fkey" FOREIGN KEY (releve_id) REFERENCES releves_commission(id);
 alter table public."commissions" add constraint "commissions_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
 alter table public."comptes" add constraint "comptes_auth_user_id_fkey" FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."comptes" add constraint "comptes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
@@ -717,6 +744,7 @@ alter table public."produits" add constraint "produits_cree_par_boutique_id_fkey
 alter table public."profils" add constraint "profils_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public."reglements_commissions" add constraint "reglements_commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."reglements_commissions" add constraint "reglements_commissions_verifie_par_user_id_fkey" FOREIGN KEY (verifie_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."releves_commission" add constraint "releves_commission_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."remboursements" add constraint "remboursements_demande_par_user_id_fkey" FOREIGN KEY (demande_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."remboursements" add constraint "remboursements_paiement_id_fkey" FOREIGN KEY (paiement_id) REFERENCES paiements(id) ON DELETE RESTRICT;
 alter table public."remboursements" add constraint "remboursements_traite_par_user_id_fkey" FOREIGN KEY (traite_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
@@ -744,6 +772,7 @@ CREATE INDEX commandes_ip_idx ON public.commandes USING btree (ip, created_at DE
 CREATE INDEX commandes_statut_idx ON public.commandes USING btree (statut);
 CREATE INDEX commandes_principales_client_date_idx ON public.commandes_principales USING btree (client_user_id, created_at DESC);
 CREATE INDEX commandes_principales_statut_date_idx ON public.commandes_principales USING btree (statut, created_at DESC);
+CREATE INDEX commissions_releve_idx ON public.commissions USING btree (releve_id) WHERE (releve_id IS NOT NULL);
 CREATE INDEX commissions_store_status_idx ON public.commissions USING btree (boutique_id, statut, created_at DESC);
 CREATE UNIQUE INDEX comptes_auth_user_id_uidx ON public.comptes USING btree (auth_user_id) WHERE (auth_user_id IS NOT NULL);
 CREATE INDEX comptes_boutique_idx ON public.comptes USING btree (boutique_id);
@@ -770,6 +799,7 @@ CREATE INDEX paiements_verification_idx ON public.paiements USING btree (statut,
 CREATE INDEX produits_actif_idx ON public.produits USING btree (actif, kind, sort);
 CREATE INDEX produits_proprietaire_idx ON public.produits USING btree (boutique_proprietaire_id) WHERE (boutique_proprietaire_id IS NOT NULL);
 CREATE INDEX reglements_commissions_store_date_idx ON public.reglements_commissions USING btree (boutique_id, created_at DESC);
+CREATE INDEX releves_commission_boutique_idx ON public.releves_commission USING btree (boutique_id, created_at DESC);
 CREATE INDEX remboursements_payment_status_idx ON public.remboursements USING btree (paiement_id, statut);
 CREATE INDEX sous_commande_evenements_order_date_idx ON public.sous_commande_evenements USING btree (sous_commande_id, created_at DESC);
 CREATE INDEX sous_commande_lignes_offer_idx ON public.sous_commande_lignes USING btree (offre_id);
@@ -782,6 +812,22 @@ CREATE INDEX stocks_mouvements_offre_date_idx ON public.stocks_mouvements USING 
 CREATE INDEX stocks_mouvements_reference_idx ON public.stocks_mouvements USING btree (reference_type, reference_id);
 
 -- Fonctions
+CREATE OR REPLACE FUNCTION public.annuler_releve_commission(p_releve_id uuid, p_motif text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare r public.releves_commission%rowtype;
+begin
+  select * into r from public.releves_commission where id = p_releve_id for update;
+  if not found then raise exception 'RELEVE_INTROUVABLE'; end if;
+  if r.statut = 'annule' then return jsonb_build_object('deja', true); end if;
+  if r.statut <> 'emis' then raise exception 'RELEVE_NON_ANNULABLE'; end if;
+  update public.commissions set releve_id = null, updated_at = now() where releve_id = r.id;
+  update public.releves_commission set statut = 'annule', note = coalesce(nullif(trim(p_motif), ''), note) where id = r.id;
+  return jsonb_build_object('deja', false);
+end $function$;
+
 CREATE OR REPLACE FUNCTION public.annuler_sous_commande_marketplace(p_sous_commande_id uuid, p_motif text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1055,6 +1101,33 @@ begin
   return jsonb_build_object('deja', false, 'reference', v_cp.reference, 'total', v_tot_cmd, 'sous_commandes', v_out);
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.emettre_releve_commission(p_boutique_id uuid, p_jusqu_au date, p_echeance_jours integer, p_acteur text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_id uuid; v_ref text; v_nb integer; v_base integer; v_montant integer; v_ids uuid[];
+begin
+  perform 1 from public.boutiques where id = p_boutique_id for update;
+  if not found then raise exception 'BOUTIQUE_INTROUVABLE'; end if;
+
+  select array_agg(commission_id), count(*), coalesce(sum(base_eligible_xof), 0), coalesce(sum(montant_commission_xof), 0)
+    into v_ids, v_nb, v_base, v_montant
+  from public.commissions_eligibles
+  where boutique_id = p_boutique_id and livree_at is not null and livree_at::date <= p_jusqu_au;
+
+  if v_nb = 0 or v_montant <= 0 then raise exception 'AUCUNE_COMMISSION'; end if;
+
+  v_ref := 'REL-' || to_char(now(), 'YYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5));
+  insert into public.releves_commission(reference, boutique_id, jusqu_au, nb_commandes, base_xof, montant_xof, echeance, cree_par)
+  values (v_ref, p_boutique_id, p_jusqu_au, v_nb, v_base, v_montant, current_date + greatest(coalesce(p_echeance_jours, 7), 0), left(coalesce(p_acteur, ''), 80))
+  returning id into v_id;
+
+  update public.commissions set releve_id = v_id, updated_at = now() where id = any(v_ids) and releve_id is null;
+  return jsonb_build_object('id', v_id, 'reference', v_ref, 'nb_commandes', v_nb, 'base_xof', v_base, 'montant_xof', v_montant);
+end $function$;
+
 CREATE OR REPLACE FUNCTION public.evaluation_immuable()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1087,6 +1160,27 @@ CREATE OR REPLACE FUNCTION public.journal_interdit()
  SET search_path TO 'pg_catalog'
 AS $function$
 begin raise exception 'Le journal est en ajout seul'; end $function$;
+
+CREATE OR REPLACE FUNCTION public.regler_releve_commission(p_releve_id uuid, p_mode text, p_reference text, p_note text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_statut_regle constant text := 'reglee';
+  r public.releves_commission%rowtype;
+begin
+  select * into r from public.releves_commission where id = p_releve_id for update;
+  if not found then raise exception 'RELEVE_INTROUVABLE'; end if;
+  if r.statut = 'regle' then return jsonb_build_object('deja', true); end if;
+  if r.statut <> 'emis' then raise exception 'RELEVE_NON_REGLABLE'; end if;
+
+  update public.releves_commission
+     set statut = 'regle', mode_reglement = p_mode, reference_paiement = nullif(trim(p_reference), ''), note = nullif(trim(p_note), ''), regle_at = now()
+   where id = r.id;
+  update public.commissions set statut = v_statut_regle, updated_at = now() where releve_id = r.id and statut = 'a_regler';
+  return jsonb_build_object('deja', false, 'montant_xof', r.montant_xof);
+end $function$;
 
 CREATE OR REPLACE FUNCTION public.trg_commission_sous_commande()
  RETURNS trigger
@@ -1341,6 +1435,24 @@ begin
 end $function$;
 
 -- Vues
+create or replace view public."commissions_eligibles" with (security_invoker=true) as
+ SELECT c.id AS commission_id,
+    c.boutique_id,
+    c.sous_commande_id,
+    sc.reference AS sous_commande_reference,
+    c.base_eligible_xof,
+    c.montant_commission_xof,
+    c.taux_snapshot,
+    ( SELECT min(e.created_at) AS min
+           FROM sous_commande_evenements e
+          WHERE e.sous_commande_id = c.sous_commande_id AND e.nouveau_statut = 'livree'::text) AS livree_at
+   FROM commissions c
+     JOIN sous_commandes sc ON sc.id = c.sous_commande_id
+  WHERE c.statut = 'a_regler'::text AND c.releve_id IS NULL AND sc.statut = 'livree'::text AND c.montant_commission_xof > 0 AND (EXISTS ( SELECT 1
+           FROM sous_commande_evenements e2
+          WHERE e2.sous_commande_id = c.sous_commande_id AND e2.nouveau_statut = 'livree'::text))
+;
+
 create or replace view public."v_notes_boutiques" with (security_invoker=true) as
  SELECT cible_boutique_id AS boutique_id,
     round(avg(note), 2) AS moyenne,
@@ -1410,6 +1522,7 @@ alter table public."plateforme_configuration" enable row level security;
 alter table public."produits" enable row level security;
 alter table public."profils" enable row level security;
 alter table public."reglements_commissions" enable row level security;
+alter table public."releves_commission" enable row level security;
 alter table public."remboursements" enable row level security;
 alter table public."sous_commande_evenements" enable row level security;
 alter table public."sous_commande_lignes" enable row level security;
