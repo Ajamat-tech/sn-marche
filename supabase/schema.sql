@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-12T01:33:58+00:00.
+-- Générée le 2026-12-12T06:57:56+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -186,6 +186,13 @@ create table public."comptes" (
     "derniere_connexion" timestamp with time zone,
     "auth_user_id" uuid,
     "boutique_id" uuid
+);
+
+create table public."contenu_site" (
+    "cle" text not null,
+    "valeur" jsonb not null,
+    "maj_le" timestamp with time zone default now() not null,
+    "maj_par" text
 );
 
 create table public."evaluations" (
@@ -583,6 +590,7 @@ alter table public."comptes" add constraint "comptes_pkey" PRIMARY KEY (id);
 alter table public."comptes" add constraint "comptes_login_key" UNIQUE (login);
 alter table public."comptes" add constraint "comptes_login_check" CHECK (login ~ '^[a-z0-9._-]{3,30}$'::text);
 alter table public."comptes" add constraint "comptes_role_check" CHECK (role = ANY (ARRAY['staff'::text, 'admin'::text, 'partner'::text, 'livreur'::text]));
+alter table public."contenu_site" add constraint "contenu_site_pkey" PRIMARY KEY (cle);
 alter table public."evaluations" add constraint "evaluations_pkey" PRIMARY KEY (id);
 alter table public."evaluations" add constraint "evaluations_unique" UNIQUE (sous_commande_id, auteur_type, cible_type);
 alter table public."evaluations" add constraint "evaluations_auteur_ck" CHECK (auteur_type = 'client'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_plateforme'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'boutique'::text AND auteur_compte_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_boutique'::text AND auteur_livreur_boutique_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_compte_id IS NULL);
@@ -1521,6 +1529,7 @@ alter table public."commandes" enable row level security;
 alter table public."commandes_principales" enable row level security;
 alter table public."commissions" enable row level security;
 alter table public."comptes" enable row level security;
+alter table public."contenu_site" enable row level security;
 alter table public."evaluations" enable row level security;
 alter table public."journal" enable row level security;
 alter table public."livreurs" enable row level security;
