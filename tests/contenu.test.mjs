@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { validerSection, fusionner, DEFAUTS, lienSur } from "../supabase/functions/_shared/contenu.ts";
+const v = (c, x) => validerSection(c, x);
+
+// Les valeurs par defaut passent toutes la validation (sinon l'admin ne pourrait pas les enregistrer).
+for (const c of ["annonce", "accueil", "categories", "contact"]) assert.ok(v(c, DEFAUTS[c]).ok, c);
+assert.ok(v("legal", DEFAUTS.legal).ok);
+
+// Annonce
+assert.ok(!v("annonce", { actif: true, texte: "", lien: "", libelle_lien: "" }).ok);
+assert.ok(!v("annonce", { actif: true, texte: "Promo <b>", lien: "", libelle_lien: "" }).ok);
+assert.ok(!v("annonce", { actif: true, texte: "Promo", lien: "javascript:alert(1)", libelle_lien: "Voir" }).ok);
+assert.ok(!v("annonce", { actif: true, texte: "Promo", lien: "//evil.com", libelle_lien: "Voir" }).ok);
+assert.ok(!v("annonce", { actif: true, texte: "Promo", lien: "http://x.com", libelle_lien: "Voir" }).ok);
+assert.ok(!v("annonce", { actif: true, texte: "Promo", lien: "https://x.com", libelle_lien: "" }).ok);
+assert.ok(v("annonce", { actif: true, texte: "Ventes flash ce week-end", lien: "index.html#boutiques", libelle_lien: "Voir" }).ok);
+assert.ok(lienSur("https://wa.me/221762063629") && !lienSur("data:text/html,x"));
+
+// Categories
+const cat = (o) => ({ code: "x", libelle: "X", icone: "fa-star", actif: true, ...o });
+assert.ok(v("categories", [cat({})]).ok);
+assert.ok(!v("categories", [cat({}), cat({})]).ok);                  // doublon
+assert.ok(!v("categories", [cat({ code: "Mode!" })]).ok);
+assert.ok(!v("categories", [cat({ icone: "star" })]).ok);
+assert.ok(!v("categories", [cat({ actif: false })]).ok);             // aucune affichee
+assert.ok(!v("categories", []).ok);
+
+// Contact
+assert.equal(v("contact", { whatsapp_partenaires: "+221 76 206 36 29", telephone: "", email: "" }).valeur.whatsapp_partenaires, "221762063629");
+assert.ok(!v("contact", { whatsapp_partenaires: "abc", telephone: "", email: "" }).ok);
+assert.ok(!v("contact", { whatsapp_partenaires: "221762063629", telephone: "", email: "pasunmail" }).ok);
+
+// Accueil
+const acc = structuredClone(DEFAUTS.accueil);
+acc.garanties.pop(); assert.ok(!v("accueil", acc).ok);
+const acc2 = structuredClone(DEFAUTS.accueil); acc2.messages = []; assert.ok(!v("accueil", acc2).ok);
+const acc3 = structuredClone(DEFAUTS.accueil); acc3.garanties[0].icone = "fa-solid fa-x onclick=1"; assert.ok(!v("accueil", acc3).ok);
+
+// Fusion : lignes invalides ignorees, defauts conserves
+const f = fusionner([{ cle: "legal", valeur: { forme_juridique: "SARL", ninea: "123", rccm: "" } }, { cle: "contact", valeur: { whatsapp_partenaires: "x" } }, { cle: "inconnue", valeur: 1 }]);
+assert.equal(f.legal.forme_juridique, "SARL");
+assert.equal(f.contact.whatsapp_partenaires, "221762063629");
+assert.equal(f.categories.length, 5);
+assert.ok(!v("legal", { forme_juridique: "<script>", ninea: "", rccm: "" }).ok);
+console.log("contenu.test.mjs OK");

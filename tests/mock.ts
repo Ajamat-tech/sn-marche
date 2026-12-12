@@ -76,6 +76,7 @@ const initial = (produits: any[] = []) => ({
   adresses_clients: [],
   stocks_mouvements: [],
   parametres: [{ cle: "frais_zone_a", valeur: 1000 }, { cle: "frais_zone_b", valeur: 1500 }],
+  contenu_site: [],
   acces: [],
   comptes: [],
   journal: [],
@@ -91,7 +92,7 @@ const pk: Record<string, string> = {
   organisations: "id", boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
   commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
-  stocks_mouvements: "id", parametres: "cle", acces: "role", login_attempts: "id",
+  stocks_mouvements: "id", parametres: "cle", contenu_site: "cle", acces: "role", login_attempts: "id",
   comptes: "id", journal: "id", commissions: "id",
 };
 let seq = 0;

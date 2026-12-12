@@ -4,6 +4,7 @@
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { fusionner } from "../_shared/contenu.ts";
 import { normaliserPlanning, planningBoutique, planningDepuisLegacy, type HoraireJour } from "../_shared/horaires.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,7 +99,10 @@ Deno.serve(async (req) => {
   }
 
   const categoriesBrutes = champ("categories", actuelle?.categories ?? []);
-  if (!Array.isArray(categoriesBrutes) || categoriesBrutes.some((c: unknown) => !CATEGORIES.includes(c as string))) {
+  // Catégories autorisées : les cinq historiques + celles définies dans « Contenu du site ».
+  const { data: lignesCat } = await db.from("contenu_site").select("cle,valeur").eq("cle", "categories");
+  const codesAutorises = new Set<string>([...CATEGORIES, ...fusionner(lignesCat ?? []).categories.map((c) => c.code)]);
+  if (!Array.isArray(categoriesBrutes) || categoriesBrutes.some((c: unknown) => !codesAutorises.has(c as string))) {
     return json({ error: "Catégories invalides" }, 400);
   }
   const categories = [...new Set(categoriesBrutes as string[])];

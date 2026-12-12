@@ -46,3 +46,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.admin-commissions]
 verify_jwt = false
+[functions.contenu-site]
+verify_jwt = false
+[functions.admin-contenu]
+verify_jwt = false

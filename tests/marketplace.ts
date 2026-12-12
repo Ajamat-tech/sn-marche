@@ -195,6 +195,23 @@ ck("boutiques : catégories invalides refusées", r.s === 400);
 r = await call("admin-boutiques", "POST", { id: boutiqueId, categories: ["tech", "electromenager"] }, a.b.token);
 ck("boutiques : catégories enregistrées", r.s === 200 && JSON.stringify(mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.categories) === '["tech","electromenager"]');
 
+const catsContenu = [
+  { code: "mode", libelle: "Mode", icone: "fa-shirt", actif: true },
+  { code: "tech", libelle: "Téléphones et tech", icone: "fa-mobile-screen-button", actif: true },
+  { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true },
+  { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true },
+  { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true },
+  { code: "chaussures", libelle: "Chaussures", icone: "fa-shoe-prints", actif: true },
+];
+r = await call("admin-contenu", "POST", { section: "categories", valeur: catsContenu }, a.b.token);
+ck("contenu : catégories enregistrées par admin", r.s === 200 && r.b.ok === true);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, categories: ["chaussures"] }, a.b.token);
+ck("boutiques : catégorie du contenu acceptée", r.s === 200 && JSON.stringify(mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.categories) === '["chaussures"]');
+r = await call("contenu-site");
+ck("contenu-site : lecture publique sans jeton", r.s === 200 && r.b.categories?.some((c: any) => c.code === "chaussures"));
+r = await call("admin-contenu", "POST", { section: "annonce", valeur: { actif: false, texte: "Test", lien: "", libelle_lien: "" } }, V);
+ck("admin-contenu : staff refusé", r.s === 401);
+
 r = await call("admin-boutiques", "POST", { id: boutiqueId, nom_public: "Tech Plus Dakar", statut: "suspendue" }, a.b.token);
 const bq = mock.tables.boutiques.find((x: any) => x.id === boutiqueId);
 const org = mock.tables.organisations.find((x: any) => x.id === bq?.organisation_id);
