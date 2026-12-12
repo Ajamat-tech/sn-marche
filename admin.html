@@ -128,6 +128,10 @@
     .days { display: flex; flex-wrap: wrap; gap: 8px; }
     .days label { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; color: var(--ink); }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btq-apercu { display: flex; align-items: center; justify-content: center; min-height: 86px; margin-top: 8px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
+    .btq-apercu[hidden] { display: none; }
+    .btq-apercu img { max-width: 100%; max-height: 90px; object-fit: contain; border-radius: 6px; }
+    .btq-apercu.large img { width: 100%; max-height: 150px; object-fit: cover; }
     .sched { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
     .sched-head, .sched-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 58px; gap: 8px; align-items: center; }
     .sched-head { background: #faf6f0; color: var(--muted); font-size: .72rem; padding: 7px 10px; }
@@ -255,6 +259,19 @@
           <div class="days" id="bCategories"><label><input type="checkbox" value="alimentation" /> Alimentation</label><label><input type="checkbox" value="mode" /> Mode</label><label><input type="checkbox" value="tech" /> High-tech</label><label><input type="checkbox" value="electromenager" /> Électroménager</label><label><input type="checkbox" value="beaute" /> Beauté</label></div>
           <label class="f" for="bDescription">Présentation</label>
           <textarea class="inp" id="bDescription" maxlength="500" rows="3" placeholder="Ce que propose la boutique"></textarea>
+          <div class="two">
+            <div>
+              <label class="f" for="bLogoFile">Logo de la boutique</label>
+              <input class="inp" id="bLogoFile" type="file" accept="image/webp,image/jpeg,image/png" />
+              <div class="btq-apercu" id="bLogoApercu" hidden><img id="bLogoImg" alt="Aperçu du logo" /></div>
+            </div>
+            <div>
+              <label class="f" for="bBanniereFile">Bannière de la boutique</label>
+              <input class="inp" id="bBanniereFile" type="file" accept="image/webp,image/jpeg,image/png" />
+              <div class="btq-apercu large" id="bBanniereApercu" hidden><img id="bBanniereImg" alt="Aperçu de la bannière" /></div>
+            </div>
+          </div>
+          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">Logo : 512 px maximum. Bannière : format paysage 3:1, 1800 px maximum. WebP, JPEG ou PNG ; l'image est compressée avant l'envoi. Laissez vide pour conserver l'image actuelle.</p>
           <div class="two">
             <div><label class="f" for="bTelephone">Téléphone public</label><input class="inp" id="bTelephone" maxlength="20" inputmode="tel" /></div>
             <div><label class="f" for="bWhatsapp">WhatsApp (chiffres uniquement)</label><input class="inp" id="bWhatsapp" maxlength="15" inputmode="numeric" placeholder="221781234567" /></div>
@@ -941,6 +958,59 @@ function renderBoutiques() {
     </div>`;
   }).join("");
 }
+const apercuBoutiqueLocal = { logo: "", banniere: "" };
+function imageBoutiqueValide(src) {
+  return typeof src === "string" && /^(images\/|https:\/\/)/.test(src);
+}
+function afficherApercuBoutique(type, src) {
+  const box = $(type === "logo" ? "bLogoApercu" : "bBanniereApercu");
+  const img = $(type === "logo" ? "bLogoImg" : "bBanniereImg");
+  if (src) { img.src = src; box.hidden = false; }
+  else { img.removeAttribute("src"); box.hidden = true; }
+}
+function choisirApercuBoutique(type, input) {
+  const fichier = input.files && input.files[0];
+  if (!fichier) return;
+  if (apercuBoutiqueLocal[type]) URL.revokeObjectURL(apercuBoutiqueLocal[type]);
+  apercuBoutiqueLocal[type] = URL.createObjectURL(fichier);
+  afficherApercuBoutique(type, apercuBoutiqueLocal[type]);
+}
+function reinitialiserApercuBoutique() {
+  for (const type of ["logo", "banniere"]) {
+    if (apercuBoutiqueLocal[type]) URL.revokeObjectURL(apercuBoutiqueLocal[type]);
+    apercuBoutiqueLocal[type] = "";
+    afficherApercuBoutique(type, "");
+  }
+}
+function compresserImageBoutique(fichier, coteMax, octetsMax) {
+  return new Promise((resolve, reject) => {
+    if (!fichier || !/^image\//.test(fichier.type)) return reject(new Error("format d'image non accepté"));
+    const url = URL.createObjectURL(fichier), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, coteMax / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * k));
+      canvas.height = Math.max(1, Math.round(img.height * k));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { URL.revokeObjectURL(url); return reject(new Error("image illisible")); }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      let q = 0.86;
+      const essayer = () => canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error("image illisible"));
+        if (blob.size > octetsMax && q > 0.4) { q -= 0.12; return essayer(); }
+        if (blob.size > octetsMax) return reject(new Error("image trop lourde"));
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result).split(",")[1]);
+        fr.onerror = () => reject(new Error("image illisible"));
+        fr.readAsDataURL(blob);
+      }, "image/webp", q);
+      essayer();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image illisible")); };
+    img.src = url;
+  });
+}
 async function categoriesFormBoutique() {
   try {
     if (!ctn) ctn = await api("admin-contenu");
@@ -952,6 +1022,9 @@ async function ouvrirBoutiqueForm(id = null) {
   await categoriesFormBoutique();
   const b = id ? boutiques.find(x => x.id === id) : null;
   if (id && !b) return;
+  reinitialiserApercuBoutique();
+  $("bLogoFile").value = "";
+  $("bBanniereFile").value = "";
   $("bId").value = b?.id || "";
   $("btqFormTitle").textContent = b ? "Modifier la boutique" : "Nouvelle boutique";
   $("bNom").value = b?.nom_public || "";
@@ -979,6 +1052,8 @@ async function ouvrirBoutiqueForm(id = null) {
   $("bFraisA").value = b?.frais_zone_a ?? 1000;
   $("bFraisB").value = b?.frais_zone_b ?? 1500;
   $("bOrdre").value = b?.ordre ?? 0;
+  afficherApercuBoutique("logo", imageBoutiqueValide(b?.logo_path) ? b.logo_path : "");
+  afficherApercuBoutique("banniere", imageBoutiqueValide(b?.banniere_path) ? b.banniere_path : "");
   slugManuel = Boolean(b);
   $("boutiqueForm").classList.remove("hidden");
   $("boutiqueForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -987,6 +1062,7 @@ async function ouvrirBoutiqueForm(id = null) {
 function fermerBoutiqueForm() {
   $("boutiqueForm").classList.add("hidden");
   $("boutiqueForm").reset();
+  reinitialiserApercuBoutique();
   $("bId").value = "";
   slugManuel = false;
 }
@@ -1034,10 +1110,33 @@ async function enregistrerBoutique(e) {
     ordre: parseInt($("bOrdre").value, 10) || 0
   };
   if (!payload.nom_public) return toast("Le nom public est obligatoire", true);
+  const fichierLogo = $("bLogoFile").files && $("bLogoFile").files[0];
+  const fichierBanniere = $("bBanniereFile").files && $("bBanniereFile").files[0];
   $("saveBoutiqueBtn").disabled = true;
   try {
-    await api("admin-boutiques", "POST", payload);
-    toast(id ? "Boutique mise à jour" : "Boutique créée");
+    const resultat = await api("admin-boutiques", "POST", payload);
+    const boutiqueId = id || resultat.id;
+    const erreurs = [];
+    if (fichierLogo) {
+      try {
+        const logo = await compresserImageBoutique(fichierLogo, 512, 350 * 1024);
+        await api("boutique-image", "POST", { boutique_id: boutiqueId, type: "logo", data: logo });
+      } catch (err) {
+        if (err.message === "session") throw err;
+        erreurs.push(`logo : ${err.message}`);
+      }
+    }
+    if (fichierBanniere) {
+      try {
+        const banniere = await compresserImageBoutique(fichierBanniere, 1800, 750 * 1024);
+        await api("boutique-image", "POST", { boutique_id: boutiqueId, type: "banniere", data: banniere });
+      } catch (err) {
+        if (err.message === "session") throw err;
+        erreurs.push(`bannière : ${err.message}`);
+      }
+    }
+    if (erreurs.length) toast(`Boutique enregistrée, mais ${erreurs.join(" ; ")}`, true);
+    else toast(id ? "Boutique mise à jour" : "Boutique créée");
     fermerBoutiqueForm(); await chargerBoutiques();
   } catch (err) { if (err.message !== "session") toast(err.message, true); }
   finally { $("saveBoutiqueBtn").disabled = false; }
@@ -1360,6 +1459,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("boutiqueList").addEventListener("click", e => { const b = e.target.closest("button[data-ba]"); if (b) actionBoutique(b.dataset.ba, b.dataset.id); });
   $("bNom").addEventListener("input", () => { if (!$("bId").value && !slugManuel) $("bSlug").value = slugifier($("bNom").value); });
   $("bSlug").addEventListener("input", () => { slugManuel = true; });
+  $("bLogoFile").addEventListener("change", () => choisirApercuBoutique("logo", $("bLogoFile")));
+  $("bBanniereFile").addEventListener("change", () => choisirApercuBoutique("banniere", $("bBanniereFile")));
   $("comARelever").addEventListener("click", e => { const b = e.target.closest("button[data-ce]"); if (b) emettreReleve(b.dataset.ce); });
   $("comReleves").addEventListener("click", e => { const b = e.target.closest("button[data-cr]"); if (b) ouvrirReleve(b.dataset.cr); });
   $("comFiltres").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { comFiltre = b.dataset.cf; renderCommissions(); } });

@@ -39,10 +39,11 @@ supabase secrets set VENDEUR_PIN_SALT=... VENDEUR_PIN_HASH=... ADMIN_PIN_SALT=..
 ```
 `ALLOWED_ORIGIN` = adresse exacte du site, sans slash final. Elle est obligatoire : sans elle, les navigateurs bloquent tous les appels (aucun site n'est autorisé).
 
-Déployer les 25 fonctions :
+Déployer les 26 fonctions :
 ```
 supabase functions deploy catalogue --no-verify-jwt
 supabase functions deploy boutiques --no-verify-jwt
+supabase functions deploy boutique-image --no-verify-jwt
 supabase functions deploy commande --no-verify-jwt
 supabase functions deploy commande-marketplace --no-verify-jwt
 supabase functions deploy client-compte --no-verify-jwt
@@ -82,10 +83,10 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`, `20261210213000_releves_commission.sql`, `20261211150000_contenu_site.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `client-commandes`, `vendeur-image`, `vendeur-produit`, `admin-commissions`, `contenu-site` et `admin-contenu` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`, `20261210213000_releves_commission.sql`, `20261211150000_contenu_site.sql`, `20261212120000_boutiques_logo_banniere.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `boutique-image`, `client-commandes`, `vendeur-image`, `vendeur-produit`, `admin-commissions`, `contenu-site` et `admin-contenu` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
-- `supabase/schema.sql` est la baseline complète de l'état live après `20261211150000` : 35 tables, 5 vues, 15 fonctions, 64 clés étrangères, 100 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison demandés ; `20261210213000_releves_commission.sql` ajoute les relevés de commission, leur règlement et leur annulation ; `20261211150000_contenu_site.sql` ajoute la table `contenu_site` (contenu du site modifiable).
+- `supabase/schema.sql` est la baseline complète de l'état live après `20261212120000` : 35 tables, 5 vues, 15 fonctions, 64 clés étrangères, 100 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison demandés ; `20261210213000_releves_commission.sql` ajoute les relevés de commission, leur règlement et leur annulation ; `20261211150000_contenu_site.sql` ajoute la table `contenu_site` (contenu du site modifiable) ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` (présent dans la baseline) et le bucket `boutiques-images` (hors schéma public).
 - Régénérer après une migration : `SUPABASE_ACCESS_TOKEN=... python3 supabase/scripts/generate-schema.py supabase/schema.sql`.
 - Valider sur un PostgreSQL local jetable : `python3 supabase/scripts/validate-schema.py` (nécessite `initdb`, `pg_ctl` et `psql`). Le script vérifie la structure, les privilèges et l'absence d'accès `anon`/`authenticated`.
 - Ne pas rejouer `schema.sql` sur une base existante : appliquer uniquement les nouvelles migrations.
@@ -95,6 +96,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 |---|---|---|
 | `catalogue` | public (lecture) | produits actifs, offres par boutique, stock, frais de livraison |
 | `boutiques` | public (lecture) | boutiques actives, identifiant public = slug, sans UUID |
+| `boutique-image` | admin ou staff (sa boutique) | téléverse le logo (512 px conseillé) ou la bannière (1800 px conseillé) dans le bucket public `boutiques-images`, 900 Ko maximum |
 | `commande` | public | enregistre une commande historique après vérification, avec jour et heure de livraison demandés |
 | `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré, jour et heure enregistrés sur la commande principale |
 | `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`) |
@@ -134,7 +136,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 - Audit reproductible : exécuter `supabase/scripts/audit-securite.sql` dans le SQL Editor.
 
 ## Limites connues
-- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique).
+- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique). Les logos et bannières de boutique utilisent le bucket public `boutiques-images`, alimenté uniquement par `boutique-image` (WebP/JPEG/PNG, 900 Ko maximum côté serveur ; compression navigateur 512 px / 350 Ko pour le logo et 1800 px / 750 Ko pour la bannière).
 - Le jour et l'heure de livraison sont des souhaits du client : aucun créneau n'est garanti, aucune capacité par jour n'est contrôlée et le vendeur peut les ajuster lors de la préparation.
 - Un PIN de 4 chiffres reste faible face à un attaquant déterminé qui change d'adresse IP : préférer 6 chiffres ou plus pour l'admin.
 - Les fonctions sont testées sur le projet live et avec une base simulée : `bash tests/prepare.sh`, puis `cd tests && npx tsx run2.ts ../main.js` et `npx tsx marketplace.ts ../main.js`. La suite marketplace couvre aussi l'historique client et les adresses. `node --experimental-strip-types tests/produits.test.mjs` couvre les aides produits (slug, détection d'image, URL autorisée) ; `tests/releves.test.mjs` couvre le message de relevé. La CI exécute les suites.

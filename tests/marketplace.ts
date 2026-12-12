@@ -126,6 +126,8 @@ ck("paiement : réouverture admin", r.s === 200 && p2.statut === "confirme");
 
 r = await call("admin-boutiques", "GET");
 ck("boutiques : authentification admin requise", r.s === 401);
+r = await call("boutique-image", "POST", { boutique_id: mock.tables.boutiques[0].id, type: "logo", data: "x" });
+ck("images boutique : authentification admin requise", r.s === 401);
 
 r = await call("admin-boutiques", "GET", undefined, a.b.token);
 ck("boutiques : liste avec activité", r.s === 200 && r.b.length === 1 && r.b[0].slug === "maison-casa" && r.b[0].activite === "Alimentaire");
@@ -143,6 +145,15 @@ ck("boutiques : organisation et fiche créées", mock.tables.organisations.lengt
 const boutiqueTech = mock.tables.boutiques.find((b: any) => b.id === boutiqueId);
 ck("boutiques : modes livraison/retrait normalisés", JSON.stringify(boutiqueTech?.modes_livraison) === '["plateforme","boutique"]');
 ck("boutiques : horaires enregistrés", boutiqueTech?.horaire_debut === "08:00" && boutiqueTech?.horaire_fin === "21:00");
+r = await call("boutique-image", "POST", { boutique_id: boutiqueId, type: "logo", data: "x" }, a.b.token);
+ck("images boutique : image invalide refusée", r.s === 400);
+r = await call("boutique-image", "POST", { boutique_id: boutiqueId, type: "inconnu", data: "x" }, a.b.token);
+ck("images boutique : type inconnu refusé", r.s === 400);
+const fauxPng = Buffer.alloc(300);
+fauxPng.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+r = await call("boutique-image", "POST", { boutique_id: boutiqueId, type: "logo", data: fauxPng.toString("base64") }, a.b.token);
+ck("images boutique : logo enregistré", r.s === 201 && /\/boutiques-images\/tech-plus\/logo-/.test(r.b.url || "") && boutiqueTech?.logo_path === r.b.url, JSON.stringify(r.b));
+boutiqueTech.banniere_path = "https://exemple.test/banniere.webp";
 
 r = await call("admin-boutiques", "POST", { id: boutiqueId, horaire_debut: "22:00", horaire_fin: "08:00" }, a.b.token);
 ck("boutiques : horaires inversés refusés", r.s === 400);
@@ -173,7 +184,11 @@ ck("boutiques : horaires de jour inversés refusés", r.s === 400);
 r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine.map(h => ({ ...h, ferme: true })) }, a.b.token);
 ck("boutiques : planning sans jour ouvert refusé", r.s === 400);
 r = await call("boutiques");
-ck("boutiques publiques : planning exposé", r.b.find((b: any) => b.slug === "tech-plus")?.horaires_semaine?.length === 7);
+const techPublique = r.b.find((b: any) => b.slug === "tech-plus");
+ck("boutiques publiques : planning exposé", techPublique?.horaires_semaine?.length === 7);
+ck("boutiques publiques : bannière exposée", techPublique?.banniere_path === "https://exemple.test/banniere.webp" && techPublique?.banniere === techPublique.banniere_path);
+r = await call("catalogue?b=tech-plus");
+ck("catalogue : bannière de la boutique exposée", r.s === 200 && r.b.boutiques?.[0]?.banniere_path === "https://exemple.test/banniere.webp");
 
 r = await call("boutiques");
 ck("boutiques publiques : actives avec id = slug",

@@ -35,6 +35,24 @@ function logoBoutique(bq) {
   return /^(images\/|https:\/\/)/.test(chemin) ? chemin : "";
 }
 
+function banniereBoutique(bq) {
+  const chemin = bq && typeof bq.banniere_path === "string" ? bq.banniere_path.trim() : "";
+  return /^(images\/[A-Za-z0-9._\/-]+|https:\/\/[^\s"'()\\]+)$/.test(chemin) ? chemin : "";
+}
+
+function appliquerBanniereBoutique(bq) {
+  const hero = document.querySelector(".hero");
+  if (!hero) return;
+  const banniere = banniereBoutique(bq);
+  if (banniere) {
+    hero.style.backgroundImage = `url("${banniere.replace(/"/g, "%22")}")`;
+    hero.classList.add("has-banner");
+  } else {
+    hero.style.backgroundImage = "";
+    hero.classList.remove("has-banner");
+  }
+}
+
 function memoriserBoutique(bq) {
   if (!bq) return;
   boutiqueSlugDemandee = bq.slug || bq.id || "";
@@ -62,6 +80,7 @@ function renderShopInfo() {
     document.body.classList.remove("boutique-alimentation", "boutique-non-alimentation");
     const heroNomVide = document.getElementById("heroShopName");
     if (heroNomVide) heroNomVide.textContent = "";
+    appliquerBanniereBoutique(null);
     return;
   }
   const logo = logoBoutique(bq);
@@ -73,6 +92,7 @@ function renderShopInfo() {
   document.body.classList.toggle("boutique-non-alimentation", !alimentation);
   const heroNom = document.getElementById("heroShopName");
   if (heroNom) heroNom.textContent = nom;
+  appliquerBanniereBoutique(bq);
   const infos = [];
   if (bq.quartier) infos.push(bq.quartier);
   if (bq.horaire_debut && bq.horaire_fin) infos.push(`${bq.horaire_debut} – ${bq.horaire_fin}`);

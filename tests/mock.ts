@@ -5,6 +5,7 @@ const boutique = () => ({
   slug: "maison-casa",
   nom_public: "Maison Casa",
   logo_path: "images/boutiques/maison-casa.webp",
+  banniere_path: null,
   categories: ["alimentation"],
   quartier: "Sicap",
   whatsapp: "221781234567",
@@ -84,8 +85,10 @@ const initial = (produits: any[] = []) => ({
 });
 
 export let tables: Record<string, any[]> = initial();
+export const storageFiles = new Map<string, Map<string, any>>();
 export const reset = (seed: any[]) => {
   tables = initial(seed.map((p) => ({ disponible: true, actif: true, ...p })));
+  storageFiles.clear();
 };
 
 const pk: Record<string, string> = {
@@ -359,6 +362,27 @@ const rpcAnnulerSousCommande = (id: string) => {
 
 export const createClient = () => ({
   from: (t: string) => new Q(t),
+  storage: {
+    from: (bucket: string) => ({
+      list: async (prefix: string) => {
+        const fichiers = storageFiles.get(bucket) ?? new Map();
+        const debut = `${prefix.replace(/\/$/, "")}/`;
+        return { data: [...fichiers.keys()].filter((p) => p.startsWith(debut)).map((p) => ({ name: p.slice(debut.length) })), error: null };
+      },
+      upload: async (chemin: string, octets: Uint8Array, options: any) => {
+        if (!storageFiles.has(bucket)) storageFiles.set(bucket, new Map());
+        const fichiers = storageFiles.get(bucket)!;
+        if (fichiers.has(chemin)) return { data: null, error: { message: "objet déjà présent" } };
+        fichiers.set(chemin, { octets, ...options });
+        return { data: { path: chemin }, error: null };
+      },
+      remove: async (chemins: string[]) => {
+        const fichiers = storageFiles.get(bucket);
+        for (const chemin of chemins) fichiers?.delete(chemin);
+        return { data: chemins.map((path) => ({ name: path })), error: null };
+      },
+    }),
+  },
   auth: {
     getUser: async (token: string) => {
       const id = token.startsWith("client:") ? token.slice(7) : "";

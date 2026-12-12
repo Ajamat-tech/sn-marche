@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
 
   const db = getDb();
   const { data, error } = await db.from("boutiques")
-    .select("slug,nom_public,description,logo_path,categories,quartier,whatsapp,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
+    .select("slug,nom_public,description,logo_path,banniere_path,categories,quartier,whatsapp,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
     .eq("statut", "active").order("ordre", { ascending: true });
 
   if (error) {
@@ -31,6 +31,8 @@ Deno.serve(async (req) => {
       description: b.description ?? "",
       logo: b.logo_path ?? null,
       logo_path: b.logo_path ?? null,
+      banniere: b.banniere_path ?? null,
+      banniere_path: b.banniere_path ?? null,
       categories: Array.isArray(b.categories) ? b.categories : [],
       quartier: b.quartier,
       whatsapp: b.whatsapp,

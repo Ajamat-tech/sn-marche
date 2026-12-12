@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-12T06:57:56+00:00.
+-- Générée le 2026-12-12T07:53:05+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -97,7 +97,8 @@ create table public."boutiques" (
     "frais_zone_b" integer default 1500 not null,
     "ordre" integer default 0 not null,
     "categories" text[] default '{}'::text[] not null,
-    "horaires_semaine" jsonb default '[]'::jsonb not null
+    "horaires_semaine" jsonb default '[]'::jsonb not null,
+    "banniere_path" text
 );
 
 create table public."commande_evenements" (

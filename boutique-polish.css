@@ -90,11 +90,36 @@
   text-align: center;
 }
 .shop-info img,
-.shop-info > i,
-.shop-info .si-nom,
+.shop-info > i {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #FDF2D4;
+}
+.shop-info img { object-fit: contain; }
+.shop-info .si-nom { display: inline; font-size: 0.95em; }
 .shop-info .si-badge { display: none; }
 .shop-info .si-texte { flex-direction: row; align-items: center; gap: 0.4em; }
 .shop-info .si-meta { font-size: 1em; color: #7A5A44; }
+
+/* Bannière de la boutique : elle remplace l'image d'accueil quand elle existe. */
+.hero.has-banner {
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+}
+.hero.has-banner::before {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.62));
+}
+.hero.has-banner #welcome,
+.hero.has-banner .hero-signature { display: none; }
+.hero.has-banner .hero-shop-name {
+  display: block;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
 
 /* Bandeau d'accueil : l'image de légumes reste réservée à l'alimentation. */
 .hero-shop-name { display: none; }
