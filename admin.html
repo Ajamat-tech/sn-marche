@@ -174,6 +174,7 @@
         <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
         <button type="button" data-t="com"><i class="fa-solid fa-percent"></i> Commissions<span class="badge-n" id="badgeCom"></span></button>
         <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Équipe</button>
+        <button type="button" data-t="ctn"><i class="fa-solid fa-pen-ruler"></i> Contenu du site</button>
         <button type="button" data-t="set"><i class="fa-solid fa-gear"></i> Paramètres</button>
       </nav>
 
@@ -323,6 +324,65 @@
 
       <!-- Paramètres -->
       <!-- Equipe -->
+      <!-- Contenu du site -->
+      <section id="t-ctn" class="hidden">
+        <p style="color:var(--muted);margin:0 0 12px">Ce que vous modifiez ici apparaît sur le site public en une minute, sans toucher au code. Chaque enregistrement est inscrit au journal.</p>
+
+        <div class="card">
+          <h3><i class="fa-solid fa-bullhorn"></i> Annonce en haut du site</h3>
+          <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="ctnAnActif" /> Afficher l'annonce</label>
+          <label class="f" for="ctnAnTexte">Message (140 caractères)</label>
+          <input class="inp" id="ctnAnTexte" maxlength="140" placeholder="Ex. Livraison offerte ce week-end à Dakar" />
+          <div class="two">
+            <div><label class="f" for="ctnAnLibelle">Texte du bouton (facultatif)</label><input class="inp" id="ctnAnLibelle" maxlength="30" placeholder="Voir les boutiques" /></div>
+            <div><label class="f" for="ctnAnLien">Lien du bouton (https ou page du site)</label><input class="inp" id="ctnAnLien" maxlength="200" autocapitalize="none" placeholder="index.html#boutiques" /></div>
+          </div>
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="annonce"><i class="fa-solid fa-floppy-disk"></i> Enregistrer l'annonce</button><span class="ctn-maj" id="ctnMaj-annonce"></span></p>
+        </div>
+
+        <div class="card">
+          <h3><i class="fa-solid fa-house"></i> Page d'accueil</h3>
+          <label class="f" for="ctnMessages">Messages de bienvenue (un par ligne, 12 maximum)</label>
+          <textarea class="inp" id="ctnMessages" rows="6"></textarea>
+          <label class="f" for="ctnDefilant">Bandeau défilant (un mot ou une courte phrase par ligne, de 3 à 12)</label>
+          <textarea class="inp" id="ctnDefilant" rows="5"></textarea>
+          <label class="f">Les trois engagements</label>
+          <div id="ctnGar"></div>
+          <label class="f" for="ctnVendreTitre">Bloc « Vous avez une boutique ? » : titre</label>
+          <input class="inp" id="ctnVendreTitre" maxlength="80" />
+          <label class="f" for="ctnVendreTexte">Texte (240 caractères)</label>
+          <textarea class="inp" id="ctnVendreTexte" rows="3" maxlength="240"></textarea>
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="accueil"><i class="fa-solid fa-floppy-disk"></i> Enregistrer l'accueil</button><span class="ctn-maj" id="ctnMaj-accueil"></span></p>
+        </div>
+
+        <div class="card">
+          <h3><i class="fa-solid fa-table-cells-large"></i> Catégories de l'accueil</h3>
+          <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">L'ordre ci-dessous est l'ordre d'affichage. Les cinq catégories d'origine gardent leur photo ; une nouvelle catégorie s'affiche avec son icône. Une catégorie masquée reste attribuée aux boutiques mais n'apparaît plus sur l'accueil.</p>
+          <div id="ctnCats"></div>
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn" type="button" id="ctnCatAjout"><i class="fa-solid fa-plus"></i> Ajouter une catégorie</button><button class="btn primary" type="button" data-ctn="categories"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les catégories</button><span class="ctn-maj" id="ctnMaj-categories"></span></p>
+        </div>
+
+        <div class="card">
+          <h3><i class="fa-brands fa-whatsapp"></i> Contact partenaires</h3>
+          <label class="f" for="ctnWa">WhatsApp pour devenir partenaire (avec l'indicatif, chiffres uniquement)</label>
+          <input class="inp" id="ctnWa" maxlength="25" inputmode="numeric" placeholder="221762063629" />
+          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">Ce numéro alimente les boutons « Devenir partenaire » et « Ouvrir ma boutique » de l'accueil.</p>
+          <input type="hidden" id="ctnTel" /><input type="hidden" id="ctnMail" />
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="contact"><i class="fa-solid fa-floppy-disk"></i> Enregistrer le contact</button><span class="ctn-maj" id="ctnMaj-contact"></span></p>
+        </div>
+
+        <div class="card">
+          <h3><i class="fa-solid fa-scale-balanced"></i> Mentions légales</h3>
+          <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">Ces lignes s'affichent sur la page « Mentions légales » dès qu'elles sont remplies. Une ligne vide reste cachée.</p>
+          <label class="f" for="ctnForme">Forme juridique</label><input class="inp" id="ctnForme" maxlength="80" placeholder="Ex. Entreprise individuelle" />
+          <div class="two">
+            <div><label class="f" for="ctnNinea">NINEA</label><input class="inp" id="ctnNinea" maxlength="40" /></div>
+            <div><label class="f" for="ctnRccm">RCCM</label><input class="inp" id="ctnRccm" maxlength="40" /></div>
+          </div>
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="legal"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les mentions</button><span class="ctn-maj" id="ctnMaj-legal"></span></p>
+        </div>
+      </section>
+
       <section id="t-eq" class="hidden">
         <div class="card">
           <h3><i class="fa-solid fa-user-plus"></i> Nouveau compte</h3>
@@ -881,7 +941,15 @@ function renderBoutiques() {
     </div>`;
   }).join("");
 }
-function ouvrirBoutiqueForm(id = null) {
+async function categoriesFormBoutique() {
+  try {
+    if (!ctn) ctn = await api("admin-contenu");
+    const cochees = new Set([...$("bCategories").querySelectorAll("input:checked")].map(i => i.value));
+    $("bCategories").innerHTML = ctn.contenu.categories.map(k => `<label><input type="checkbox" value="${esc(k.code)}"${cochees.has(k.code) ? " checked" : ""} /> ${esc(k.libelle)}</label>`).join("");
+  } catch { /* on garde la liste d'origine */ }
+}
+async function ouvrirBoutiqueForm(id = null) {
+  await categoriesFormBoutique();
   const b = id ? boutiques.find(x => x.id === id) : null;
   if (id && !b) return;
   $("bId").value = b?.id || "";
@@ -1032,7 +1100,7 @@ const ACTIONS = {
   "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié",
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
   "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
-  "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée",
+  "contenu.modifie": "Contenu du site", "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée",
   "releve.emis": "Relevé de commission émis", "releve.regle": "Relevé de commission réglé", "releve.annule": "Relevé de commission annulé"
 };
 let comptes = [];
@@ -1165,12 +1233,105 @@ async function copierMessage() {
   catch { $("comMsg").select(); toast("Sélectionné : copiez-le manuellement"); }
 }
 
+/* ===== CONTENU DU SITE ===== */
+const ICONES = [["fa-shirt","Vêtement"],["fa-shoe-prints","Chaussures"],["fa-gem","Bijoux"],["fa-bag-shopping","Sac"],["fa-mobile-screen-button","Téléphone"],["fa-laptop","Ordinateur"],["fa-tv","Télévision"],["fa-headphones","Audio"],["fa-gamepad","Jeux"],["fa-blender","Électroménager"],["fa-couch","Maison"],["fa-utensils","Restauration"],["fa-basket-shopping","Panier"],["fa-seedling","Nature"],["fa-spray-can-sparkles","Beauté"],["fa-pills","Santé"],["fa-baby","Bébé"],["fa-child-reaching","Enfant"],["fa-dumbbell","Sport"],["fa-car","Auto"],["fa-book","Livres"],["fa-paw","Animaux"],["fa-gift","Cadeaux"],["fa-store","Boutique"],["fa-tags","Promotions"],["fa-percent","Remise"],["fa-bolt","Éclair"],["fa-fire","Tendance"],["fa-star","Étoile"],["fa-heart","Coeur"],["fa-truck-fast","Livraison"],["fa-shield-halved","Sécurité"],["fa-wallet","Paiement"],["fa-clock","Rapidité"],["fa-circle-check","Garantie"],["fa-hand-holding-heart","Service"]];
+let ctn = null, ctnCats = [];
+const optIcones = sel => (ICONES.some(i => i[0] === sel) ? ICONES : [[sel, sel]].concat(ICONES))
+  .map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
+const codeDepuis = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+const lignes = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+
+async function chargerContenu() {
+  try { ctn = await api("admin-contenu"); renderContenu(); }
+  catch (e) { if (e.message !== "session") toast("Contenu du site : chargement impossible", true); }
+}
+function majTexte(s) {
+  const m = ctn?.maj?.[s]; const el = $("ctnMaj-" + s); if (!el) return;
+  el.textContent = m ? "Modifié le " + new Date(m.le).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + (m.par ? " par " + m.par : "") : "Valeurs d'origine";
+}
+function renderSection(s) {
+  const c = ctn.contenu;
+  if (s === "annonce") {
+    $("ctnAnActif").checked = c.annonce.actif; $("ctnAnTexte").value = c.annonce.texte;
+    $("ctnAnLibelle").value = c.annonce.libelle_lien; $("ctnAnLien").value = c.annonce.lien;
+  } else if (s === "accueil") {
+    $("ctnMessages").value = c.accueil.messages.join("\n"); $("ctnDefilant").value = c.accueil.defilant.join("\n");
+    $("ctnGar").innerHTML = c.accueil.garanties.map((g, i) => `<div style="display:grid;gap:6px;padding:8px 0;border-top:1px solid var(--line)">
+        <select class="inp" data-g="icone" data-i="${i}" aria-label="Icône ${i + 1}">${optIcones(g.icone)}</select>
+        <input class="inp" data-g="titre" data-i="${i}" maxlength="40" value="${esc(g.titre)}" aria-label="Titre ${i + 1}" />
+        <input class="inp" data-g="texte" data-i="${i}" maxlength="80" value="${esc(g.texte)}" aria-label="Texte ${i + 1}" /></div>`).join("");
+    $("ctnVendreTitre").value = c.accueil.vendre_titre; $("ctnVendreTexte").value = c.accueil.vendre_texte;
+  } else if (s === "categories") {
+    ctnCats = c.categories.map(k => ({ ...k })); renderCtnCats();
+  } else if (s === "contact") {
+    $("ctnWa").value = c.contact.whatsapp_partenaires; $("ctnTel").value = c.contact.telephone; $("ctnMail").value = c.contact.email;
+  } else {
+    $("ctnForme").value = c.legal.forme_juridique; $("ctnNinea").value = c.legal.ninea; $("ctnRccm").value = c.legal.rccm;
+  }
+  majTexte(s);
+}
+function renderContenu() { ["annonce", "accueil", "categories", "contact", "legal"].forEach(renderSection); }
+function renderCtnCats() {
+  $("ctnCats").innerHTML = ctnCats.map((k, i) => `<div style="padding:10px 0;border-top:1px solid var(--line)">
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">
+      <i class="fa-solid ${esc(k.icone)}" style="width:26px;text-align:center;color:var(--orange);flex:none" aria-hidden="true"></i>
+      <select class="inp" style="flex:1;min-width:0" data-cf="icone" data-i="${i}" aria-label="Icône">${optIcones(k.icone)}</select>
+      <button class="btn" type="button" data-cc="haut" data-i="${i}" aria-label="Monter"${i === 0 ? " disabled" : ""}><i class="fa-solid fa-arrow-up"></i></button>
+      <button class="btn" type="button" data-cc="bas" data-i="${i}" aria-label="Descendre"${i === ctnCats.length - 1 ? " disabled" : ""}><i class="fa-solid fa-arrow-down"></i></button>
+      <button class="btn danger" type="button" data-cc="suppr" data-i="${i}" aria-label="Retirer"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    <div class="row" style="gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+      <input class="inp" style="flex:1;min-width:150px" data-cf="libelle" data-i="${i}" maxlength="40" value="${esc(k.libelle)}" aria-label="Nom" />
+      <label style="display:flex;gap:4px;align-items:center;font-size:.85rem"><input type="checkbox" data-cf="actif" data-i="${i}"${k.actif ? " checked" : ""} /> Affichée</label>
+      <code style="font-size:.72rem;color:var(--muted)">${esc(k.code)}</code>
+    </div></div>`).join("");
+}
+function ctnAjouterCategorie() {
+  if (ctnCats.length >= 12) return toast("12 catégories maximum", true);
+  const nom = prompt("Nom de la nouvelle catégorie (ex. Chaussures)", ""); if (!nom || !nom.trim()) return;
+  const code = codeDepuis(nom); if (!code) return toast("Nom invalide", true);
+  if (ctnCats.some(k => k.code === code)) return toast("Cette catégorie existe déjà", true);
+  ctnCats.push({ code, libelle: nom.trim().slice(0, 40), icone: "fa-tags", actif: true }); renderCtnCats();
+}
+function ctnActionCat(a, i) {
+  if (a === "haut" && i > 0) [ctnCats[i - 1], ctnCats[i]] = [ctnCats[i], ctnCats[i - 1]];
+  else if (a === "bas" && i < ctnCats.length - 1) [ctnCats[i + 1], ctnCats[i]] = [ctnCats[i], ctnCats[i + 1]];
+  else if (a === "suppr") {
+    if (!confirm(`Retirer « ${ctnCats[i].libelle} » ? Les boutiques gardent ce code, mais la catégorie n'apparaît plus. Vous pouvez aussi simplement la masquer.`)) return;
+    ctnCats.splice(i, 1);
+  }
+  renderCtnCats();
+}
+function valeurSection(s) {
+  if (s === "annonce") return { actif: $("ctnAnActif").checked, texte: $("ctnAnTexte").value, lien: $("ctnAnLien").value.trim(), libelle_lien: $("ctnAnLibelle").value };
+  if (s === "accueil") return {
+    messages: lignes("ctnMessages"), defilant: lignes("ctnDefilant"),
+    garanties: [0, 1, 2].map(i => ({ icone: document.querySelector(`[data-g="icone"][data-i="${i}"]`).value, titre: document.querySelector(`[data-g="titre"][data-i="${i}"]`).value, texte: document.querySelector(`[data-g="texte"][data-i="${i}"]`).value })),
+    vendre_titre: $("ctnVendreTitre").value, vendre_texte: $("ctnVendreTexte").value
+  };
+  if (s === "categories") return ctnCats.map(({ code, libelle, icone, actif }) => ({ code, libelle, icone, actif }));
+  if (s === "contact") return { whatsapp_partenaires: $("ctnWa").value, telephone: $("ctnTel").value, email: $("ctnMail").value };
+  return { forme_juridique: $("ctnForme").value, ninea: $("ctnNinea").value, rccm: $("ctnRccm").value };
+}
+async function sauverContenu(s, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("admin-contenu", "POST", { section: s, valeur: valeurSection(s) });
+    // Seule la section enregistrée est rafraîchie : les modifications non enregistrées des autres sections sont conservées.
+    ctn.contenu[s] = r.valeur || valeurSection(s); ctn.maj = ctn.maj || {}; ctn.maj[s] = { le: new Date().toISOString(), par: "" };
+    renderSection(s); toast("Enregistré : visible sur le site d'ici une minute");
+  }
+  catch (e) { if (e.message !== "session") toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
 /* ===== INITIALISATION ===== */
 function onglet(t) {
   if (t === "eq" && API_ENABLED) chargerEquipe();
   if (t === "btq" && API_ENABLED) chargerBoutiques();
   if (t === "com" && API_ENABLED) chargerCommissions();
-  ["dash", "cmd", "cat", "btq", "com", "eq", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  if (t === "ctn" && API_ENABLED) chargerContenu();
+  ["dash", "cmd", "cat", "btq", "com", "eq", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
@@ -1178,6 +1339,17 @@ document.addEventListener("DOMContentLoaded", () => {
   $("logoutBtn").addEventListener("click", logout);
   $("creerCompte").addEventListener("click", creerCompte);
   $("jFiltre").addEventListener("change", chargerJournal);
+  $("t-ctn").addEventListener("click", e => {
+    const s = e.target.closest("[data-ctn]"); if (s) return sauverContenu(s.dataset.ctn, s);
+    if (e.target.closest("#ctnCatAjout")) return ctnAjouterCategorie();
+    const c = e.target.closest("[data-cc]"); if (c) ctnActionCat(c.dataset.cc, Number(c.dataset.i));
+  });
+  $("t-ctn").addEventListener("change", e => {
+    const f = e.target.dataset.cf; if (!f) return;
+    const k = ctnCats[Number(e.target.dataset.i)]; if (!k) return;
+    k[f] = f === "actif" ? e.target.checked : e.target.value;
+    if (f === "icone") renderCtnCats();
+  });
   $("comptes").addEventListener("click", e => { const b = e.target.closest("button[data-ca]"); if (b) actionCompte(b.dataset.ca, b.dataset.id); });
   $("comptes").addEventListener("change", e => {
     const s = e.target.closest("select[data-ca='boutique']"); if (s) changerBoutiqueCompte(s.dataset.id, s.value);

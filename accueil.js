@@ -117,16 +117,17 @@
   }
 
   // Messages de bienvenue aléatoires
+  var ordreMots = [], iMot = 0, minuteurMots = null;
   function motsAleatoires() {
     var zone = document.getElementById("motAlea");
     if (!zone || !MOTS.length) return;
-    var ordre = melanger(MOTS), i = 0;
-    zone.textContent = ordre[0];
-    if (REDUIT || ordre.length < 2) return;
-    setInterval(function () {
-      if (document.hidden) return;
+    ordreMots = melanger(MOTS); iMot = 0;
+    zone.textContent = ordreMots[0];
+    if (REDUIT || minuteurMots) return;
+    minuteurMots = setInterval(function () {
+      if (document.hidden || ordreMots.length < 2) return;
       zone.classList.add("sortie");
-      setTimeout(function () { i = (i + 1) % ordre.length; zone.textContent = ordre[i]; zone.classList.remove("sortie"); }, 450);
+      setTimeout(function () { iMot = (iMot + 1) % ordreMots.length; zone.textContent = ordreMots[iMot]; zone.classList.remove("sortie"); }, 450);
     }, 6000);
   }
 
@@ -183,9 +184,10 @@
   }
 
   // Bandeau défilant
-  function bandeau() {
+  function bandeau(liste) {
     var piste = document.getElementById("piste"); if (!piste) return;
-    var mots = ["Mode", "Téléphones", "Électroménager", "Beauté", "Alimentation", "Livraison au Sénégal", "Wave", "Orange Money"];
+    var mots = liste && liste.length ? liste : ["Mode", "Téléphones", "Électroménager", "Beauté", "Alimentation", "Livraison au Sénégal", "Wave", "Orange Money"];
+    piste.textContent = "";
     for (var k = 0; k < 2; k++) mots.forEach(function (m) { var s = el("span", null, m); s.appendChild(icone("fa-solid fa-circle")); piste.appendChild(s); });
   }
 
@@ -272,11 +274,86 @@
   var vendre2 = document.getElementById("vendreBtn2");
   if (vendre2) vendre2.href = document.getElementById("vendreBtn").href;
 
+  // ===== Contenu modifiable depuis l'administration (annonce, textes, catégories, contact) =====
+  var IMAGES_CATEGORIES = { mode: 1, tech: 1, electromenager: 1, beaute: 1, alimentation: 1 };
+  function lienSur(v) {
+    if (!v) return false;
+    if (/^https:\/\/[^\s<>"']+$/.test(v)) return true;
+    return /^[A-Za-z0-9_.\/#?=&-]+$/.test(v) && v.indexOf("//") !== 0 && !/^[a-z]+:/i.test(v);
+  }
+  function majLienVendre() {
+    var h = "https://wa.me/" + encodeURIComponent(WHATSAPP) + "?text=" + encodeURIComponent("Bonjour, je souhaite ouvrir ma boutique sur SN Market.");
+    var a = document.getElementById("vendreBtn"), b = document.getElementById("vendreBtn2");
+    if (a) a.href = h; if (b) b.href = h;
+  }
+  function appliquerContenu(c) {
+    if (!c || typeof c !== "object") return;
+    try {
+      var an = document.getElementById("annonce");
+      if (an) {
+        var a = c.annonce;
+        if (a && a.actif && a.texte) {
+          document.getElementById("annonceTexte").textContent = a.texte;
+          var al = document.getElementById("annonceLien");
+          if (a.lien && lienSur(a.lien)) {
+            al.href = a.lien; al.textContent = a.libelle_lien || "En savoir plus"; al.hidden = false;
+            if (/^https:/.test(a.lien)) { al.target = "_blank"; al.rel = "noopener"; } else { al.removeAttribute("target"); al.removeAttribute("rel"); }
+          } else al.hidden = true;
+          an.hidden = false;
+        } else an.hidden = true;
+      }
+      var ac = c.accueil;
+      if (ac) {
+        if (Array.isArray(ac.messages) && ac.messages.length) { MOTS = ac.messages.slice(); motsAleatoires(); }
+        if (Array.isArray(ac.defilant) && ac.defilant.length) bandeau(ac.defilant);
+        var g = document.getElementById("garanties");
+        if (g && Array.isArray(ac.garanties) && ac.garanties.length) {
+          g.textContent = "";
+          ac.garanties.forEach(function (x) {
+            var li = el("li", "rev vu"); li.appendChild(icone("fa-solid " + String(x.icone || "fa-circle-check")));
+            var s = el("span"); s.appendChild(el("strong", null, x.titre || "")); s.appendChild(document.createTextNode(x.texte || ""));
+            li.appendChild(s); g.appendChild(li);
+          });
+        }
+        if (ac.vendre_titre) { var vt = document.getElementById("vendreTitle"); if (vt) vt.textContent = ac.vendre_titre; }
+        if (ac.vendre_texte) { var vx = document.getElementById("vendreTexte"); if (vx) vx.textContent = ac.vendre_texte; }
+      }
+      if (c.contact && /^\d{8,15}$/.test(c.contact.whatsapp_partenaires || "")) { WHATSAPP = c.contact.whatsapp_partenaires; majLienVendre(); }
+      if (Array.isArray(c.categories) && c.categories.length) {
+        c.categories.forEach(function (k) { CATEGORIES[k.code] = k.libelle; });
+        var zone = document.getElementById("cats");
+        if (zone) {
+          zone.textContent = "";
+          c.categories.filter(function (k) { return k.actif; }).forEach(function (k) {
+            var b = el("button", "cat rev vu" + (IMAGES_CATEGORIES[k.code] ? "" : " sans-img")); b.type = "button"; b.setAttribute("data-cat", k.code);
+            b.setAttribute("aria-pressed", k.code === categorie ? "true" : "false");
+            if (IMAGES_CATEGORIES[k.code]) { var im = el("img"); im.src = "images/accueil/cat-" + k.code + ".webp"; im.alt = ""; im.loading = "lazy"; im.width = 320; im.height = 240; b.appendChild(im); }
+            var lab = el("span", "cat-lab"); lab.appendChild(icone("fa-solid " + String(k.icone || "fa-tag"))); lab.appendChild(document.createTextNode(k.libelle));
+            b.appendChild(lab); zone.appendChild(b);
+          });
+          inclinaison();
+        }
+        if (liste.length) afficher();
+      }
+    } catch (e) { /* un contenu inattendu ne doit jamais casser la page */ }
+  }
+  function chargerContenu() {
+    var cache = null;
+    try { cache = JSON.parse(localStorage.getItem("snm_contenu") || "null"); } catch (e) { /* ignoré */ }
+    if (cache) appliquerContenu(cache);
+    if (!API_ON) return;
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 6000);
+    fetch(API_URL + "/contenu-site", { signal: ctrl.signal })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (c) { clearTimeout(t); try { localStorage.setItem("snm_contenu", JSON.stringify(c)); } catch (e) { /* ignoré */ } appliquerContenu(c); })
+      .catch(function () { /* on garde le contenu déjà affiché */ });
+  }
+
   salutation(); motsAleatoires(); diaporama(); pauseBouton(); affiches(); bandeau(); inclinaison(); surprise();
   if (mq.addEventListener) mq.addEventListener("change", diaporama);
   reveler(document.querySelectorAll(".rev"));
   window.addEventListener("storage", salutation);
-  charger();
+  charger(); chargerContenu();
 })();
 
 /* ---- Switch client / partenaire ---- */

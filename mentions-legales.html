@@ -25,10 +25,10 @@
     <dl class="fiche">
       <dt>Plateforme</dt><dd>SN Market</dd>
       <dt>Éditeur</dt><dd>Aba Diedhiou (Ajamat Tech)</dd>
-      <dt>Forme juridique</dt><dd><span class="a-completer">à compléter : entreprise individuelle, SARL, etc.</span></dd>
+      <dt data-legal="forme_juridique" hidden>Forme juridique</dt><dd data-legal="forme_juridique" hidden></dd>
       <dt>Adresse</dt><dd>Parcelle Assainie, Dakar, Sénégal</dd>
-      <dt>NINEA</dt><dd><span class="a-completer">à compléter</span></dd>
-      <dt>RCCM</dt><dd><span class="a-completer">à compléter</span></dd>
+      <dt data-legal="ninea" hidden>NINEA</dt><dd data-legal="ninea" hidden></dd>
+      <dt data-legal="rccm" hidden>RCCM</dt><dd data-legal="rccm" hidden></dd>
       <dt>Directeur de la publication</dt><dd>Aba Diedhiou</dd>
       <dt>Contact</dt><dd>WhatsApp : +221 76 206 36 29 &middot; Téléphone : +221 78 103 37 96 &middot; E-mail : ajamatholding@gmail.com</dd>
     </dl>
@@ -48,5 +48,25 @@
     <p class="pied-liens"><a href="a-propos.html">À propos</a> &middot; <a href="mentions-legales.html">Mentions légales</a> &middot; <a href="conditions.html">Conditions d'utilisation</a> &middot; <a href="confidentialite.html">Confidentialité</a></p>
     <p class="pied-legal">SN Market est une plateforme Groupe Ajamat. Chaque boutique est responsable de ses produits et de ses prix.</p>
   </footer>
+  <script src="config.js"></script>
+  <script>
+    // Mentions renseignées depuis l'administration (Contenu du site). Une ligne vide reste masquée.
+    (function () {
+      var API = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
+      function afficher(l) {
+        if (!l) return;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-legal]"), function (n) {
+          var v = l[n.getAttribute("data-legal")] || "";
+          if (n.tagName === "DD") n.textContent = v;
+          n.hidden = !v;
+        });
+      }
+      try { var c = JSON.parse(localStorage.getItem("snm_contenu") || "null"); if (c) afficher(c.legal); } catch (e) { /* ignoré */ }
+      if (!API) return;
+      fetch(API + "/contenu-site").then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) { if (c) { try { localStorage.setItem("snm_contenu", JSON.stringify(c)); } catch (e) { /* ignoré */ } afficher(c.legal); } })
+        .catch(function () { /* ignoré */ });
+    })();
+  </script>
 </body>
 </html>
