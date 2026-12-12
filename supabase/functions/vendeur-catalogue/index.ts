@@ -1,6 +1,7 @@
-// Catalogue du vendeur : gère les offres de sa boutique à partir des produits plateforme.
-//   GET  -> produits actifs + offre existante de la boutique
-//   POST -> crée ou met à jour l'offre { produit_id, prix_xof, prix_promotionnel_xof?, gestion_stock?, stock_disponible?, est_disponible?, statut? }
+// Catalogue du vendeur : gère uniquement les produits de son catalogue.
+//   GET  -> produits privés de la boutique + produits plateforme déjà offerts par elle
+//   POST -> met à jour une offre existante ou crée l'offre d'un produit privé de la boutique
+//           { produit_id, prix_xof, prix_promotionnel_xof?, gestion_stock?, stock_disponible?, est_disponible?, statut? }
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
@@ -39,6 +40,7 @@ Deno.serve(async (req) => {
   const db = getDb();
   const acteur = await verifyActeur(req, ["staff", "admin"], db);
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  const estAdmin = acteur.role === "admin";
 
   const url = new URL(req.url);
   const boutiqueId = await resoudreBoutique(db, acteur, url.searchParams.get("boutique_id") ?? undefined);
@@ -55,7 +57,7 @@ Deno.serve(async (req) => {
       db.from("produits")
         .select("id,name,price,category,img,kind,disponible,actif,sort,boutique_proprietaire_id,public_cible,description")
         .eq("actif", true)
-        // produits de la plateforme + produits privés de CETTE boutique uniquement
+        // base plateforme + produits privés de CETTE boutique ; le filtrage vendeur est ci-dessous
         .or(`boutique_proprietaire_id.is.null,boutique_proprietaire_id.eq.${boutiqueId}`)
         .order("sort", { ascending: true }),
       db.from("offres_boutique")
@@ -71,11 +73,18 @@ Deno.serve(async (req) => {
       if (!parProduit.has(o.produit_id)) parProduit.set(o.produit_id, { ...o, offre_id: o.id });
     }
 
+    // Un vendeur ne voit que son catalogue : ses produits privés et les produits
+    // plateforme qu'il propose déjà. L'admin conserve la base plateforme complète.
+    // deno-lint-ignore no-explicit-any
+    const produitsCatalogue = (produits ?? []).filter((p: any) =>
+      estAdmin || p.boutique_proprietaire_id === boutiqueId || (p.boutique_proprietaire_id == null && parProduit.has(p.id))
+    );
+
     return json({
       boutique_id: boutiqueId,
       boutique: { id: boutique.id, nom_public: boutique.nom_public, statut: boutique.statut },
       // deno-lint-ignore no-explicit-any
-      produits: (produits ?? []).map((p: any) => ({
+      produits: produitsCatalogue.map((p: any) => ({
         ...p, mien: p.boutique_proprietaire_id === boutiqueId, boutique_proprietaire_id: undefined, offre: parProduit.get(p.id) ?? null,
       })),
     });
@@ -100,6 +109,16 @@ Deno.serve(async (req) => {
     return json({ error: "Produit introuvable ou archivé" }, 404);
   }
 
+  const { data: existantes, error: eExistante } = await db.from("offres_boutique")
+    .select("*").eq("boutique_id", boutiqueId).eq("produit_id", produitId).limit(1);
+  if (eExistante) { console.error("Catalogue vendeur :", eExistante.message); return json({ error: "Erreur serveur" }, 500); }
+  const existante = existantes?.[0] ?? null;
+
+  // Un vendeur ne peut pas ajouter un produit plateforme absent de son catalogue.
+  if (!estAdmin && produits.boutique_proprietaire_id == null && !existante) {
+    return json({ error: "Produit introuvable dans votre catalogue" }, 404);
+  }
+
   const prix = entier(b.prix_xof);
   if (prix === null || prix < 1 || prix > 1_000_000) return json({ error: "Prix invalide" }, 400);
 
@@ -121,11 +140,6 @@ Deno.serve(async (req) => {
   const estDisponible = b.est_disponible !== false;
   const statut = txt(b.statut, 20) || "active";
   if (!STATUTS.includes(statut)) return json({ error: "Statut d'offre invalide" }, 400);
-
-  const { data: existantes, error: eExistante } = await db.from("offres_boutique")
-    .select("*").eq("boutique_id", boutiqueId).eq("produit_id", produitId).limit(1);
-  if (eExistante) { console.error("Catalogue vendeur :", eExistante.message); return json({ error: "Erreur serveur" }, 500); }
-  const existante = existantes?.[0] ?? null;
 
   let sku = existante?.sku_boutique ?? produitId;
   if (!existante) {

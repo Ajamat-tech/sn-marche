@@ -99,7 +99,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `client-commandes` | client connecté | historique des 20 dernières commandes du client, sans données d’un autre client |
 | `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
-| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres de la boutique |
+| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres du catalogue de la boutique |
 | `vendeur-produit`, `vendeur-image` | staff ou admin | créer/modifier/archiver ses produits privés et téléverser une photo (700 Ko maximum) |
 | `admin-produits` | admin | créer, modifier, archiver produits et packs |
 | `admin-parametres` | admin | frais, boutique ouverte/fermée, message, horaires de livraison, jours fermés |
@@ -109,6 +109,8 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `admin-commissions` | admin | relevés de commission par boutique, message WhatsApp, règlement et annulation |
 | `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, jour/heure demandés, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
+
+> Le vendeur ne voit que les produits de son catalogue : ses produits privés et les produits plateforme déjà associés à une offre de sa boutique. Il ne peut pas ajouter un produit plateforme qui n'y figure pas ; l'admin conserve la base plateforme complète.
 
 ## Comptes et journal (staff/admin)
 - **Compte principal** : l'admin se connecte avec le PIN des secrets (`ADMIN_PIN_*`), sans identifiant. Dans l'onglet Équipe, créer d'abord un compte staff par personne (identifiant + PIN).

@@ -305,7 +305,7 @@
        POST {API_URL}/vendeur-statut  {id, statut} (Bearer token)
        GET  {API_URL}/catalogue                        (public, pour le stock)
        POST {API_URL}/vendeur-stock   {id, disponible} (Bearer token)
-       GET  {API_URL}/vendeur-catalogue (Bearer token) -> {produits:[{…, offre}]}
+       GET  {API_URL}/vendeur-catalogue (Bearer token) -> produits de son catalogue
        POST {API_URL}/vendeur-catalogue {produit_id, prix_xof, …} (Bearer token)
      Le PIN est alors vérifié CÔTÉ SERVEUR (jamais dans ce fichier).
    ===================================================================== */
@@ -676,7 +676,7 @@ function renderCatalogue() {
   });
   const nbOffres = produitsCatalogue.filter(p => p.offre).length;
   $("catalogueTabs").querySelector('[data-cf="offre"]').innerHTML = `Mes offres<span class="n">${nbOffres}</span>`;
-  if (!liste.length) { $("catalogueList").innerHTML = '<div class="empty">Aucun produit.</div>'; return; }
+  if (!liste.length) { $("catalogueList").innerHTML = '<div class="empty">Aucun produit dans votre catalogue.</div>'; return; }
   let html = "", cat = null;
   for (const p of liste) {
     if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
@@ -684,7 +684,7 @@ function renderCatalogue() {
     const prixVente = o ? Number(o.prix_promotionnel_xof ?? o.prix_xof) : null;
     const details = o
       ? `Ma vente ${fcfa(prixVente)} · ${o.gestion_stock ? `Stock ${Number(o.stock_disponible ?? 0)}` : "Stock non géré"}${o.est_disponible === false ? " · Indisponible" : ""}`
-      : `Prix plateforme ${fcfa(p.price)} · Aucune offre`;
+      : `Prix produit ${fcfa(p.price)} · Aucune offre`;
     html += `<div class="stock-row offer-row ${o ? "has-offer" : "no-offer"}">
       <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
         <span>${details}</span></div>
@@ -705,8 +705,8 @@ function ouvrirOffre(produitId) {
   offreActive = p;
   const o = p.offre;
   $("offerTitle").textContent = o ? "Modifier l'offre" : "Créer une offre";
-  $("offerProductName").textContent = `${p.name}${p.disponible === false ? " (produit plateforme indisponible)" : ""}`;
-  $("offerPriceHint").textContent = `Prix de référence plateforme : ${fcfa(p.price)}`;
+  $("offerProductName").textContent = `${p.name}${p.disponible === false ? " (produit indisponible)" : ""}`;
+  $("offerPriceHint").textContent = `Prix de référence : ${fcfa(p.price)}`;
   $("offerPrice").value = o ? o.prix_xof : p.price;
   $("offerPromo").value = o?.prix_promotionnel_xof ?? "";
   $("offerManageStock").checked = o?.gestion_stock === true;

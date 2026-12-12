@@ -213,25 +213,73 @@ const VT = r.b.token;
 r = await call("vendeur-catalogue", "GET");
 ck("catalogue vendeur : authentification requise", r.s === 401);
 r = await call("vendeur-catalogue", "GET", undefined, VT);
-ck("catalogue vendeur : produits sans offre", r.s === 200 && r.b.produits?.length === 76 && r.b.produits.every((p: any) => p.offre === null), `${r.b.produits?.length} produits`);
-r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 0 }, VT);
+ck("catalogue vendeur : catalogue vide au départ", r.s === 200 && r.b.produits?.length === 0, `${r.b.produits?.length} produits`);
+r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450 }, VT);
+ck("catalogue vendeur : produit plateforme hors catalogue refusé", r.s === 404 && r.b.error === "Produit introuvable dans votre catalogue", JSON.stringify(r.b));
+
+const produitTechId = "tech-plus-produit-test";
+const offreTechInitialeId = crypto.randomUUID();
+mock.tables.produits.push({
+  id: produitTechId, name: "Produit Tech", price: 900, category: "tech", img: "images/placeholder.png",
+  kind: "produit", contenu: null, disponible: true, actif: true, sort: 1000,
+  boutique_proprietaire_id: boutiqueId, cree_le: new Date().toISOString(),
+});
+mock.tables.offres_boutique.push({
+  id: offreTechInitialeId, boutique_id: boutiqueId, produit_id: produitTechId, sku_boutique: produitTechId,
+  prix_xof: 900, prix_promotionnel_xof: null, gestion_stock: false, stock_disponible: null,
+  est_disponible: true, statut: "active", mis_en_avant: false, updated_at: new Date().toISOString(),
+});
+
+r = await call("vendeur-catalogue", "GET", undefined, VT);
+ck("catalogue vendeur : produit privé visible",
+  r.s === 200 && r.b.produits?.length === 1 && r.b.produits[0].id === produitTechId &&
+  r.b.produits[0].mien === true && r.b.produits[0].offre?.id === offreTechInitialeId, JSON.stringify(r.b));
+r = await call("vendeur-catalogue", "POST", { produit_id: produitTechId, prix_xof: 0 }, VT);
 ck("catalogue vendeur : prix nul refusé", r.s === 400);
-r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, prix_promotionnel_xof: 450 }, VT);
+r = await call("vendeur-catalogue", "POST", { produit_id: produitTechId, prix_xof: 450, prix_promotionnel_xof: 450 }, VT);
 ck("catalogue vendeur : promo >= prix refusée", r.s === 400);
 r = await call("vendeur-catalogue", "POST", { produit_id: "produit-inconnu", prix_xof: 450 }, VT);
 ck("catalogue vendeur : produit inconnu refusé", r.s === 404);
-r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
-ck("catalogue vendeur : offre créée", r.s === 201 && !!r.b.id && r.b.boutique_id === boutiqueId && r.b.prix === 450 && r.b.stock_disponible === 10, JSON.stringify(r.b));
+r = await call("vendeur-catalogue", "POST", { produit_id: produitTechId, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
+ck("catalogue vendeur : offre modifiée", r.s === 200 && r.b.id === offreTechInitialeId && r.b.boutique_id === boutiqueId && r.b.prix === 450 && r.b.stock_disponible === 10, JSON.stringify(r.b));
 const offreVendeurId = r.b.id;
-r = await call("vendeur-catalogue", "POST", { produit_id: offre.produit_id, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
-ck("catalogue vendeur : mise à jour sans doublon", r.s === 200 && r.b.id === offreVendeurId && mock.tables.offres_boutique.filter((o: any) => o.boutique_id === boutiqueId && o.produit_id === offre.produit_id).length === 1);
-r = await call("vendeur-catalogue", "POST", { produit_id: "tomates", prix_xof: 700, statut: "archivee" }, VT);
-ck("catalogue vendeur : offre archivée", r.s === 201 && r.b.statut === "archivee");
+r = await call("vendeur-catalogue", "POST", { produit_id: produitTechId, prix_xof: 450, gestion_stock: true, stock_disponible: 10 }, VT);
+ck("catalogue vendeur : mise à jour sans doublon", r.s === 200 && r.b.id === offreVendeurId && mock.tables.offres_boutique.filter((o: any) => o.boutique_id === boutiqueId && o.produit_id === produitTechId).length === 1);
+
+const produitArchiveId = "tech-plus-produit-archive";
+const offreArchiveId = crypto.randomUUID();
+mock.tables.produits.push({
+  id: produitArchiveId, name: "Produit Tech Archive", price: 700, category: "tech", img: "images/placeholder.png",
+  kind: "produit", contenu: null, disponible: true, actif: true, sort: 1001,
+  boutique_proprietaire_id: boutiqueId, cree_le: new Date().toISOString(),
+});
+mock.tables.offres_boutique.push({
+  id: offreArchiveId, boutique_id: boutiqueId, produit_id: produitArchiveId, sku_boutique: produitArchiveId,
+  prix_xof: 700, prix_promotionnel_xof: null, gestion_stock: false, stock_disponible: null,
+  est_disponible: true, statut: "active", mis_en_avant: false, updated_at: new Date().toISOString(),
+});
+r = await call("vendeur-catalogue", "POST", { produit_id: produitArchiveId, prix_xof: 700, statut: "archivee" }, VT);
+ck("catalogue vendeur : offre archivée", r.s === 200 && r.b.statut === "archivee" && r.b.id === offreArchiveId);
 r = await call("vendeur-catalogue", "GET", undefined, VT);
-ck("catalogue vendeur : offres rattachées à la boutique", r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offre?.id === offreVendeurId && r.b.produits?.find((p: any) => p.id === "tomates")?.offre?.statut === "archivee");
+ck("catalogue vendeur : offres rattachées à la boutique",
+  r.s === 200 && r.b.produits?.length === 2 &&
+  r.b.produits?.find((p: any) => p.id === produitTechId)?.offre?.id === offreVendeurId &&
+  r.b.produits?.find((p: any) => p.id === produitArchiveId)?.offre?.statut === "archivee");
+
+const offrePlateformeTechId = crypto.randomUUID();
+mock.tables.offres_boutique.push({
+  id: offrePlateformeTechId, boutique_id: boutiqueId, produit_id: "tomates", sku_boutique: "tomates",
+  prix_xof: 650, prix_promotionnel_xof: null, gestion_stock: false, stock_disponible: null,
+  est_disponible: true, statut: "active", mis_en_avant: false, updated_at: new Date().toISOString(),
+});
+r = await call("vendeur-catalogue", "GET", undefined, VT);
+ck("catalogue vendeur : produit plateforme déjà offert visible",
+  r.s === 200 && r.b.produits?.length === 3 && r.b.produits?.find((p: any) => p.id === "tomates")?.offre?.id === offrePlateformeTechId);
+r = await call("vendeur-catalogue", "POST", { produit_id: "tomates", prix_xof: 675 }, VT);
+ck("catalogue vendeur : offre plateforme existante modifiable", r.s === 200 && r.b.id === offrePlateformeTechId && r.b.prix === 675);
 r = await call("catalogue");
 ck("catalogue public : offre boutique suspendue invisible",
-  r.s === 200 && !r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId));
+  r.s === 200 && !r.b.produits?.find((p: any) => p.id === produitTechId)?.offres?.some((o: any) => o.boutique_id === boutiqueId));
 r = await call("catalogue?b=tech-plus");
 ck("catalogue ?b : boutique suspendue refusée", r.s === 404 && r.b.code === "boutique_introuvable", JSON.stringify(r.b));
 r = await call("catalogue?boutique=" + boutiqueId);
@@ -258,7 +306,7 @@ ck("catalogue ?b : pas de fuite vers l'autre boutique",
   r.b.produits?.flatMap((p: any) => p.offres_toutes ?? []).every((o: any) => o.boutique_id === BOUTIQUE));
 r = await call("catalogue");
 ck("catalogue public : offre vendeur visible après réactivation",
-  r.s === 200 && r.b.produits?.find((p: any) => p.id === offre.produit_id)?.offres?.some((o: any) => o.boutique_id === boutiqueId && o.prix === 450));
+  r.s === 200 && r.b.produits?.find((p: any) => p.id === produitTechId)?.offres?.some((o: any) => o.boutique_id === boutiqueId && o.prix === 450));
 
 const offreTech = mock.tables.offres_boutique.find((o: any) => o.id === offreVendeurId);
 ck("marketplace multi-boutiques : offre Tech Plus prête", !!offreTech && offreTech.prix_xof === 450);
