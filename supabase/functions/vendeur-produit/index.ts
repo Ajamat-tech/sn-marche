@@ -99,8 +99,11 @@ Deno.serve(async (req) => {
   return json({ ok: true, id, offre_id: offre[0].id }, 201);
 });
 
+const PUBLICS = ["femme", "homme", "enfant", "tous"];
+type Champs = { name: string; price: number; category: string; img: string; public_cible: string | null; description: string | null };
+
 // deno-lint-ignore no-explicit-any
-function validerChamps(b: any, slugBoutique: string, existant: any): string | { name: string; price: number; category: string; img: string } {
+function validerChamps(b: any, slugBoutique: string, existant: any): string | Champs {
   const name = txt(b.name, 80);
   if (name.length < 2) return "Nom du produit obligatoire";
   const category = slug(txt(b.category, 30));
@@ -109,5 +112,15 @@ function validerChamps(b: any, slugBoutique: string, existant: any): string | { 
   if (price === null || price < 1 || price > 1_000_000) return "Prix invalide";
   const img = txt(b.img, 300) || existant?.img || "images/placeholder.png";
   if (!imageAutorisee(img, env("SUPABASE_URL"), slugBoutique)) return "Image invalide";
-  return { name, price, category, img };
+
+  // Champs facultatifs : absents = on garde la valeur existante ; vides = effacés.
+  let public_cible: string | null = existant?.public_cible ?? null;
+  if ("public_cible" in b) {
+    const v = txt(b.public_cible, 10).toLowerCase();
+    if (v && !PUBLICS.includes(v)) return "Public visé invalide";
+    public_cible = v || null;
+  }
+  let description: string | null = existant?.description ?? null;
+  if ("description" in b) description = txt(b.description, 500) || null;
+  return { name, price, category, img, public_cible, description };
 }

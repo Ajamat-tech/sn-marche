@@ -1,17 +1,7 @@
 // GET /catalogue : produits, packs et frais de livraison (public, lecture seule).
 import { json, preflight } from "../_shared/auth.ts";
 import { boutiqueOuverte, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
-
-const heure = (d: Date) => d.toISOString().slice(11, 16);
-
-// deno-lint-ignore no-explicit-any
-const estOuverte = (b: any, maintenant = new Date()) => {
-  if (b.statut !== "active" || !b.accepte_commandes || !b.ouverte) return false;
-  const jours = Array.isArray(b.jours_fermes) ? b.jours_fermes : [];
-  if (jours.includes(maintenant.getUTCDay())) return false;
-  const h = heure(maintenant);
-  return h >= String(b.horaire_debut ?? "00:00") && h <= String(b.horaire_fin ?? "23:59");
-};
+import { boutiqueOuverteMaintenant, creneauJour, planningBoutique } from "../_shared/horaires.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -29,17 +19,18 @@ Deno.serve(async (req) => {
     return json({ error: "Slug de boutique invalide", code: "slug_invalide" }, 400);
   }
 
-  const [produits, boutiques, offres] = await Promise.all([
+  const [produits, boutiques, offres, ventes] = await Promise.all([
     db.from("produits").select("*").eq("actif", true).order("sort", { ascending: true }),
     db.from("boutiques")
-      .select("id,slug,nom_public,logo_path,categories,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,modes_livraison,frais_zone_a,frais_zone_b,ordre")
+      .select("id,slug,nom_public,logo_path,categories,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
       .eq("statut", "active").order("ordre", { ascending: true }),
     db.from("offres_boutique")
-      .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut")
+      .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant")
       .eq("statut", "active"),
+    db.from("ventes_produits_30j").select("boutique_id,produit_id,quantite"),
   ]);
 
-  const erreur = produits.error ?? boutiques.error ?? offres.error;
+  const erreur = produits.error ?? boutiques.error ?? offres.error ?? ventes.error;
   if (erreur) {
     console.error("Catalogue :", erreur.message);
     return json({ error: "Erreur serveur" }, 500);
@@ -65,6 +56,11 @@ Deno.serve(async (req) => {
     debut: par.horaire_debut, fin: par.horaire_fin, jours_fermes: par.jours_fermes,
   };
 
+  // Ventes livrées sur 30 jours par boutique et produit (pastille « Populaire »).
+  const ventesParOffre = new Map<string, number>();
+  // deno-lint-ignore no-explicit-any
+  for (const v of (ventes.data ?? []) as any[]) ventesParOffre.set(`${String(v.boutique_id).toLowerCase()}:${v.produit_id}`, Number(v.quantite) || 0);
+
   // deno-lint-ignore no-explicit-any
   const offresParProduit = new Map<string, any[]>();
   // deno-lint-ignore no-explicit-any
@@ -80,6 +76,8 @@ Deno.serve(async (req) => {
       stock_disponible: o.stock_disponible,
       est_disponible: o.est_disponible,
       statut: o.statut,
+      mis_en_avant: o.mis_en_avant === true,
+      ventes_30j: ventesParOffre.get(`${String(o.boutique_id).toLowerCase()}:${o.produit_id}`) ?? 0,
     };
     const toutes = toutesParProduit.get(o.produit_id) ?? [];
     toutes.push(offre);
@@ -102,33 +100,39 @@ Deno.serve(async (req) => {
   return json({
     frais,
     boutique,
-    boutiques: boutiquesVisibles.map((b: any) => ({
-      id: b.id,
-      slug: b.slug,
-      nom_public: b.nom_public,
-      logo_path: b.logo_path,
-      categories: Array.isArray(b.categories) ? b.categories : [],
-      quartier: b.quartier,
-      whatsapp: b.whatsapp,
-      wave_link: b.wave_link,
-      om_numero: b.om_numero,
-      statut: b.statut,
-      est_boutique_proprietaire: b.est_boutique_proprietaire,
-      accepte_commandes: b.accepte_commandes,
-      ouverte: b.ouverte,
-      ouvert_maintenant: estOuverte(b),
-      message_fermeture: b.message_fermeture,
-      horaire_debut: b.horaire_debut,
-      horaire_fin: b.horaire_fin,
-      jours_fermes: b.jours_fermes,
-      modes_livraison: b.modes_livraison,
-      frais: { A: b.frais_zone_a, B: b.frais_zone_b },
-    })),
+    boutiques: boutiquesVisibles.map((b: any) => {
+      const planning = planningBoutique(b);
+      const jour = creneauJour(planning, new Date().getUTCDay());
+      return {
+        id: b.id,
+        slug: b.slug,
+        nom_public: b.nom_public,
+        logo_path: b.logo_path,
+        categories: Array.isArray(b.categories) ? b.categories : [],
+        quartier: b.quartier,
+        whatsapp: b.whatsapp,
+        wave_link: b.wave_link,
+        om_numero: b.om_numero,
+        statut: b.statut,
+        est_boutique_proprietaire: b.est_boutique_proprietaire,
+        accepte_commandes: b.accepte_commandes,
+        ouverte: b.ouverte,
+        ouvert_maintenant: boutiqueOuverteMaintenant(b),
+        message_fermeture: b.message_fermeture,
+        horaires_semaine: planning,
+        horaire_debut: jour.debut,
+        horaire_fin: jour.fin,
+        jours_fermes: planning.filter((h) => h.ferme).map((h) => h.jour),
+        modes_livraison: b.modes_livraison,
+        frais: { A: b.frais_zone_a, B: b.frais_zone_b },
+      };
+    }),
     produits: produitsVisibles.map((p: any) => {
       const liste = offresParProduit.get(p.id) ?? [];
       return {
         id: p.id, name: p.name, price: p.price, category: p.category, img: p.img,
         kind: p.kind, contenu: p.contenu, disponible: p.disponible,
+        public_cible: p.public_cible ?? null, description: p.description ?? null, cree_le: p.cree_le ?? null,
         offre_id: liste[0]?.offre_id ?? null,
         boutique_id: liste[0]?.boutique_id ?? null,
         offres: liste,

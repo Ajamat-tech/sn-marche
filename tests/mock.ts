@@ -51,6 +51,7 @@ const offres = (produits: any[]) => produits.map((p) => ({
   stock_disponible: 100,
   est_disponible: true,
   statut: "active",
+  mis_en_avant: false,
 }));
 
 const initial = (produits: any[] = []) => ({
@@ -62,6 +63,7 @@ const initial = (produits: any[] = []) => ({
     { code: "premium", nom: "Premium", commission_pct: 2, prix_mensuel_xof: 15000 },
   ],
   offres_boutique: offres(produits),
+  ventes_produits_30j: [],
   produits,
   commandes: [],
   commandes_principales: [],
@@ -104,6 +106,7 @@ class Q {
     if (this.t !== "comptes" && this.t !== "journal" && !r.id && pk[this.t] === "id") r.id = crypto.randomUUID();
     if (this.t === "comptes" && tables.comptes.some((x) => x.login === r.login)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t === "comptes") { r.actif ??= true; r.derniere_connexion ??= null; }
+    if (this.t === "produits") r.cree_le ??= new Date().toISOString();
     if (this.t !== "login_attempts" && pk[this.t] && tables[this.t].some((x) => x[pk[this.t]] === r[pk[this.t]])) {
       this._res = { error: { code: "23505", message: "dup" } };
     } else {

@@ -53,13 +53,13 @@ Deno.serve(async (req) => {
   if (req.method === "GET") {
     const [{ data: produits, error: eProduits }, { data: offres, error: eOffres }] = await Promise.all([
       db.from("produits")
-        .select("id,name,price,category,img,kind,disponible,actif,sort,boutique_proprietaire_id")
+        .select("id,name,price,category,img,kind,disponible,actif,sort,boutique_proprietaire_id,public_cible,description")
         .eq("actif", true)
         // produits de la plateforme + produits privés de CETTE boutique uniquement
         .or(`boutique_proprietaire_id.is.null,boutique_proprietaire_id.eq.${boutiqueId}`)
         .order("sort", { ascending: true }),
       db.from("offres_boutique")
-        .select("id,produit_id,sku_boutique,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,updated_at")
+        .select("id,produit_id,sku_boutique,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant,updated_at")
         .eq("boutique_id", boutiqueId),
     ]);
     const erreur = eProduits ?? eOffres;
@@ -144,6 +144,7 @@ Deno.serve(async (req) => {
     stock_disponible: stock,
     est_disponible: estDisponible,
     statut,
+    ...(typeof b.mis_en_avant === "boolean" ? { mis_en_avant: b.mis_en_avant } : {}),
     updated_at: new Date().toISOString(),
   };
 

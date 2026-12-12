@@ -153,6 +153,28 @@ ck("boutiques : horaires modifiés", r.s === 200 && boutiqueTech?.horaire_debut 
 r = await call("admin-boutiques", "POST", { id: boutiqueId, horaire_debut: "08:00", horaire_fin: "21:00", jours_fermes: [] }, a.b.token);
 ck("boutiques : horaires réinitialisés", r.s === 200 && JSON.stringify(boutiqueTech?.jours_fermes) === "[]");
 
+const aujourdhui = new Date().getUTCDay();
+const jourDemain = (aujourdhui + 1) % 7;
+const jourFerme = (aujourdhui + 2) % 7;
+const planningSemaine = [0, 1, 2, 3, 4, 5, 6].map(j => ({
+  jour: j,
+  debut: j === aujourdhui ? "00:00" : j === jourDemain ? "10:00" : "08:00",
+  fin: j === aujourdhui ? "23:59" : j === jourDemain ? "14:00" : "21:00",
+  ferme: j === jourFerme,
+}));
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine }, a.b.token);
+ck("boutiques : planning 7 jours enregistré", r.s === 200 && JSON.stringify(boutiqueTech?.horaires_semaine) === JSON.stringify(planningSemaine), JSON.stringify(boutiqueTech?.horaires_semaine));
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine.slice(0, 6) }, a.b.token);
+ck("boutiques : planning incomplet refusé", r.s === 400);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine.map((h, i) => i === 1 ? { ...h, jour: planningSemaine[0].jour } : h) }, a.b.token);
+ck("boutiques : jour dupliqué refusé", r.s === 400);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine.map((h, i) => i === jourDemain ? { ...h, debut: "15:00", fin: "10:00" } : h) }, a.b.token);
+ck("boutiques : horaires de jour inversés refusés", r.s === 400);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, horaires_semaine: planningSemaine.map(h => ({ ...h, ferme: true })) }, a.b.token);
+ck("boutiques : planning sans jour ouvert refusé", r.s === 400);
+r = await call("boutiques");
+ck("boutiques publiques : planning exposé", r.b.find((b: any) => b.slug === "tech-plus")?.horaires_semaine?.length === 7);
+
 r = await call("boutiques");
 ck("boutiques publiques : actives avec id = slug",
   r.s === 200 && r.b.length === 2 && r.b.every((b: any) => b.id === b.slug && b.statut === "active") &&
@@ -307,6 +329,42 @@ const nbLiberations = mock.tables.stocks_mouvements.filter((m: any) =>
   m.reference_id === scAnn?.id && m.type_mouvement === "liberation").length;
 ck("annulation : rejeu sans double libération",
   r.s === 200 && r.b.inchange === true && nbLiberations === 1);
+
+// ===== horaires par jour : contrôle du jour de livraison =====
+const dansJours = (n: number) => {
+  const d = new Date(Date.now() + n * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+const horaireTech = {
+  ...base,
+  sous_commandes: [{
+    boutique_id: boutiqueId,
+    mode_livraison: "plateforme",
+    lignes: [{ offre_id: offreTech.id, quantite: 1, prix_attendu: offreTech.prix_xof }],
+    paiement: null,
+  }],
+};
+r = await call("commande-marketplace", "POST", {
+  ...horaireTech,
+  cle_idempotence: "cmd:test:marketplace-horaire-0001",
+  date_livraison: dansJours(1),
+  heure: "11:00",
+}, token);
+ck("horaires : jour futur ouvert accepté", r.s === 201, JSON.stringify(r.b));
+r = await call("commande-marketplace", "POST", {
+  ...horaireTech,
+  cle_idempotence: "cmd:test:marketplace-horaire-0002",
+  date_livraison: dansJours(1),
+  heure: "15:00",
+}, token);
+ck("horaires : créneau hors du jour refusé", r.s === 400 && r.b.code === "creneau_invalide", JSON.stringify(r.b));
+r = await call("commande-marketplace", "POST", {
+  ...horaireTech,
+  cle_idempotence: "cmd:test:marketplace-horaire-0003",
+  date_livraison: dansJours(2),
+  heure: "11:00",
+}, token);
+ck("horaires : jour fermé refusé", r.s === 409 && r.b.code === "boutique_fermee", JSON.stringify(r.b));
 
 console.log(fails ? `\n${fails} ECHEC(S)` : "\nTOUT PASSE");
 server.close();

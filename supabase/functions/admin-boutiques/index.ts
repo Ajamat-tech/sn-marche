@@ -4,6 +4,7 @@
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { normaliserPlanning, planningBoutique, planningDepuisLegacy, type HoraireJour } from "../_shared/horaires.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9-]{2,60}$/;
@@ -125,16 +126,43 @@ Deno.serve(async (req) => {
   if (typeof accepteCommandes !== "boolean" || typeof ouverte !== "boolean") return json({ error: "Valeur invalide" }, 400);
 
   const heureOk = (v: unknown) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-  const horaireDebut = txt(champ("horaire_debut", actuelle?.horaire_debut ?? "08:00"), 5);
-  const horaireFin = txt(champ("horaire_fin", actuelle?.horaire_fin ?? "21:00"), 5);
-  if (!heureOk(horaireDebut) || !heureOk(horaireFin) || horaireDebut >= horaireFin) {
+  const horaireDebutBrut = txt(champ("horaire_debut", actuelle?.horaire_debut ?? "08:00"), 5);
+  const horaireFinBrut = txt(champ("horaire_fin", actuelle?.horaire_fin ?? "21:00"), 5);
+  if (!heureOk(horaireDebutBrut) || !heureOk(horaireFinBrut) || horaireDebutBrut >= horaireFinBrut) {
     return json({ error: "Horaires invalides (format HH:MM, début avant fin)" }, 400);
   }
   const joursBruts = champ("jours_fermes", actuelle?.jours_fermes ?? []);
   if (!Array.isArray(joursBruts) || joursBruts.some((j: unknown) => !Number.isInteger(j) || (j as number) < 0 || (j as number) > 6)) {
     return json({ error: "Jours de fermeture invalides" }, 400);
   }
-  const joursFermes = [...new Set(joursBruts as number[])].sort((a, b) => a - b);
+  const joursFermesBruts = [...new Set(joursBruts as number[])].sort((a, b) => a - b);
+
+  // Le planning 7 jours est la source de vérité. Les anciens champs restent
+  // acceptés : s'ils sont envoyés sans planning, ils s'appliquent à tous les jours ouverts.
+  let planning: HoraireJour[];
+  if ("horaires_semaine" in b) {
+    const valide = normaliserPlanning(b.horaires_semaine);
+    if (!valide) {
+      return json({ error: "Planning d'ouverture invalide : fournissez les 7 jours (jour 0 à 6, heures HH:MM, début avant fin)" }, 400);
+    }
+    planning = valide;
+  } else if (creation || "horaire_debut" in b || "horaire_fin" in b || "jours_fermes" in b) {
+    planning = planningDepuisLegacy({
+      horaire_debut: horaireDebutBrut,
+      horaire_fin: horaireFinBrut,
+      jours_fermes: joursFermesBruts,
+    });
+  } else {
+    planning = planningBoutique(actuelle);
+  }
+  const joursOuverts = planning.filter((h) => !h.ferme);
+  if (!joursOuverts.length) {
+    return json({ error: "Laissez au moins un jour ouvert dans le planning" }, 400);
+  }
+  const reference = joursOuverts[0];
+  const horaireDebut = reference?.debut ?? horaireDebutBrut;
+  const horaireFin = reference?.fin ?? horaireFinBrut;
+  const joursFermes = planning.filter((h) => h.ferme).map((h) => h.jour);
   const messageFermeture = txt(champ("message_fermeture", actuelle?.message_fermeture ?? ""), 200);
 
   const { data: doublon } = await db.from("boutiques").select("id").eq("slug", slug);
@@ -153,7 +181,8 @@ Deno.serve(async (req) => {
     modes_livraison: modes,
     accepte_commandes: accepteCommandes, ouverte,
     horaire_debut: horaireDebut, horaire_fin: horaireFin,
-    jours_fermes: joursFermes, message_fermeture: messageFermeture,
+    jours_fermes: joursFermes, horaires_semaine: planning,
+    message_fermeture: messageFermeture,
     frais_zone_a: fraisA, frais_zone_b: fraisB, ordre,
     updated_at: new Date().toISOString(),
   };

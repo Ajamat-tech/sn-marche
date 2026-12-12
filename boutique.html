@@ -49,11 +49,12 @@
     <input type="search" id="searchBar" placeholder="Rechercher un produit..." aria-label="Rechercher un produit" />
   </div>
 
-  <!-- FILTRES CATEGORIES -->
-  <div class="filters defile-x" id="filters"></div>
+  <!-- FILTRES : public visé (niveau 1) puis type de produit (niveau 2) -->
+  <div class="filters defile-x filtres-public" id="filtersPublic" aria-label="Public visé" hidden></div>
+  <div class="filters defile-x" id="filters" aria-label="Type de produit"></div>
 
   <!-- BOUTON PACK LIBRE -->
-  <div style="text-align:center">
+  <div id="customPackWrap" style="text-align:center" hidden>
     <button class="custom-pack-btn" onclick="ouvrirPackLibre()"><i class="fa-solid fa-gift"></i> Créer mon pack libre</button>
   </div>
 
@@ -117,6 +118,11 @@
 
   <!-- BOUTON FLOTTANT PANIER -->
   <div class="cart-toggle" onclick="toggleCart()" role="button" aria-label="Ouvrir le panier"><i class="fa-solid fa-cart-shopping"></i></div>
+
+  <!-- MODALE FICHE PRODUIT -->
+  <div id="produitModal" class="modal modal-fiche" role="dialog" aria-modal="true" aria-labelledby="produitModalTitre">
+    <div class="modal-content fiche" id="produitModalContent"></div>
+  </div>
 
   <!-- MODALE PACK DÉTAIL -->
   <div id="packModal" class="modal" role="dialog" aria-modal="true">

@@ -130,7 +130,7 @@
     .modal-card h2 { margin: 0 0 4px; font-size: 1.2rem; }
     .modal-card .sub { color: var(--muted); font-size: .85rem; margin: 0 0 14px; }
     .field { display: block; margin-bottom: 10px; font-size: .86rem; font-weight: 600; }
-    .field input, .field select { display: block; width: 100%; margin-top: 4px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }
+    .field input, .field select, .field textarea { display: block; width: 100%; margin-top: 4px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }
     .field .hint { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; margin-top: 3px; }
     .check-line { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .88rem; font-weight: 600; }
     .check-line input { width: 18px; height: 18px; accent-color: var(--orange); }
@@ -229,6 +229,18 @@
         <input id="prodCat" type="text" maxlength="30" list="prodCatList" required placeholder="ex : robes, chaussures, riz" />
         <datalist id="prodCatList"></datalist>
       </label>
+      <label class="field">Public visé <small style="color:var(--muted);font-weight:400">(mode, beauté : sert aux pastilles Femme / Homme / Enfant)</small>
+        <select id="prodPublic">
+          <option value="">Non précisé</option>
+          <option value="femme">Femme</option>
+          <option value="homme">Homme</option>
+          <option value="enfant">Enfant</option>
+          <option value="tous">Tous</option>
+        </select>
+      </label>
+      <label class="field">Description <small style="color:var(--muted);font-weight:400">(facultatif, 500 caractères)</small>
+        <textarea id="prodDesc" rows="3" maxlength="500" placeholder="Matière, taille, particularités..."></textarea>
+      </label>
       <label class="field">Prix (FCFA)
         <input id="prodPrice" type="number" min="1" max="1000000" step="1" required />
       </label>
@@ -265,6 +277,7 @@
         <input id="offerStock" type="number" min="0" max="100000" step="1" value="0" />
       </label>
       <label class="check-line"><input id="offerAvailable" type="checkbox" checked /> Produit disponible à la vente</label>
+      <label class="check-line"><input id="offerFeatured" type="checkbox" /> Mettre en avant (pastille « Populaire » sur le site)</label>
       <label class="field">Statut de l'offre
         <select id="offerStatus">
           <option value="active">Active (visible sur le site)</option>
@@ -699,6 +712,7 @@ function ouvrirOffre(produitId) {
   $("offerManageStock").checked = o?.gestion_stock === true;
   $("offerStock").value = o?.stock_disponible ?? 0;
   $("offerAvailable").checked = o?.est_disponible !== false;
+  $("offerFeatured").checked = o?.mis_en_avant === true;
   $("offerStatus").value = o?.statut || "active";
   majChampStock();
   $("offerModal").classList.remove("hidden");
@@ -735,6 +749,7 @@ async function enregistrerOffre(event) {
         gestion_stock: gestion,
         stock_disponible: gestion ? stock : null,
         est_disponible: $("offerAvailable").checked,
+        mis_en_avant: $("offerFeatured").checked,
         statut: $("offerStatus").value,
       }),
     });
@@ -791,11 +806,12 @@ function ouvrirProduit(id) {
   $("prodTitle").textContent = p ? "Modifier le produit" : "Nouveau produit";
   $("prodName").value = p ? p.name : ""; $("prodCat").value = p ? p.category : "";
   $("prodPrice").value = p ? p.price : ""; $("prodFile").value = "";
+  $("prodPublic").value = p && p.public_cible ? p.public_cible : ""; $("prodDesc").value = p && p.description ? p.description : "";
   $("prodStockBloc").classList.toggle("hidden", !!p);   // stock et disponibilité d'un produit existant : onglets Offres / Stock
   $("prodManageStock").checked = false; $("prodStock").value = 1; $("prodAvailable").checked = true;
   $("prodStockField").classList.add("hidden");
   $("prodArchive").classList.toggle("hidden", !p);
-  const cats = [...new Set(produitsCatalogue.map(x => x.category))];
+  const cats = [...new Set(["vetements", "chaussures", "accessoires", "sacs", "beaute", "telephones", "electromenager", ...produitsCatalogue.map(x => x.category)])];
   $("prodCatList").innerHTML = cats.map(c => `<option value="${esc(c)}">`).join("");
   afficherPhoto(p && p.img && !p.img.endsWith("placeholder.png") ? p.img : "");
   $("prodModal").classList.remove("hidden"); $("prodName").focus();
@@ -820,7 +836,7 @@ async function enregistrerProduit(event) {
   try {
     let img = prodImgUrl;
     if (prodImgBase64) { img = (await appelProduit("vendeur-image", { data: prodImgBase64 })).url; }
-    const corps = { name: $("prodName").value.trim(), category: $("prodCat").value.trim(), price: prix, img };
+    const corps = { name: $("prodName").value.trim(), category: $("prodCat").value.trim(), price: prix, img, public_cible: $("prodPublic").value, description: $("prodDesc").value.trim() };
     if (prodActif) await appelProduit("vendeur-produit", { ...corps, action: "modifier", id: prodActif.id });
     else await appelProduit("vendeur-produit", { ...corps, action: "creer", gestion_stock: gestion, stock_disponible: gestion ? stock : null, est_disponible: $("prodAvailable").checked });
     const creation = !prodActif;

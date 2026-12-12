@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-11T00:34:37+00:00.
+-- Générée le 2026-12-12T01:33:58+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -96,7 +96,8 @@ create table public."boutiques" (
     "frais_zone_a" integer default 1000 not null,
     "frais_zone_b" integer default 1500 not null,
     "ordre" integer default 0 not null,
-    "categories" text[] default '{}'::text[] not null
+    "categories" text[] default '{}'::text[] not null,
+    "horaires_semaine" jsonb default '[]'::jsonb not null
 );
 
 create table public."commande_evenements" (
@@ -312,7 +313,8 @@ create table public."offres_boutique" (
     "est_disponible" boolean default true not null,
     "statut" text default 'active'::text not null,
     "created_at" timestamp with time zone default now() not null,
-    "updated_at" timestamp with time zone default now() not null
+    "updated_at" timestamp with time zone default now() not null,
+    "mis_en_avant" boolean default false not null
 );
 
 create table public."organisations" (
@@ -405,7 +407,10 @@ create table public."produits" (
     "updated_at" timestamp with time zone default now() not null,
     "rupture_depuis" timestamp with time zone,
     "cree_par_boutique_id" uuid,
-    "boutique_proprietaire_id" uuid
+    "boutique_proprietaire_id" uuid,
+    "public_cible" text,
+    "description" text,
+    "cree_le" timestamp with time zone default now() not null
 );
 
 create table public."profils" (
@@ -642,8 +647,10 @@ alter table public."plateforme_configuration" add constraint "plateforme_configu
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_devise_check" CHECK (devise = 'XOF'::text);
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_id_check" CHECK (id = 1);
 alter table public."produits" add constraint "produits_pkey" PRIMARY KEY (id);
+alter table public."produits" add constraint "produits_description_check" CHECK (description IS NULL OR char_length(description) <= 500);
 alter table public."produits" add constraint "produits_kind_check" CHECK (kind = ANY (ARRAY['produit'::text, 'pack'::text]));
 alter table public."produits" add constraint "produits_price_check" CHECK (price > 0);
+alter table public."produits" add constraint "produits_public_cible_check" CHECK (public_cible IS NULL OR (public_cible = ANY (ARRAY['femme'::text, 'homme'::text, 'enfant'::text, 'tous'::text])));
 alter table public."profils" add constraint "profils_pkey" PRIMARY KEY (user_id);
 alter table public."profils" add constraint "profils_type_compte_check" CHECK (type_compte = ANY (ARRAY['client'::text, 'staff'::text, 'admin'::text, 'partner'::text, 'delivery'::text]));
 alter table public."reglements_commissions" add constraint "reglements_commissions_pkey" PRIMARY KEY (id);
@@ -1479,6 +1486,16 @@ create or replace view public."v_notes_livreurs" with (security_invoker=true) as
    FROM evaluations
   WHERE (cible_type = ANY (ARRAY['livreur_plateforme'::text, 'livreur_boutique'::text])) AND statut = 'publie'::text
   GROUP BY cible_type, (COALESCE(cible_livreur_user_id, cible_livreur_boutique_id))
+;
+
+create or replace view public."ventes_produits_30j" with (security_invoker=true) as
+ SELECT sc.boutique_id,
+    l.produit_id,
+    sum(l.quantite)::integer AS quantite
+   FROM sous_commande_lignes l
+     JOIN sous_commandes sc ON sc.id = l.sous_commande_id
+  WHERE sc.statut = 'livree'::text AND sc.created_at > (now() - '30 days'::interval)
+  GROUP BY sc.boutique_id, l.produit_id
 ;
 
 -- Triggers

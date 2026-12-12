@@ -3,7 +3,7 @@ const SITE = 'http://localhost:8765';
 let fails = 0; const ck = (n, c, i = '') => { if (!c) fails++; console.log(c ? 'OK  ' : 'FAIL', n, i); };
 (async () => {
   await fetch('http://localhost:9000/__reset');
-  const b = await chromium.launch();
+  const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   const errs = [];
   const mk = async () => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept()); return p; };
 
@@ -24,7 +24,7 @@ let fails = 0; const ck = (n, c, i = '') => { if (!c) fails++; console.log(c ? '
   // --- client : voit la rupture
   await cl.reload(); await cl.waitForTimeout(800);
   const card = cl.locator('#menu .item', { hasText: 'Oignons' });
-  ck('client : Oignons indisponible (bouton désactivé)', (await card.locator('button.btn-rupture[disabled]').count()) === 1 && (await card.locator('button[data-add]').count()) === 0);
+  ck('client : Oignons indisponible (bouton désactivé)', (await card.locator('.cp-rupture').count()) === 1 && (await card.locator('button[data-add]').count()) === 0);
   await cl.evaluate(() => addToCart('Oignons', 400, 1));
   ck('client : ajout d\'un produit en rupture bloqué', (await cl.evaluate(() => panier.length)) === 0);
 

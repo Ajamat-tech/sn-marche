@@ -42,6 +42,9 @@ jobs:
           cd tests
           npx --yes tsx@4.23.15 run2.ts ../main.js
           npx --yes tsx@4.23.15 marketplace.ts ../main.js
+          npx --yes tsx@4.23.15 produits.test.mjs
+          npx --yes tsx@4.23.15 releves.test.mjs
+          npx --yes tsx@4.23.15 pack-libre.test.mjs
 
       - name: Migrations
         run: |
@@ -103,4 +106,5 @@ jobs:
           SQL
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "34"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "5"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"

@@ -1,6 +1,7 @@
 import { json, preflight } from "../_shared/auth.ts";
 import { verifyClient } from "../_shared/client.ts";
 import { getDb, lireParametres } from "../_shared/db.ts";
+import { JOURS_LONGS, creneauJour, jourDeDate, planningBoutique } from "../_shared/horaires.ts";
 
 const ZONE_B_LAT_MAX = 14.72;
 const MAX_COMMANDES_PAR_CLIENT = 10;
@@ -87,6 +88,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const sousCommandes: any[] = [];
   const boutiquesVues = new Set<string>();
+  const jourLivraison = jourDeDate(dateLivraison || null);
 
   for (const raw of b.sous_commandes) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
     boutiquesVues.add(boutiqueId);
 
     const { data: bq, error: eBq } = await db.from("boutiques")
-      .select("id,statut,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,modes_livraison")
+      .select("id,statut,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison")
       .eq("id", boutiqueId).maybeSingle();
     if (eBq) {
       console.error("Boutique :", eBq.message);
@@ -109,17 +111,21 @@ Deno.serve(async (req) => {
     if (!bq || bq.statut !== "active" || !bq.accepte_commandes) {
       return json({ error: "Cette boutique ne prend pas de commande", code: "boutique_indisponible" }, 409);
     }
-    const jours = Array.isArray(bq.jours_fermes) ? bq.jours_fermes : [];
-    if (!bq.ouverte || jours.includes(new Date().getUTCDay())) {
+    if (!bq.ouverte) {
       return json({
         error: bq.message_fermeture || "Cette boutique est fermée pour le moment",
         code: "boutique_fermee",
       }, 409);
     }
-    const debut = String(bq.horaire_debut ?? "00:00");
-    const fin = String(bq.horaire_fin ?? "23:59");
-    if (heure < debut || heure > fin) {
-      return json({ error: `Livraison possible entre ${debut} et ${fin}`, code: "creneau_invalide" }, 400);
+    const jour = creneauJour(planningBoutique(bq), jourLivraison);
+    if (jour.ferme) {
+      return json({
+        error: bq.message_fermeture || `Cette boutique est fermée le ${JOURS_LONGS[jourLivraison]}`,
+        code: "boutique_fermee",
+      }, 409);
+    }
+    if (heure < jour.debut || heure > jour.fin) {
+      return json({ error: `Livraison possible entre ${jour.debut} et ${jour.fin}`, code: "creneau_invalide" }, 400);
     }
 
     const mode = txt(raw.mode_livraison, 20);

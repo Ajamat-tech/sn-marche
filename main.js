@@ -273,18 +273,92 @@ function appliquerBoutique() {
       bandeau.append(i, boutique.message || "La boutique est fermée pour le moment.");
     }
   }
-  const champHeure = document.getElementById("deliveryTime");
-  if (champHeure && boutique.debut && boutique.fin) {
-    champHeure.min = boutique.debut;
-    champHeure.max = boutique.fin;
-    champHeure.title = `Livraison entre ${boutique.debut} et ${boutique.fin}`;
-  }
   const champDate = document.getElementById("deliveryDate");
   if (champDate) {
     const aujourdhui = dateAujourdhuiLocale();
     champDate.min = aujourdhui;
     if (!champDate.value || champDate.value < aujourdhui) champDate.value = aujourdhui;
   }
+  if (marketplaceDisponible() || (panier.length === 0 && boutiqueSelectionnee())) {
+    appliquerPlageLivraison();
+    return;
+  }
+  const champHeure = document.getElementById("deliveryTime");
+  if (champHeure && boutique.debut && boutique.fin) {
+    champHeure.min = boutique.debut;
+    champHeure.max = boutique.fin;
+    champHeure.title = `Livraison entre ${boutique.debut} et ${boutique.fin}`;
+  }
+}
+
+function planningBoutique(bq) {
+  const source = Array.isArray(bq?.horaires_semaine) ? bq.horaires_semaine : [];
+  const parJour = new Map(source.map(h => [Number(h?.jour), h]));
+  if ([0, 1, 2, 3, 4, 5, 6].every(j => parJour.has(j))) {
+    return [0, 1, 2, 3, 4, 5, 6].map(j => {
+      const h = parJour.get(j);
+      return { jour: j, debut: h.debut || "08:00", fin: h.fin || "21:00", ferme: h.ferme === true };
+    });
+  }
+  const debut = bq?.horaire_debut || "08:00";
+  const fin = bq?.horaire_fin || "21:00";
+  const fermes = new Set((Array.isArray(bq?.jours_fermes) ? bq.jours_fermes : []).map(Number));
+  return [0, 1, 2, 3, 4, 5, 6].map(jour => ({ jour, debut, fin, ferme: fermes.has(jour) }));
+}
+
+function horaireBoutiquePourDate(bq, date) {
+  const jour = date ? new Date(`${date}T12:00:00`).getDay() : new Date().getDay();
+  return planningBoutique(bq).find(h => h.jour === jour) || null;
+}
+
+function boutiquesPourPlage() {
+  const ids = [...new Set(panier.map(item => item.boutique_id).filter(Boolean))];
+  const liees = ids.map(boutiqueParId).filter(Boolean);
+  if (liees.length) return liees;
+  const bq = boutiqueSelectionnee();
+  return bq ? [bq] : [];
+}
+
+function appliquerPlageLivraison() {
+  const champ = document.getElementById("deliveryTime");
+  if (!champ) return;
+  const date = document.getElementById("deliveryDate")?.value || dateAujourdhuiLocale();
+  const boutiques = boutiquesPourPlage();
+  if (!boutiques.length) return;
+  let debut = "00:00";
+  let fin = "23:59";
+  let blocage = "";
+  for (const bq of boutiques) {
+    const nom = bq.nom_public || bq.nom || "Cette boutique";
+    if (bq.ouverte === false || bq.accepte_commandes === false) {
+      blocage = bq.message_fermeture || `${nom} est fermée pour le moment`;
+      break;
+    }
+    const h = horaireBoutiquePourDate(bq, date);
+    if (!h || h.ferme) {
+      blocage = `${nom} est fermée le ${formaterJourLivraison(date)}`;
+      break;
+    }
+    if (h.debut > debut) debut = h.debut;
+    if (h.fin < fin) fin = h.fin;
+    if (debut >= fin) {
+      blocage = "Aucun créneau commun entre les boutiques du panier";
+      break;
+    }
+  }
+  if (blocage) {
+    champ.value = "";
+    champ.min = "";
+    champ.max = "";
+    champ.title = blocage;
+    champ.disabled = true;
+    return;
+  }
+  champ.disabled = false;
+  champ.min = debut;
+  champ.max = fin;
+  champ.title = `Livraison entre ${debut} et ${fin}`;
+  if (champ.value && (champ.value < debut || champ.value > fin)) champ.value = "";
 }
 
 // Retourne true si on peut commander ; sinon affiche la raison.
@@ -300,6 +374,22 @@ function boutiqueParId(id) {
 
 function boutiqueSelectionnee() {
   return boutiqueParId(boutiqueSelectionneeId);
+}
+
+function packLibreAutorise() {
+  const bq = boutiqueSelectionnee();
+  const identifiant = String((bq && (bq.slug || bq.id)) || boutiqueSlugDemandee || "").trim().toLowerCase();
+  const nom = String((bq && bq.nom_public) || "").trim().toLowerCase();
+  return identifiant === "maison-casa" || nom === "maison casa";
+}
+
+function mettreAJourPackLibre() {
+  const zone = document.getElementById("customPackWrap");
+  if (!zone) return;
+  const autorise = packLibreAutorise();
+  zone.hidden = !autorise;
+  zone.style.display = autorise ? "" : "none";
+  if (!autorise) fermerPackLibre();
 }
 
 function offreDeBoutique(article, boutiqueId) {
@@ -323,7 +413,10 @@ function normaliserCatalogue(article) {
     disponible: article.disponible !== false,
     offre_id: article.offre_id || null,
     boutique_id: article.boutique_id || null,
-    offres: Array.isArray(article.offres) ? article.offres : []
+    offres: Array.isArray(article.offres) ? article.offres : [],
+    public_cible: article.public_cible || null,
+    description: article.description || "",
+    cree_le: article.cree_le || null
   };
 }
 
@@ -407,7 +500,16 @@ function appliquerCatalogue(data) {
     boutiqueSelectionneeId = principale ? principale.id : null;
   }
   memoriserBoutique(boutiqueParId(boutiqueSelectionneeId));
-  if (data.boutique && typeof data.boutique === "object") {
+  const bqSelectionnee = boutiqueParId(boutiqueSelectionneeId);
+  if (bqSelectionnee) {
+    boutique = {
+      ...(data.boutique && typeof data.boutique === "object" ? data.boutique : {}),
+      ouvert_maintenant: bqSelectionnee.ouvert_maintenant !== false,
+      message: bqSelectionnee.message_fermeture || bqSelectionnee.message || "",
+      debut: bqSelectionnee.horaire_debut || "08:00",
+      fin: bqSelectionnee.horaire_fin || "21:00"
+    };
+  } else if (data.boutique && typeof data.boutique === "object") {
     boutique = { ...data.boutique };
   }
   const frais = data.frais;
@@ -430,8 +532,9 @@ function rafraichirCatalogue() {
   appliquerBoutique();
   renderShopPicker();
   renderShopInfo();
+  mettreAJourPackLibre();
   renderFilters(produits);
-  renderProduits(produits);
+  appliquerFiltres();
   renderPacks();
   updateDeliveryFee();
 }
@@ -644,6 +747,7 @@ function updateCartDisplay() {
   document.getElementById("total").textContent = `${total} FCFA`;
   document.getElementById("cart-count").textContent = itemCount;
   updateDeliveryFee();
+  appliquerPlageLivraison();
 }
 
 function calculerTotal() {
@@ -720,6 +824,11 @@ function toggleFavorite(nom) {
 function updateFavButtons() {
   document.querySelectorAll("button[data-fav]").forEach(btn => {
     const isFav = favoris.includes(btn.dataset.fav);
+    if (btn.classList.contains("cp-fav")) {
+      btn.classList.toggle("on", isFav);
+      btn.innerHTML = `<i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart"></i>`;
+      return;
+    }
     btn.style.background = isFav ? "#ff4444" : "#f0f0f0";
     btn.style.color = isFav ? "white" : "#333";
     btn.innerHTML = `<i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart"></i> Favori`;
@@ -836,38 +945,239 @@ function imagePackGenerique(img) {
   return IMAGES_PACK_GENERIQUES.has(nom);
 }
 
+/* ===== Catalogue v2 : cartes, filtres à deux niveaux, fiche produit ===== */
+const PUBLICS_CATALOGUE = [
+  ["femme", "Femme", "fa-venus"],
+  ["homme", "Homme", "fa-mars"],
+  ["enfant", "Enfant", "fa-child"]
+];
+const LIBELLE_PUBLIC = { femme: "Femme", homme: "Homme", enfant: "Enfant", tous: "Tous" };
+let filtreAudience = "";   // "", "populaire", "femme", "homme", "enfant", "nouveau"
+let filtreType = "";       // catégorie (type de produit)
+let termeRecherche = "";
+let populairesIds = new Set();
+const NOUVEAU_JOURS = 30;
+
+const LIBELLES_TYPES = {
+  vetements: "Vêtements", beaute: "Beauté", electromenager: "Électroménager", telephones: "Téléphones",
+  legumes: "Légumes", feculents: "Féculents", epicerie: "Épicerie", boissons: "Boissons", bebe: "Bébé", maison: "Maison"
+};
+
+function capitaliser(texte) {
+  const t = String(texte || "");
+  return LIBELLES_TYPES[t.toLowerCase()] || t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function offreProduit(p) {
+  return p && Array.isArray(p.offres) && p.offres[0] ? p.offres[0] : null;
+}
+
+function estNouveau(p) {
+  const t = Date.parse(p && p.cree_le ? p.cree_le : "");
+  return Number.isFinite(t) && Date.now() - t < NOUVEAU_JOURS * 86400000;
+}
+
+function calculerPopulaires(liste) {
+  const ids = new Set();
+  liste
+    .map(p => ({ p, v: Number((offreProduit(p) || {}).ventes_30j) || 0 }))
+    .filter(x => x.v > 0)
+    .sort((x, y) => y.v - x.v)
+    .slice(0, 8)
+    .forEach(x => ids.add(x.p.id));
+  liste.forEach(p => { if ((offreProduit(p) || {}).mis_en_avant === true) ids.add(p.id); });
+  return ids;
+}
+
+function correspondAudience(p, f) {
+  if (!f) return true;
+  if (f === "populaire") return populairesIds.has(p.id);
+  if (f === "nouveau") return estNouveau(p);
+  return p.public_cible === f || p.public_cible === "tous";
+}
+
+function produitsFiltres() {
+  const t = termeRecherche;
+  return produits.filter(p =>
+    correspondAudience(p, filtreAudience) &&
+    (!filtreType || p.category === filtreType) &&
+    (!t || p.name.toLowerCase().includes(t) || String(p.category).toLowerCase().includes(t))
+  );
+}
+
+function infosPrix(p) {
+  const o = offreProduit(p);
+  const normal = o ? Number(o.prix_xof) : NaN;
+  const promo = o && o.prix_promotionnel_xof != null ? Number(o.prix_promotionnel_xof) : NaN;
+  if (Number.isFinite(normal) && Number.isFinite(promo) && promo > 0 && promo < normal) {
+    return { prix: promo, ancien: normal, remise: Math.round((1 - promo / normal) * 100) };
+  }
+  return { prix: p.price, ancien: null, remise: 0 };
+}
+
+function imageEchec(img) {
+  const vide = document.createElement("div");
+  vide.className = "cp-vide";
+  vide.innerHTML = '<i class="fa-solid fa-image" aria-hidden="true"></i>';
+  img.replaceWith(vide);
+}
+
 function renderProduits(list) {
   const container = document.getElementById("menu");
   if (!container) return;
-  
   container.innerHTML = "";
-  
   if (list.length === 0) {
-    container.innerHTML = "<p style='text-align: center; grid-column: 1/-1; padding: 40px; color: #999;'>Aucun produit trouvé</p>";
+    container.innerHTML = "<p class='menu-vide'>Aucun produit trouvé</p>";
     return;
   }
-  
-  const bq = boutiqueSelectionnee();
   list.forEach(p => {
     const isFav = favoris.includes(p.name);
-    const div = document.createElement("div");
-    div.className = "item" + (p.img ? "" : " carte-sans-photo") + (p.disponible === false ? " out" : "");
-    const bouton = p.disponible === false
-      ? `<button type="button" class="btn-rupture" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>`
-      : `<button data-add="${escapeHtml(p.name)}"><i class="fa-solid fa-cart-plus"></i> Ajouter</button>`;
+    const pr = infosPrix(p);
+    const out = p.disponible === false;
+    const div = document.createElement("article");
+    div.className = "item carte-produit" + (out ? " out" : "");
+    div.dataset.produit = p.name;
+    const photo = p.img && !/placeholder\.png$/i.test(p.img)
+      ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="imageEchec(this)">`
+      : '<div class="cp-vide"><i class="fa-solid fa-image" aria-hidden="true"></i></div>';
+    const badges = [
+      pr.remise ? `<span class="cp-badge promo">-${pr.remise} %</span>` : "",
+      estNouveau(p) ? '<span class="cp-badge nouveau">Nouveau</span>' : "",
+      populairesIds.has(p.id) ? '<span class="cp-badge populaire"><i class="fa-solid fa-fire" aria-hidden="true"></i> Populaire</span>' : ""
+    ].join("");
     div.innerHTML = `
-      ${p.img ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.onerror=null;this.closest('.item').classList.add('carte-sans-photo');this.remove()">` : ""}
-      <span class="category-badge" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span>
-      <h3>${escapeHtml(p.name)}</h3>
-      ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
-      <p class="price">${p.price} FCFA</p>
-      ${bouton}
-      <button data-fav="${escapeHtml(p.name)}" onclick="toggleFavorite(this.dataset.fav)" style="background: ${isFav ? '#ff4444' : '#f0f0f0'}; color: ${isFav ? 'white' : '#333'}; margin-top: 4px;">
-        <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i> Favori
-      </button>
-    `;
+      <div class="cp-photo">
+        ${photo}
+        <div class="cp-badges">${badges}</div>
+        <button type="button" class="cp-fav${isFav ? " on" : ""}" data-fav="${escapeHtml(p.name)}" aria-label="Favori : ${escapeHtml(p.name)}"><i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart"></i></button>
+      </div>
+      <div class="cp-body">
+        <span class="cp-cat">${escapeHtml(capitaliser(p.category))}</span>
+        <h3>${escapeHtml(p.name)}</h3>
+        <div class="cp-foot">
+          <p class="price">${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s>` : ""}</p>
+          ${out
+            ? '<span class="cp-rupture">Indisponible</span>'
+            : `<button type="button" class="cp-add" data-add="${escapeHtml(p.name)}" aria-label="Ajouter ${escapeHtml(p.name)} au panier"><i class="fa-solid fa-plus"></i></button>`}
+        </div>
+      </div>`;
     container.appendChild(div);
   });
+}
+
+function appliquerFiltres() {
+  renderProduits(produitsFiltres());
+}
+
+function renderFilters(liste) {
+  const rangPublic = document.getElementById("filtersPublic");
+  const rangType = document.getElementById("filters");
+  if (!rangType) return;
+  populairesIds = calculerPopulaires(liste);
+
+  const options = [];
+  if (populairesIds.size) options.push(["populaire", "Populaire", "fa-fire"]);
+  PUBLICS_CATALOGUE.forEach(([k, l, ic]) => { if (liste.some(p => p.public_cible === k)) options.push([k, l, ic]); });
+  if (liste.some(estNouveau)) options.push(["nouveau", "Nouveautés", "fa-wand-magic-sparkles"]);
+  if (!options.some(o => o[0] === filtreAudience)) filtreAudience = "";
+
+  if (rangPublic) {
+    rangPublic.hidden = options.length === 0;
+    rangPublic.innerHTML = "";
+    const ajouter = (cle, libelle, icone) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.audience = cle;
+      btn.innerHTML = (icone ? `<i class="fa-solid ${icone}" aria-hidden="true"></i> ` : "") + escapeHtml(libelle);
+      btn.classList.toggle("selected", filtreAudience === cle);
+      rangPublic.appendChild(btn);
+    };
+    if (options.length) {
+      ajouter("", "Tout", "");
+      options.forEach(o => ajouter(o[0], o[1], o[2]));
+    }
+    rangPublic.onclick = (e) => {
+      const b = e.target.closest("button[data-audience]");
+      if (!b) return;
+      filtreAudience = b.dataset.audience;
+      filtreType = "";
+      renderFilters(liste);
+      appliquerFiltres();
+    };
+  }
+
+  const dansAudience = liste.filter(p => correspondAudience(p, filtreAudience));
+  const types = [...new Set(dansAudience.map(p => p.category))];
+  if (filtreType && !types.includes(filtreType)) filtreType = "";
+  rangType.hidden = types.length <= 1;
+  rangType.innerHTML = "";
+  if (types.length > 1) {
+    const ajouterType = (cle, libelle) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.type = cle;
+      btn.textContent = libelle;
+      btn.classList.toggle("selected", filtreType === cle);
+      rangType.appendChild(btn);
+    };
+    ajouterType("", "Tous");
+    types.forEach(t => ajouterType(t, capitaliser(t)));
+    rangType.onclick = (e) => {
+      const b = e.target.closest("button[data-type]");
+      if (!b) return;
+      filtreType = b.dataset.type;
+      rangType.querySelectorAll("button").forEach(x => x.classList.toggle("selected", x === b));
+      appliquerFiltres();
+    };
+  }
+}
+
+let ficheQuantite = 1;
+function ouvrirFicheProduit(nom) {
+  const p = produits.find(x => x.name === nom);
+  const modal = document.getElementById("produitModal");
+  const contenu = document.getElementById("produitModalContent");
+  if (!p || !modal || !contenu) return;
+  ficheQuantite = 1;
+  const pr = infosPrix(p);
+  const o = offreProduit(p);
+  const out = p.disponible === false;
+  const stockFaible = o && o.gestion_stock === true && Number(o.stock_disponible) > 0 && Number(o.stock_disponible) <= 5;
+  const photo = p.img && !/placeholder\.png$/i.test(p.img)
+    ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" onerror="imageEchec(this)">`
+    : '<div class="cp-vide"><i class="fa-solid fa-image" aria-hidden="true"></i></div>';
+  const etiquettes = [
+    p.public_cible && LIBELLE_PUBLIC[p.public_cible] ? `<span>${escapeHtml(LIBELLE_PUBLIC[p.public_cible])}</span>` : "",
+    `<span>${escapeHtml(capitaliser(p.category))}</span>`
+  ].join("");
+  contenu.innerHTML = `
+    <button type="button" class="fiche-close" id="ficheFermer" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button>
+    <div class="fiche-photo">${photo}</div>
+    <div class="fiche-corps">
+      <div class="fiche-etiquettes">${etiquettes}</div>
+      <h2 id="produitModalTitre">${escapeHtml(p.name)}</h2>
+      <p class="fiche-prix">${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s> <span class="cp-badge promo">-${pr.remise} %</span>` : ""}</p>
+      ${p.description ? `<p class="fiche-desc">${escapeHtml(p.description)}</p>` : ""}
+      ${stockFaible ? `<p class="fiche-stock"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Plus que ${Number(o.stock_disponible)} en stock</p>` : ""}
+      <div class="fiche-actions">
+        ${out
+          ? '<button type="button" class="fiche-ajouter" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>'
+          : `<div class="fiche-qte"><button type="button" id="ficheMoins" aria-label="Diminuer"><i class="fa-solid fa-minus"></i></button><span id="ficheQte">1</span><button type="button" id="fichePlus" aria-label="Augmenter"><i class="fa-solid fa-plus"></i></button></div>
+             <button type="button" class="fiche-ajouter" id="ficheAjouter"><i class="fa-solid fa-cart-plus"></i> Ajouter au panier</button>`}
+      </div>
+    </div>`;
+  const maj = () => { const q = document.getElementById("ficheQte"); if (q) q.textContent = String(ficheQuantite); };
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+  on("ficheFermer", fermerFicheProduit);
+  on("ficheMoins", () => { ficheQuantite = Math.max(1, ficheQuantite - 1); maj(); });
+  on("fichePlus", () => { ficheQuantite = Math.min(20, ficheQuantite + 1); maj(); });
+  on("ficheAjouter", (e) => { addToCart(p.name, p.price, ficheQuantite, null, null); fermerFicheProduit(); });
+  modal.classList.add("active");
+}
+
+function fermerFicheProduit() {
+  const modal = document.getElementById("produitModal");
+  if (modal) modal.classList.remove("active");
 }
 
 function renderPacks() {
@@ -951,6 +1261,10 @@ function closeQrModal() {
 }
 
 function ouvrirPackLibre() {
+  if (!packLibreAutorise()) {
+    showToast("Le pack libre est réservé à la boutique Maison Casa", "error");
+    return;
+  }
   const modal = document.getElementById("customPackModal");
   const container = document.getElementById("customPackItems");
   
@@ -995,39 +1309,6 @@ function fermerPackLibre() {
 }
 
 // === GESTION DES FILTRES ===
-function renderFilters(produits) {
-  const categories = [...new Set(produits.map(p => p.category))];
-  const container = document.getElementById("filters");
-  if (!container) return;
-  
-  container.innerHTML = "";
-  
-  // Bouton "Tous"
-  const btnTous = document.createElement("button");
-  btnTous.textContent = "Tous";
-  btnTous.classList.add("selected");
-  btnTous.onclick = () => {
-    document.querySelectorAll("#filters button").forEach(b => b.classList.remove("selected"));
-    btnTous.classList.add("selected");
-    renderProduits(produits);
-  };
-  container.appendChild(btnTous);
-  
-  // Boutons par catégorie
-  categories.forEach(cat => {
-    const btn = document.createElement("button");
-    btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
-    btn.onclick = () => {
-      document.querySelectorAll("#filters button").forEach(b => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      const filtered = produits.filter(p => p.category === cat);
-      renderProduits(filtered);
-    };
-    container.appendChild(btn);
-  });
-}
-
-
 // === COMPTE CLIENT (marketplace) ===
 function lireSessionClient() {
   try {
@@ -1433,7 +1714,8 @@ function marketplaceDisponible() {
     panier.every(item => item.offre_id && item.boutique_id);
 }
 
-function verifierBoutiquesPanier(heure) {
+function verifierBoutiquesPanier(heure, date) {
+  const dateLivraison = date || dateAujourdhuiLocale();
   const ids = [...new Set(panier.map(item => item.boutique_id).filter(Boolean))];
   for (const id of ids) {
     const bq = boutiqueParId(id);
@@ -1441,7 +1723,7 @@ function verifierBoutiquesPanier(heure) {
       showToast("Une boutique du panier n'est plus disponible", "error");
       return false;
     }
-    if (bq.ouvert_maintenant === false) {
+    if (bq.ouverte === false || bq.accepte_commandes === false) {
       showToast(bq.message_fermeture || `${bq.nom_public} est fermée pour le moment`, "error");
       return false;
     }
@@ -1449,8 +1731,13 @@ function verifierBoutiquesPanier(heure) {
       showToast(`${bq.nom_public} n'accepte pas la livraison SN MARKET`, "error");
       return false;
     }
-    if (heure && bq.horaire_debut && bq.horaire_fin && (heure < bq.horaire_debut || heure > bq.horaire_fin)) {
-      showToast(`${bq.nom_public} livre entre ${bq.horaire_debut} et ${bq.horaire_fin}`, "error");
+    const h = horaireBoutiquePourDate(bq, dateLivraison);
+    if (!h || h.ferme) {
+      showToast(`${bq.nom_public} est fermée le ${formaterJourLivraison(dateLivraison)}`, "error");
+      return false;
+    }
+    if (heure && (heure < h.debut || heure > h.fin)) {
+      showToast(`${bq.nom_public} livre entre ${h.debut} et ${h.fin}`, "error");
       return false;
     }
   }
@@ -1612,11 +1899,14 @@ async function handleOrderSubmit(e) {
     showToast("Votre panier est vide", "error");
     return;
   }
-  if (!boutiqueOuverteOuAlerte()) return;
-  if (!verifierBoutiquesPanier(heure)) return;
-  if (boutique.debut && boutique.fin && (heure < boutique.debut || heure > boutique.fin)) {
-    showToast(`Livraison possible entre ${boutique.debut} et ${boutique.fin}`, "error");
-    return;
+  if (marketplaceDisponible()) {
+    if (!verifierBoutiquesPanier(heure, dateLivraison)) return;
+  } else {
+    if (!boutiqueOuverteOuAlerte()) return;
+    if (boutique.debut && boutique.fin && (heure < boutique.debut || heure > boutique.fin)) {
+      showToast(`Livraison possible entre ${boutique.debut} et ${boutique.fin}`, "error");
+      return;
+    }
   }
 
   // Calcul des totaux
@@ -1944,14 +2234,8 @@ document.addEventListener("DOMContentLoaded", () => {
     searchBar.addEventListener("input", function () {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(() => {
-        const term = this.value.toLowerCase().trim();
-        const filtered = term 
-          ? produits.filter(p => 
-              p.name.toLowerCase().includes(term) || 
-              p.category.toLowerCase().includes(term)
-            )
-          : produits;
-        renderProduits(filtered);
+        termeRecherche = this.value.toLowerCase().trim();
+        appliquerFiltres();
       }, 300);
     });
   }
@@ -1961,6 +2245,11 @@ document.addEventListener("DOMContentLoaded", () => {
   if (customPackForm) {
     customPackForm.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (!packLibreAutorise()) {
+        fermerPackLibre();
+        showToast("Le pack libre est réservé à la boutique Maison Casa", "error");
+        return;
+      }
       const inputs = document.querySelectorAll('#customPackItems input[type="number"]');
       let added = false;
       inputs.forEach(input => {
@@ -1985,6 +2274,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const addressField = document.getElementById("clientAddress");
   if (addressField) {
     addressField.addEventListener("input", () => { addressField.dataset.auto = "0"; });
+  }
+  const deliveryDateField = document.getElementById("deliveryDate");
+  if (deliveryDateField) {
+    deliveryDateField.addEventListener("change", appliquerPlageLivraison);
   }
 
   // Formulaire de commande
@@ -2064,6 +2357,18 @@ document.addEventListener("DOMContentLoaded", () => {
   bind("waveOpen", () => window.open(WAVE_PAYMENT_LINK, "_blank", "noopener"));
   bind("waveConfirm", confirmerPaiementWave);
   bind("waveClose", fermerModaleWave);
+
+  // Cartes produit : favori, ou ouverture de la fiche (hors bouton d'ajout)
+  const menuProduits = document.getElementById("menu");
+  if (menuProduits) {
+    menuProduits.addEventListener("click", (e) => {
+      const fav = e.target.closest("button[data-fav]");
+      if (fav) { toggleFavorite(fav.dataset.fav); return; }
+      if (e.target.closest("button")) return;
+      const carte = e.target.closest(".carte-produit");
+      if (carte && carte.dataset.produit) ouvrirFicheProduit(carte.dataset.produit);
+    });
+  }
 
   // Boutons générés dynamiquement (ajout au panier, détail d'un pack)
   document.addEventListener("click", (e) => {

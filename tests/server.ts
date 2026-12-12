@@ -7,7 +7,7 @@ let current = "";
 (globalThis as any).Deno = { env: { get: (k: string) => process.env[k] }, serve: (h: any) => { handlers[current] = h; } };
 const hp = (pin: string, salt: string) => pbkdf2Sync(pin, salt, 100000, 32, "sha256").toString("hex");
 Object.assign(process.env, { VENDEUR_PIN_SALT: "v-salt", VENDEUR_PIN_HASH: hp("4321", "v-salt"), ADMIN_PIN_SALT: "a-salt", ADMIN_PIN_HASH: hp("654321", "a-salt"), ALLOW_ANY_ORIGIN: "1", TOKEN_SECRET: "secret-de-test", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "y" });
-const names = ["catalogue","boutiques","commande","commande-marketplace","client-compte","client-commandes","paiement-verifier","vendeur-login","vendeur-commandes","vendeur-statut","vendeur-stock","vendeur-catalogue","admin-login","admin-produits","admin-parametres","admin-comptes","admin-journal","admin-boutiques","suivi","admin-alertes"];
+const names = ["catalogue","boutiques","commande","commande-marketplace","client-compte","client-commandes","paiement-verifier","vendeur-login","vendeur-commandes","vendeur-statut","vendeur-stock","vendeur-catalogue","vendeur-produit","admin-login","admin-produits","admin-parametres","admin-comptes","admin-journal","admin-boutiques","suivi","admin-alertes"];
 for (const n of names) { current = n; await import(`./functions/${n}/index.ts`); }
 export const mock = await import("./mock.ts");
 export const auth = await import("./functions/_shared/auth.ts");
