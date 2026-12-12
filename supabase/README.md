@@ -39,7 +39,7 @@ supabase secrets set VENDEUR_PIN_SALT=... VENDEUR_PIN_HASH=... ADMIN_PIN_SALT=..
 ```
 `ALLOWED_ORIGIN` = adresse exacte du site, sans slash final. Elle est obligatoire : sans elle, les navigateurs bloquent tous les appels (aucun site n'est autorisé).
 
-Déployer les 23 fonctions :
+Déployer les 25 fonctions :
 ```
 supabase functions deploy catalogue --no-verify-jwt
 supabase functions deploy boutiques --no-verify-jwt
@@ -64,6 +64,8 @@ supabase functions deploy admin-journal --no-verify-jwt
 supabase functions deploy suivi --no-verify-jwt
 supabase functions deploy admin-alertes --no-verify-jwt
 supabase functions deploy admin-commissions --no-verify-jwt
+supabase functions deploy contenu-site --no-verify-jwt
+supabase functions deploy admin-contenu --no-verify-jwt
 ```
 
 ## 4. Brancher le site
@@ -80,7 +82,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`, `20261210213000_releves_commission.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `client-commandes`, `vendeur-image`, `vendeur-produit` et `admin-commissions` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`, `20261210213000_releves_commission.sql`, `20261211150000_contenu_site.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `client-commandes`, `vendeur-image`, `vendeur-produit` et `admin-commissions` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
 - `supabase/schema.sql` est la baseline complète de l'état live après `20261210213000` : 34 tables, 4 vues, 15 fonctions, 64 clés étrangères, 99 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison demandés ; `20261210213000_releves_commission.sql` ajoute les relevés de commission, leur règlement et leur annulation.
@@ -108,6 +110,8 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-comptes` | admin | créer des comptes, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `admin-commissions` | admin | relevés de commission par boutique, message WhatsApp, règlement et annulation |
+| `contenu-site` | public (lecture) | annonce, textes d'accueil, catégories, contact et mentions légales modifiables ; cache 60 s |
+| `admin-contenu` | admin | lecture et enregistrement d'une section de contenu, avec journal `contenu.modifie` |
 | `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, jour/heure demandés, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
 
 > Le vendeur ne voit que les produits de son catalogue : ses produits privés et les produits plateforme déjà associés à une offre de sa boutique. Il ne peut pas ajouter un produit plateforme qui n'y figure pas ; l'admin conserve la base plateforme complète.
