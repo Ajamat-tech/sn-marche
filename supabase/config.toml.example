@@ -52,3 +52,13 @@ verify_jwt = false
 verify_jwt = false
 [functions.admin-contenu]
 verify_jwt = false
+
+[functions.boutique-media]
+verify_jwt = false
+[functions.boutique-bannieres]
+verify_jwt = false
+
+[functions.admin-equipe]
+verify_jwt = false
+[functions.admin-acces]
+verify_jwt = false

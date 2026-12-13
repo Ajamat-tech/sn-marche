@@ -35,7 +35,7 @@ export const DEFAUTS = {
     { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true },
   ] as Categorie[],
   contact: { whatsapp_partenaires: "221762063629", telephone: "", email: "" },
-  legal: { forme_juridique: "", ninea: "", rccm: "" },
+  legal: { editeur: "", forme_juridique: "", ninea: "", rccm: "" },
 };
 
 const ICONE = /^fa-[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -130,9 +130,10 @@ export function validerSection(cle: string, v: unknown): Res {
       return ok({ whatsapp_partenaires: w, telephone: t, email: e });
     }
     case "legal": {
+      const e = b.editeur === undefined ? "" : texte(b.editeur, 80);
       const f = texte(b.forme_juridique, 80), n = texte(b.ninea, 40), r = texte(b.rccm, 40);
-      if (f === null || n === null || r === null) return ko("Mentions legales : texte invalide ou trop long");
-      return ok({ forme_juridique: f, ninea: n, rccm: r });
+      if (e === null || f === null || n === null || r === null) return ko("Mentions legales : texte invalide ou trop long");
+      return ok({ editeur: e, forme_juridique: f, ninea: n, rccm: r });
     }
     default: return ko("Section inconnue");
   }

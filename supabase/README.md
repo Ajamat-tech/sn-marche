@@ -4,8 +4,8 @@ Ce dossier contient tout le backend de la plateforme SN MARKET : commandes de to
 
 ## 1. Créer le projet et la base
 1. Créer un projet sur https://supabase.com.
-2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète de l'état live : 35 tables, 15 fonctions, 5 vues), puis `seed.sql`.
-   Les migrations de `supabase/migrations/` documentent l'historique déjà intégré à cette baseline : ne pas les rejouer sur une base créée avec `schema.sql`. Pour une base existante, appliquer uniquement les nouvelles migrations dans l'ordre.
+2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète : 37 tables, 16 fonctions, 6 vues), puis `seed.sql`.
+   Les migrations de `supabase/migrations/` documentent l'historique déjà intégré à cette baseline, y compris `20261212100000_boutique_medias_suppression.sql` et `20261213100000_equipe_roles_acces.sql` : ne pas les rejouer sur une base créée avec `schema.sql`. Pour une base existante, appliquer uniquement les nouvelles migrations dans l'ordre.
    La sécurité repose sur RLS active et aucun grant `anon`/`authenticated` : le navigateur ne peut rien lire ni écrire directement, seules les fonctions `service_role` y accèdent.
 
 ## 2. Générer les PIN et les secrets
@@ -83,10 +83,10 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`20261209220000_annulation_marketplace.sql`, `20261209230000_commissions_marketplace.sql`, `20261210120000_produits_vendeur.sql`, puis `20261210160000_date_heure_livraison.sql`, `20261210213000_releves_commission.sql`, `20261211150000_contenu_site.sql`, `20261212120000_boutiques_logo_banniere.sql`), avant de redéployer `vendeur-statut`, `commande-marketplace`, `commande`, `admin-boutiques`, `admin-alertes`, `admin-comptes`, `vendeur-stock`, `vendeur-catalogue`, `paiement-verifier` et `catalogue` ; déployer les fonctions `boutiques`, `boutique-image`, `client-commandes`, `vendeur-image`, `vendeur-produit`, `admin-commissions`, `contenu-site` et `admin-contenu` ; redéployer aussi `client-compte`, `suivi`, `vendeur-commandes`, `admin-produits`, `admin-parametres` et `admin-journal` si leur version live diffère. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, en terminant par `20261212100000_boutique_medias_suppression.sql` et `20261213100000_equipe_roles_acces.sql`, puis redéployer les fonctions concernées. Les fonctions `boutique-media`, `boutique-bannieres`, `admin-equipe` et `admin-acces` sont nouvelles ; les lots Boutique et Équipe ne sont pas encore déployés en production. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
-- `supabase/schema.sql` est la baseline complète de l'état live après `20261212120000` : 35 tables, 5 vues, 15 fonctions, 64 clés étrangères, 100 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` (annulation atomique marketplace) ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de création/actualisation des commissions, et l'annulation les solde ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison demandés ; `20261210213000_releves_commission.sql` ajoute les relevés de commission, leur règlement et leur annulation ; `20261211150000_contenu_site.sql` ajoute la table `contenu_site` (contenu du site modifiable) ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` (présent dans la baseline) et le bucket `boutiques-images` (hors schéma public).
+- `supabase/schema.sql` est la baseline complète de l'état cible des lots Boutique et Équipe : 37 tables, 6 vues, 16 fonctions, 66 clés étrangères, 106 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de commissions ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison ; `20261210213000_releves_commission.sql` ajoute les relevés et règlements ; `20261211150000_contenu_site.sql` ajoute `contenu_site` ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` et le bucket `boutiques-images` ; `20261212100000_boutique_medias_suppression.sql` ajoute `boutique_bannieres`, le backfill, la vue `boutiques_compteurs` et la fonction `supprimer_boutique_vide` ; `20261213100000_equipe_roles_acces.sql` ajoute `comptes.equipe_role` et `demandes_acces`.
 - Régénérer après une migration : `SUPABASE_ACCESS_TOKEN=... python3 supabase/scripts/generate-schema.py supabase/schema.sql`.
 - Valider sur un PostgreSQL local jetable : `python3 supabase/scripts/validate-schema.py` (nécessite `initdb`, `pg_ctl` et `psql`). Le script vérifie la structure, les privilèges et l'absence d'accès `anon`/`authenticated`.
 - Ne pas rejouer `schema.sql` sur une base existante : appliquer uniquement les nouvelles migrations.
@@ -96,7 +96,9 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 |---|---|---|
 | `catalogue` | public (lecture) | produits actifs, offres par boutique, stock, frais de livraison |
 | `boutiques` | public (lecture) | boutiques actives, identifiant public = slug, sans UUID |
-| `boutique-image` | admin ou staff (sa boutique) | téléverse le logo (512 px conseillé) ou la bannière (1800 px conseillé) dans le bucket public `boutiques-images`, 900 Ko maximum |
+| `boutique-image` | admin ou staff (sa boutique) | ancienne route de téléversement logo/bannière unique, conservée pour compatibilité ; le front utilise `boutique-media` |
+| `boutique-media` | admin ou staff (sa boutique) | téléverse le logo et jusqu'à 3 bannières (900 Ko, WebP/JPEG/PNG) dans `boutiques-medias`, les enregistre dans `boutique_bannieres` et journalise `media.logo` / `media.banniere` |
+| `boutique-bannieres` | public (lecture) | liste les bannières d'une boutique active pour la vitrine, avec CORS contrôlé |
 | `commande` | public | enregistre une commande historique après vérification, avec jour et heure de livraison demandés |
 | `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré, jour et heure enregistrés sur la commande principale |
 | `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`) |
@@ -108,8 +110,10 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-produits` | admin | créer, modifier, archiver produits et packs |
 | `admin-parametres` | admin | frais, boutique ouverte/fermée, message, horaires de livraison, jours fermés |
 | `admin-alertes` | admin | connexions échouées (24 h), produits en rupture et nouvelles commandes en attente |
-| `admin-boutiques` | admin | créer/modifier les boutiques, leur organisation, statut, plan, contacts, modes de livraison (alias `livraison`/`retrait` acceptés) et horaires |
-| `admin-comptes` | admin | créer des comptes, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
+| `admin-boutiques` | admin avec permission | créer/modifier les boutiques, leur organisation, statut, plan, contacts, modes de livraison, horaires, logo/bannières ; publication soumise à la liste de contrôle, sauf permission `boutiques.forcer` ; suppression d'une boutique vide via `supprimer_boutique_vide` |
+| `admin-equipe` | propriétaire ou permission `equipe.gerer` | créer/modifier les comptes de l'équipe, attribuer un rôle et consulter les permissions effectives |
+| `admin-acces` | admin connecté | demander une permission ; approuver ou refuser selon le rôle (`peutApprouver`), avec expiration et nombre d'usages (`demandes_acces`) |
+| `admin-comptes` | admin | créer des comptes vendeurs, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `admin-commissions` | admin | relevés de commission par boutique, message WhatsApp, règlement et annulation |
 | `contenu-site` | public (lecture) | annonce, textes d'accueil, catégories, contact et mentions légales modifiables ; cache 60 s |
@@ -131,12 +135,12 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 - **Prix, stock et frais vérifiés par le serveur** : le prix envoyé par le navigateur est ignoré, un produit en rupture, archivé ou inconnu est refusé, les frais doivent correspondre aux réglages de l'admin.
 - Limite de 10 commandes par IP toutes les 10 minutes.
 - Aucune clé secrète dans le code du site.
-- **RLS sans accès direct** : 35 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par `anon`/`authenticated`, 0 fonction `SECURITY DEFINER`.
+- **RLS sans accès direct** : 37 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par `anon`/`authenticated`, 0 fonction `SECURITY DEFINER`.
 - **Privilèges par défaut durcis** : les droits par défaut de `postgres` sur `public` ont été révoqués pour `anon` et `authenticated` (tables, séquences, fonctions) ; `service_role` est conservé. Toute nouvelle table doit activer RLS et rester sans grant navigateur.
 - Audit reproductible : exécuter `supabase/scripts/audit-securite.sql` dans le SQL Editor.
 
 ## Limites connues
-- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique). Les logos et bannières de boutique utilisent le bucket public `boutiques-images`, alimenté uniquement par `boutique-image` (WebP/JPEG/PNG, 900 Ko maximum côté serveur ; compression navigateur 512 px / 350 Ko pour le logo et 1800 px / 750 Ko pour la bannière).
+- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique). Les logos et bannières de boutique utilisent le bucket public `boutiques-medias`, alimenté par `boutique-media` (WebP/JPEG/PNG, 900 Ko maximum côté serveur, 3 bannières maximum ; compression navigateur 480 px pour le logo et 1200 × 400 px pour la bannière). L’ancien bucket `boutiques-images` et `boutique-image` restent en lecture pour la compatibilité.
 - Le jour et l'heure de livraison sont des souhaits du client : aucun créneau n'est garanti, aucune capacité par jour n'est contrôlée et le vendeur peut les ajuster lors de la préparation.
 - Un PIN de 4 chiffres reste faible face à un attaquant déterminé qui change d'adresse IP : préférer 6 chiffres ou plus pour l'admin.
 - Les fonctions sont testées sur le projet live et avec une base simulée : `bash tests/prepare.sh`, puis `cd tests && npx tsx run2.ts ../main.js` et `npx tsx marketplace.ts ../main.js`. La suite marketplace couvre aussi l'historique client et les adresses. `node --experimental-strip-types tests/produits.test.mjs` couvre les aides produits (slug, détection d'image, URL autorisée) ; `tests/releves.test.mjs` couvre le message de relevé. La CI exécute les suites.
