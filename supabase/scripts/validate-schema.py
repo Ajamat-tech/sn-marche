@@ -90,8 +90,8 @@ def main() -> int:
             "pk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='p'", "39"),
             "unique": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='u'", "16"),
             "check": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='c'", "129"),
-            "fk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='f'", "68"),
-            "index": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='i'", "111"),
+            "fk": ("select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='f'", "69"),
+            "index": ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='i'", "112"),
             "triggers": ("select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal", "10"),
             "grants_anon": ("select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated')", "0"),
             "exec_anon": ("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'EXECUTE')", "0"),
@@ -115,7 +115,7 @@ def main() -> int:
                 print(f"- {failure}", file=sys.stderr)
             return 1
 
-        print("Schéma valide : 39 tables, 6 vues, 16 fonctions, 68 FK, 0 accès anon/authenticated.")
+        print("Schéma valide : 39 tables, 6 vues, 16 fonctions, 69 FK, 0 accès anon/authenticated.")
         return 0
     finally:
         if started:

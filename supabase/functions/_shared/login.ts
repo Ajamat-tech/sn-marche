@@ -2,6 +2,7 @@
 //  - Espace admin : sans identifiant = compte principal (PIN en secret) ; avec identifiant = compte admin.
 //  - Espace vendeur : identifiant obligatoire (compte staff ou admin). Tant qu'aucun compte staff n'existe,
 //    l'ancien PIN partagé reste accepté pour la transition.
+//  - Espace livreur : identifiant et PIN du compte livreur obligatoires, sans PIN partagé.
 import { ACTEUR_HERITE, ACTEUR_ROOT, clientIp, hashPin, json, pinMatches, preflight, signActeur, type Acteur } from "./auth.ts";
 import { getDb } from "./db.ts";
 import { journaliser } from "./journal.ts";
@@ -9,7 +10,7 @@ import { journaliser } from "./journal.ts";
 const MAX_ECHECS = 5;
 const FENETRE_MIN = 10;
 
-export function makeLogin(espace: "vendeur" | "admin") {
+export function makeLogin(espace: "vendeur" | "admin" | "livreur") {
   return async (req: Request): Promise<Response> => {
     const pre = preflight(req);
     if (pre) return pre;
@@ -23,6 +24,7 @@ export function makeLogin(espace: "vendeur" | "admin") {
     } catch { return json({ error: "JSON invalide" }, 400); }
     if (!/^\d{4,8}$/.test(pin)) return json({ error: "PIN invalide" }, 400);
     if (login && !/^[a-z0-9._-]{3,30}$/.test(login)) return json({ error: "Identifiant invalide" }, 400);
+    if (!login && espace === "livreur") return json({ error: "Identifiant requis", code: "identifiant_requis" }, 400);
 
     const cle = `${espace}:${clientIp(req)}`;
     const db = getDb();
@@ -37,7 +39,10 @@ export function makeLogin(espace: "vendeur" | "admin") {
       // Calcul de l'empreinte même si le compte n'existe pas (temps de réponse identique).
       const h = await hashPin(pin, c?.pin_salt ?? "inconnu");
       const membre = c && c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire"; // les membres d'équipe n'entrent que par l'espace admin
-      const ok = c && c.actif && h === c.pin_hash && (espace === "vendeur" ? ["staff", "admin"].includes(c.role) && !membre : c.role === "admin");
+      const roleOk = espace === "vendeur"
+        ? ["staff", "admin"].includes(c?.role) && !membre
+        : espace === "livreur" ? c?.role === "livreur" : c?.role === "admin";
+      const ok = c && c.actif && h === c.pin_hash && roleOk;
       if (ok) {
         acteur = { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
         await db.from("comptes").update({ derniere_connexion: new Date().toISOString() }).eq("id", c.id);
