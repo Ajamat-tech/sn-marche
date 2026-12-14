@@ -27,11 +27,16 @@ export const PERMISSIONS: Record<string, string> = {
   "parametres.voir": "Voir les réglages",
   "parametres.modifier": "Modifier les réglages (frais, ouverture)",
   "journal.voir": "Consulter le journal d'activité",
+  "livreurs.voir": "Voir les dossiers livreurs",
+  "livreurs.gerer": "Créer et compléter un dossier livreur, vérifier les pièces",
+  "livreurs.valider": "Valider, refuser ou suspendre un livreur",
+  "livreurs.documents": "Consulter les pièces d'identité des livreurs",
   "equipe.gerer": "Gérer l'équipe et les rôles",
 };
 
 /** Jamais accordées par une demande : il faut changer le rôle de la personne (décision du propriétaire). */
-export const NON_ACCORDABLES = ["equipe.gerer", "commissions.taux", "boutiques.supprimer", "boutiques.forcer"];
+const RESERVEES_PROPRIETAIRE = ["equipe.gerer", "commissions.taux", "boutiques.supprimer", "boutiques.forcer"];
+export const NON_ACCORDABLES = [...RESERVEES_PROPRIETAIRE, "livreurs.valider", "livreurs.documents"];
 
 const TOUTES = Object.keys(PERMISSIONS);
 const VOIR = TOUTES.filter((p) => p.endsWith(".voir"));
@@ -40,7 +45,7 @@ export const ROLES: Record<string, { libelle: string; permissions: string[] }> =
   proprietaire: { libelle: "Propriétaire", permissions: TOUTES },
   responsable: {
     libelle: "Responsable marketplace",
-    permissions: TOUTES.filter((p) => !NON_ACCORDABLES.includes(p) && !["finance.regler", "finance.emettre"].includes(p)),
+    permissions: TOUTES.filter((p) => !RESERVEES_PROPRIETAIRE.includes(p) && !["finance.regler", "finance.emettre"].includes(p)),
   },
   acquisition: {
     libelle: "Acquisition partenaires",
@@ -56,7 +61,7 @@ export const ROLES: Record<string, { libelle: string; permissions: string[] }> =
   },
   logistique: {
     libelle: "Logistique",
-    permissions: ["tableau.voir", "boutiques.voir", "catalogue.voir", "commandes.voir", "commandes.gerer"],
+    permissions: ["tableau.voir", "boutiques.voir", "catalogue.voir", "commandes.voir", "commandes.gerer", "livreurs.voir", "livreurs.gerer", "livreurs.documents"],
   },
   finance: {
     libelle: "Finance",

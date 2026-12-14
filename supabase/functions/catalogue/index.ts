@@ -140,5 +140,5 @@ Deno.serve(async (req) => {
         offres_toutes: toutesParProduit.get(p.id) ?? [],
       };
     }),
-  });
+  }, 200, "public, max-age=15, stale-while-revalidate=60");
 });

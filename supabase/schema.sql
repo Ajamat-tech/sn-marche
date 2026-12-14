@@ -285,6 +285,45 @@ create table public."livreurs_boutique" (
     "updated_at" timestamp with time zone default now() not null
 );
 
+create table public."livreurs_documents" (
+    "id" uuid default gen_random_uuid() not null,
+    "dossier_id" uuid not null,
+    "type" text not null,
+    "path" text not null,
+    "statut" text default 'a_verifier'::text not null,
+    "motif" text,
+    "verifie_par" text,
+    "verifie_le" timestamp with time zone,
+    "expire_le" date,
+    "created_at" timestamp with time zone default now() not null
+);
+
+create table public."livreurs_dossiers" (
+    "id" uuid default gen_random_uuid() not null,
+    "nom" text not null,
+    "telephone" text not null,
+    "mode_transport" text not null,
+    "zone" text,
+    "adresse_domicile" text,
+    "garant_nom" text,
+    "garant_telephone" text,
+    "garant_lien" text,
+    "charte_version" text,
+    "charte_signee_le" timestamp with time zone,
+    "caution_xof" integer default 0 not null,
+    "caution_statut" text default 'aucune'::text not null,
+    "niveau" smallint default 1 not null,
+    "statut" text default 'brouillon'::text not null,
+    "motif" text,
+    "cree_par_id" text,
+    "cree_par" text,
+    "valide_par" text,
+    "valide_le" timestamp with time zone,
+    "compte_id" uuid,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
 create table public."login_attempts" (
     "id" bigint default nextval('login_attempts_id_seq'::regclass) not null,
     "ip" text not null,
@@ -644,6 +683,19 @@ alter table public."livreurs" add constraint "livreurs_statut_check" CHECK (stat
 alter table public."livreurs_boutique" add constraint "livreurs_boutique_pkey" PRIMARY KEY (id);
 alter table public."livreurs_boutique" add constraint "livreurs_boutique_store_user_unique" UNIQUE (boutique_id, user_id);
 alter table public."livreurs_boutique" add constraint "livreurs_boutique_statut_check" CHECK (statut = ANY (ARRAY['en_verification'::text, 'actif'::text, 'indisponible'::text, 'suspendu'::text, 'archive'::text]));
+alter table public."livreurs_documents" add constraint "livreurs_documents_pkey" PRIMARY KEY (id);
+alter table public."livreurs_documents" add constraint "livreurs_documents_dossier_id_type_key" UNIQUE (dossier_id, type);
+alter table public."livreurs_documents" add constraint "livreurs_documents_statut_check" CHECK (statut = ANY (ARRAY['a_verifier'::text, 'valide'::text, 'refuse'::text]));
+alter table public."livreurs_documents" add constraint "livreurs_documents_type_check" CHECK (type = ANY (ARRAY['cni_recto'::text, 'cni_verso'::text, 'selfie'::text, 'permis'::text, 'carte_grise'::text, 'casier'::text, 'domicile'::text]));
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_pkey" PRIMARY KEY (id);
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_caution_statut_check" CHECK (caution_statut = ANY (ARRAY['aucune'::text, 'versee'::text, 'rendue'::text, 'retenue'::text]));
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_caution_xof_check" CHECK (caution_xof >= 0);
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_garant_telephone_check" CHECK (garant_telephone IS NULL OR garant_telephone ~ '^[0-9]{8,15}$'::text);
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_mode_transport_check" CHECK (mode_transport = ANY (ARRAY['moto'::text, 'velo'::text, 'voiture'::text, 'pied'::text]));
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_niveau_check" CHECK (niveau >= 1 AND niveau <= 3);
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_nom_check" CHECK (char_length(nom) >= 2 AND char_length(nom) <= 80);
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_statut_check" CHECK (statut = ANY (ARRAY['brouillon'::text, 'a_valider'::text, 'valide'::text, 'refuse'::text, 'suspendu'::text, 'archive'::text]));
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_telephone_check" CHECK (telephone ~ '^[0-9]{8,15}$'::text);
 alter table public."login_attempts" add constraint "login_attempts_pkey" PRIMARY KEY (id);
 alter table public."membres_organisation" add constraint "membres_organisation_pkey" PRIMARY KEY (id);
 alter table public."membres_organisation" add constraint "membres_organisation_organisation_id_user_id_key" UNIQUE (organisation_id, user_id);
@@ -775,6 +827,8 @@ alter table public."evaluations" add constraint "evaluations_sous_commande_id_fk
 alter table public."livreurs" add constraint "livreurs_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public."livreurs_boutique" add constraint "livreurs_boutique_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."livreurs_boutique" add constraint "livreurs_boutique_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public."livreurs_documents" add constraint "livreurs_documents_dossier_id_fkey" FOREIGN KEY (dossier_id) REFERENCES livreurs_dossiers(id) ON DELETE CASCADE;
+alter table public."livreurs_dossiers" add constraint "livreurs_dossiers_compte_id_fkey" FOREIGN KEY (compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
 alter table public."membres_organisation" add constraint "membres_organisation_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE;
 alter table public."membres_organisation" add constraint "membres_organisation_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public."missions_livraison" add constraint "missions_livraison_commande_id_fkey" FOREIGN KEY (commande_id) REFERENCES commandes(id) ON DELETE RESTRICT;
@@ -839,6 +893,8 @@ CREATE INDEX evaluations_livreur_idx ON public.evaluations USING btree (cible_li
 CREATE INDEX journal_boutique_idx ON public.journal USING btree (boutique_id, created_at DESC);
 CREATE INDEX journal_created_idx ON public.journal USING btree (created_at DESC);
 CREATE INDEX livreurs_boutique_store_status_idx ON public.livreurs_boutique USING btree (boutique_id, statut);
+CREATE INDEX livreurs_dossiers_statut_idx ON public.livreurs_dossiers USING btree (statut, created_at DESC);
+CREATE UNIQUE INDEX livreurs_dossiers_tel_actif ON public.livreurs_dossiers USING btree (telephone) WHERE (statut <> 'archive'::text);
 CREATE INDEX login_attempts_ip_idx ON public.login_attempts USING btree (ip, created_at DESC);
 CREATE INDEX missions_livraison_commande_idx ON public.missions_livraison USING btree (commande_id, created_at DESC);
 CREATE INDEX missions_livraison_livreur_statut_idx ON public.missions_livraison USING btree (livreur_id, statut, created_at DESC);
@@ -1638,6 +1694,8 @@ alter table public."evaluations" enable row level security;
 alter table public."journal" enable row level security;
 alter table public."livreurs" enable row level security;
 alter table public."livreurs_boutique" enable row level security;
+alter table public."livreurs_documents" enable row level security;
+alter table public."livreurs_dossiers" enable row level security;
 alter table public."login_attempts" enable row level security;
 alter table public."membres_organisation" enable row level security;
 alter table public."missions_livraison" enable row level security;

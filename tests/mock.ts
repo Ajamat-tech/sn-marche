@@ -75,15 +75,20 @@ const initial = (produits: any[] = []) => ({
   sous_commande_evenements: [],
   paiements: [],
   commissions: [],
+  commissions_eligibles: [],
+  releves_commission: [],
   profils: [],
   adresses_clients: [],
   stocks_mouvements: [],
   parametres: [{ cle: "frais_zone_a", valeur: 1000 }, { cle: "frais_zone_b", valeur: 1500 }],
   contenu_site: [],
   acces: [],
+  demandes_acces: [],
   comptes: [],
   journal: [],
   login_attempts: [],
+  livreurs_dossiers: [],
+  livreurs_documents: [],
 });
 
 export let tables: Record<string, any[]> = initial();
@@ -98,7 +103,7 @@ const pk: Record<string, string> = {
   commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", contenu_site: "cle", acces: "role", login_attempts: "id",
-  comptes: "id", journal: "id", commissions: "id",
+  comptes: "id", journal: "id", commissions: "id", releves_commission: "id", livreurs_dossiers: "id", livreurs_documents: "id", demandes_acces: "id",
 };
 let seq = 0;
 class Q {
@@ -113,6 +118,8 @@ class Q {
     if (this.t === "comptes" && tables.comptes.some((x) => x.login === r.login)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t === "comptes") { r.actif ??= true; r.derniere_connexion ??= null; }
     if (this.t === "produits") r.cree_le ??= new Date().toISOString();
+    if (this.t === "livreurs_dossiers" && tables.livreurs_dossiers.some((x) => x.telephone === r.telephone && x.statut !== "archive")) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+    if (this.t === "livreurs_documents" && tables.livreurs_documents.some((x) => x.dossier_id === r.dossier_id && x.type === r.type)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t !== "login_attempts" && pk[this.t] && tables[this.t].some((x) => x[pk[this.t]] === r[pk[this.t]])) {
       this._res = { error: { code: "23505", message: "dup" } };
     } else {
@@ -383,6 +390,7 @@ export const createClient = () => (globalThis as any).__fakeDb ?? ({
         for (const chemin of chemins) fichiers?.delete(chemin);
         return { data: chemins.map((path) => ({ name: path })), error: null };
       },
+      createSignedUrl: async (chemin: string) => ({ data: { signedUrl: "https://x.supabase.co/storage/v1/object/sign/" + bucket + "/" + chemin + "?token=t" }, error: null }),
     }),
   },
   auth: {

@@ -4,8 +4,8 @@ Ce dossier contient tout le backend de la plateforme SN MARKET : commandes de to
 
 ## 1. Créer le projet et la base
 1. Créer un projet sur https://supabase.com.
-2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète : 37 tables, 16 fonctions, 6 vues), puis `seed.sql`.
-   Les migrations de `supabase/migrations/` documentent l'historique déjà intégré à cette baseline, y compris `20261212100000_boutique_medias_suppression.sql` et `20261213100000_equipe_roles_acces.sql` : ne pas les rejouer sur une base créée avec `schema.sql`. Pour une base existante, appliquer uniquement les nouvelles migrations dans l'ordre.
+2. Ouvrir **SQL Editor**, exécuter `schema.sql` (baseline complète : 39 tables, 16 fonctions, 6 vues), puis `seed.sql`.
+   Les migrations de `supabase/migrations/` documentent l'historique déjà intégré à cette baseline, y compris `20261212100000_boutique_medias_suppression.sql`, `20261213100000_equipe_roles_acces.sql` et `20261214100000_livreurs_dossiers.sql` : ne pas les rejouer sur une base créée avec `schema.sql`. Pour une base existante, appliquer uniquement les nouvelles migrations dans l'ordre.
    La sécurité repose sur RLS active et aucun grant `anon`/`authenticated` : le navigateur ne peut rien lire ni écrire directement, seules les fonctions `service_role` y accèdent.
 
 ## 2. Générer les PIN et les secrets
@@ -39,11 +39,13 @@ supabase secrets set VENDEUR_PIN_SALT=... VENDEUR_PIN_HASH=... ADMIN_PIN_SALT=..
 ```
 `ALLOWED_ORIGIN` = adresse exacte du site, sans slash final. Elle est obligatoire : sans elle, les navigateurs bloquent tous les appels (aucun site n'est autorisé).
 
-Déployer les 26 fonctions :
+Déployer les 31 fonctions :
 ```
 supabase functions deploy catalogue --no-verify-jwt
 supabase functions deploy boutiques --no-verify-jwt
 supabase functions deploy boutique-image --no-verify-jwt
+supabase functions deploy boutique-media --no-verify-jwt
+supabase functions deploy boutique-bannieres --no-verify-jwt
 supabase functions deploy commande --no-verify-jwt
 supabase functions deploy commande-marketplace --no-verify-jwt
 supabase functions deploy client-compte --no-verify-jwt
@@ -61,7 +63,10 @@ supabase functions deploy admin-produits --no-verify-jwt
 supabase functions deploy admin-parametres --no-verify-jwt
 supabase functions deploy admin-comptes --no-verify-jwt
 supabase functions deploy admin-boutiques --no-verify-jwt
+supabase functions deploy admin-equipe --no-verify-jwt
+supabase functions deploy admin-acces --no-verify-jwt
 supabase functions deploy admin-journal --no-verify-jwt
+supabase functions deploy admin-livreurs --no-verify-jwt
 supabase functions deploy suivi --no-verify-jwt
 supabase functions deploy admin-alertes --no-verify-jwt
 supabase functions deploy admin-commissions --no-verify-jwt
@@ -83,10 +88,10 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, en terminant par `20261212100000_boutique_medias_suppression.sql` et `20261213100000_equipe_roles_acces.sql`, puis redéployer les fonctions concernées. Les fonctions `boutique-media`, `boutique-bannieres`, `admin-equipe` et `admin-acces` sont nouvelles ; les lots Boutique et Équipe sont déployés en production depuis le 2026-12-14, avec les migrations appliquées et historisées. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, en terminant par `20261212100000_boutique_medias_suppression.sql`, `20261213100000_equipe_roles_acces.sql` et `20261214100000_livreurs_dossiers.sql`, puis redéployer les fonctions concernées. Les fonctions `boutique-media`, `boutique-bannieres`, `admin-equipe`, `admin-acces` et `admin-livreurs` sont nouvelles ; les lots Boutique et Équipe sont déployés en production depuis le 2026-12-14, avec les migrations appliquées et historisées. Le lot Livreurs est intégré localement et n'est pas encore déployé. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
-- `supabase/schema.sql` est la baseline complète de l'état cible des lots Boutique et Équipe : 37 tables, 6 vues, 16 fonctions, 66 clés étrangères, 106 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de commissions ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison ; `20261210213000_releves_commission.sql` ajoute les relevés et règlements ; `20261211150000_contenu_site.sql` ajoute `contenu_site` ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` et le bucket `boutiques-images` ; `20261212100000_boutique_medias_suppression.sql` ajoute `boutique_bannieres`, le backfill, la vue `boutiques_compteurs` et la fonction `supprimer_boutique_vide` ; `20261213100000_equipe_roles_acces.sql` ajoute `comptes.equipe_role` et `demandes_acces`.
+- `supabase/schema.sql` est la baseline complète de l'état cible des lots Boutique, Équipe et Livreurs : 39 tables, 6 vues, 16 fonctions, 68 clés étrangères, 111 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de commissions ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison ; `20261210213000_releves_commission.sql` ajoute les relevés et règlements ; `20261211150000_contenu_site.sql` ajoute `contenu_site` ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` et le bucket `boutiques-images` ; `20261212100000_boutique_medias_suppression.sql` ajoute `boutique_bannieres`, le backfill, la vue `boutiques_compteurs` et la fonction `supprimer_boutique_vide` ; `20261213100000_equipe_roles_acces.sql` ajoute `comptes.equipe_role` et `demandes_acces` ; `20261214100000_livreurs_dossiers.sql` ajoute `livreurs_dossiers`, `livreurs_documents`, leurs index et le bucket privé `livreurs-documents`.
 - Régénérer après une migration : `SUPABASE_ACCESS_TOKEN=... python3 supabase/scripts/generate-schema.py supabase/schema.sql`.
 - Valider sur un PostgreSQL local jetable : `python3 supabase/scripts/validate-schema.py` (nécessite `initdb`, `pg_ctl` et `psql`). Le script vérifie la structure, les privilèges et l'absence d'accès `anon`/`authenticated`.
 - Ne pas rejouer `schema.sql` sur une base existante : appliquer uniquement les nouvelles migrations.
@@ -114,6 +119,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-equipe` | propriétaire ou permission `equipe.gerer` | créer/modifier les comptes de l'équipe, attribuer un rôle et consulter les permissions effectives |
 | `admin-acces` | admin connecté | demander une permission ; approuver ou refuser selon le rôle (`peutApprouver`), avec expiration et nombre d'usages (`demandes_acces`) |
 | `admin-comptes` | admin | créer des comptes vendeurs, réinitialiser un PIN, activer ou désactiver un compte, rattacher un compte à une boutique |
+| `admin-livreurs` | admin avec permission | dossiers livreurs : création, modification, pièces, charte, caution, soumission, validation, refus, suspension, réactivation, archivage et niveau, avec journal |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `admin-commissions` | admin | relevés de commission par boutique, message WhatsApp, règlement et annulation |
 | `contenu-site` | public (lecture) | annonce, textes d'accueil, catégories, contact et mentions légales modifiables ; cache 60 s |
@@ -135,7 +141,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 - **Prix, stock et frais vérifiés par le serveur** : le prix envoyé par le navigateur est ignoré, un produit en rupture, archivé ou inconnu est refusé, les frais doivent correspondre aux réglages de l'admin.
 - Limite de 10 commandes par IP toutes les 10 minutes.
 - Aucune clé secrète dans le code du site.
-- **RLS sans accès direct** : 37 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par `anon`/`authenticated`, 0 fonction `SECURITY DEFINER`.
+- **RLS sans accès direct** : 39 tables publiques, RLS active partout, 0 policy, 0 grant `anon`/`authenticated`/`PUBLIC`, 0 fonction exécutable par `anon`/`authenticated`, 0 fonction `SECURITY DEFINER`.
 - **Privilèges par défaut durcis** : les droits par défaut de `postgres` sur `public` ont été révoqués pour `anon` et `authenticated` (tables, séquences, fonctions) ; `service_role` est conservé. Toute nouvelle table doit activer RLS et rester sans grant navigateur.
 - Audit reproductible : exécuter `supabase/scripts/audit-securite.sql` dans le SQL Editor.
 

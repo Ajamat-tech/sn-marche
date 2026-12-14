@@ -8,10 +8,10 @@
   <title>Suivi de commande - SN Market</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Playfair+Display:wght@700&amp;display=swap"></noscript>
   <link rel="icon" href="images/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" /><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
   <style>
     :root { --orange:#FF7800; --orange-d:#E65600; --green:#1f9d55; --red:#d64545; --ink:#4A1700; --muted:#777; --line:#e8e2da; --bg:#FDF2D4; }
     * { box-sizing: border-box; }
@@ -92,14 +92,26 @@ const ETAPES = [
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
-let timer = null, courant = null;
+let timer = null, courant = null, enCours = false;
+const DELAI = 15000;
+function planifier() {
+  clearTimeout(timer);
+  if (!courant || courant.fini) return;
+  timer = setTimeout(() => { if (!document.hidden) chercher(courant.id, courant.tel, true); else planifier(); }, courant.delai || DELAI);
+}
+function actualiser() { if (courant && !courant.fini && !enCours) chercher(courant.id, courant.tel, true); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) actualiser(); });
+window.addEventListener("focus", actualiser);
+window.addEventListener("online", actualiser);
 
 async function chercher(id, tel, silencieux) {
-  $("msg").textContent = "";
+  if (enCours) return;
+  enCours = true;
+  if (!silencieux) $("msg").textContent = "";
   try {
     let data;
     if (API_ENABLED) {
-      const r = await fetch(`${API_URL}/suivi?id=${encodeURIComponent(id)}&tel=${encodeURIComponent(tel)}`);
+      const r = await fetch(`${API_URL}/suivi?id=${encodeURIComponent(id)}&tel=${encodeURIComponent(tel)}&_=${Date.now()}`, { cache: "no-store" });
       data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || "Erreur");
     } else {     // mode local : commandes enregistrées dans ce navigateur
@@ -108,13 +120,14 @@ async function chercher(id, tel, silencieux) {
       if (!c) throw new Error("Commande introuvable");
       data = { id: c.id, statut: c.statut, date: c.date, heure: c.heure, dateLivraison: c.dateLivraison || null, total: c.total, articles: c.panier, motif: c.motif || null };
     }
-    courant = { id, tel };
+    courant = { id, tel, fini: ["livree", "annulee"].includes(data.statut), delai: DELAI };
     afficher(data);
-    clearInterval(timer);
-    if (!["livree", "annulee"].includes(data.statut)) timer = setInterval(() => chercher(id, tel, true), 20000);
+    planifier();
   } catch (e) {
+    if (silencieux && courant) { courant.delai = Math.min((courant.delai || DELAI) * 2, 120000); planifier(); }
     if (!silencieux) { $("result").classList.add("hidden"); $("msg").textContent = e.message === "Failed to fetch" ? "Connexion impossible. Vérifiez internet." : e.message; }
-  }
+
+  } finally { enCours = false; }
 }
 function afficher(d) {
   $("result").classList.remove("hidden");
@@ -137,7 +150,7 @@ function afficher(d) {
   $("rItems").innerHTML = (d.articles || []).map(a => `<div><span>${esc(a.name)}</span><span>x${esc(a.quantity)}</span></div>`).join("");
   $("wa").href = WA ? `https://wa.me/${WA}?text=${encodeURIComponent("Bonjour, je souhaite des nouvelles de ma commande " + d.id)}` : "#";
   $("wa").classList.toggle("hidden", !WA);
-  $("rAuto").textContent = ["livree", "annulee"].includes(d.statut) ? "" : "Cette page se met à jour automatiquement.";
+  $("rAuto").textContent = ["livree", "annulee"].includes(d.statut) ? "" : `Mise à jour automatique · dernière vérification à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
 }
 document.addEventListener("DOMContentLoaded", () => {
   const p = new URLSearchParams(location.search);

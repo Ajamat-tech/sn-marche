@@ -62,3 +62,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.admin-acces]
 verify_jwt = false
+
+[functions.admin-livreurs]
+verify_jwt = false

@@ -6,7 +6,7 @@ globalThis.Deno = { env: { get: (k) => ENV[k] }, serve: (h) => handlers.push(h) 
 
 class Q {
   constructor(db, t) { this.db = db; this.t = t; this.f = []; this.op = "select"; this.ord = null; this.single = false; }
-  select() { return this; }
+  select(c, o) { if (o?.count && o?.head) this.cnt = true; return this; }
   eq(k, v) { this.f.push((r) => r[k] === v); return this; }
   lt(k, v) { this.f.push((r) => r[k] != null && r[k] < v); return this; }
   upsert(p, o) { this.op = "upsert"; this.pay = p; this.key = o?.onConflict ?? "id"; return this; }
@@ -22,10 +22,11 @@ class Q {
   run() {
     const rows = (this.db.t[this.t] ??= []);
     const m = rows.filter((r) => this.f.every((f) => f(r)));
-    if (this.op === "insert") { for (const k of (this.db.unique?.[this.t] ?? [])) if (rows.some((r) => r[k] === this.pay[k])) return { data: null, error: { code: "23505", message: "duplicate" } }; if (this.t === "demandes_acces" && rows.some((r) => r.compte_id === this.pay.compte_id && r.permission === this.pay.permission && r.statut === (this.pay.statut ?? "en_attente") && (this.pay.statut ?? "en_attente") === "en_attente")) return { data: null, error: { code: "23505", message: "duplicate" } }; const row = { id: crypto.randomUUID(), statut: this.t === "demandes_acces" ? "en_attente" : undefined, created_at: new Date().toISOString(), ...this.pay }; rows.push(row); return { data: [row], error: null }; }
+    if (this.op === "insert") { for (const k of (this.db.unique?.[this.t] ?? [])) if (rows.some((r) => r[k] === this.pay[k])) return { data: null, error: { code: "23505", message: "duplicate" } }; if (this.t === "livreurs_dossiers" && rows.some((r) => r.telephone === this.pay.telephone && r.statut !== "archive")) return { data: null, error: { code: "23505", message: "duplicate" } }; if (this.t === "demandes_acces" && rows.some((r) => r.compte_id === this.pay.compte_id && r.permission === this.pay.permission && r.statut === (this.pay.statut ?? "en_attente") && (this.pay.statut ?? "en_attente") === "en_attente")) return { data: null, error: { code: "23505", message: "duplicate" } }; const row = { id: crypto.randomUUID(), statut: this.t === "demandes_acces" ? "en_attente" : undefined, created_at: new Date().toISOString(), ...this.pay }; rows.push(row); return { data: [row], error: null }; }
     if (this.op === "upsert") { const ex = rows.find((r) => r[this.key] === this.pay[this.key]); if (ex) Object.assign(ex, this.pay); else rows.push({ ...this.pay }); return { data: [this.pay], error: null }; }
     if (this.op === "update") { m.forEach((r) => Object.assign(r, this.pay)); return { data: m, error: null }; }
     if (this.op === "delete") { this.db.t[this.t] = rows.filter((r) => !m.includes(r)); return { data: m, error: null }; }
+    if (this.cnt) return { data: null, count: m.length, error: null };
     let out = [...m]; if (this.ord) out.sort((a, b) => a[this.ord] - b[this.ord]);
     out = out.map((r) => ({ ...r }));   // comme la vraie base : des copies
     return { data: this.single ? (out[0] ?? null) : out, error: null };
@@ -38,6 +39,7 @@ export function nouvelleBase() {
   db.storage = { from: (bucket) => ({
     upload: async (p) => { db.files.add(bucket + "/" + p); return { error: null }; },
     remove: async (ps) => { ps.forEach((p) => db.files.delete(bucket + "/" + p)); return { error: null }; },
+    createSignedUrl: async (p) => ({ data: { signedUrl: "https://x.supabase.co/storage/v1/object/sign/" + bucket + "/" + p + "?token=t" }, error: null }),
     list: async (prefix) => ({ data: [...db.files].filter((f) => f.startsWith(bucket + "/" + prefix + "/")).map((f) => ({ name: f.split("/").pop() })), error: null }),
   }) };
   globalThis.__fakeDb = db;

@@ -20,10 +20,10 @@ export function corsHeaders(): Record<string, string> {
   };
 }
 
-export function json(body: unknown, status = 200): Response {
+export function json(body: unknown, status = 200, cacheControl = "no-store"): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders(), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json; charset=utf-8", "Cache-Control": cacheControl },
   });
 }
 
