@@ -1,6 +1,7 @@
 // Gestion du catalogue (jeton admin) :
 //   GET  -> tous les produits (y compris archivés)
 //   POST -> crée ou modifie un produit / pack (archiver = actif:false)
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
@@ -17,11 +18,13 @@ Deno.serve(async (req) => {
   const db = getDb();
 
   if (req.method === "GET") {
+    const r = await exiger(db, acteur, "catalogue.voir"); if (r) return r;
     const { data, error } = await db.from("produits").select("*").order("sort", { ascending: true });
     if (error) return json({ error: "Erreur serveur" }, 500);
     return json(data ?? []);
   }
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+  { const r = await exiger(db, acteur, "catalogue.modifier", true); if (r) return r; }
 
   // deno-lint-ignore no-explicit-any
   let b: any;

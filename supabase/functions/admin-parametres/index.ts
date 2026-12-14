@@ -1,5 +1,6 @@
 // Réglages de la boutique (jeton admin) : GET -> tous les réglages ; POST -> mise à jour partielle.
 //   frais_zone_a, frais_zone_b, boutique_ouverte, message_fermeture, horaire_debut, horaire_fin, jours_fermes
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb, lireParametres } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
@@ -14,8 +15,12 @@ Deno.serve(async (req) => {
   if (!acteur) return json({ error: "Non autorisé" }, 401);
   const db = getDb();
 
-  if (req.method === "GET") return json(await lireParametres(db));
+  if (req.method === "GET") {
+    const r = await exiger(db, acteur, "parametres.voir"); if (r) return r;
+    return json(await lireParametres(db));
+  }
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+  { const r = await exiger(db, acteur, "parametres.modifier", true); if (r) return r; }
 
   // deno-lint-ignore no-explicit-any
   let b: any;

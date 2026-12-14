@@ -89,6 +89,13 @@
     /* Formulaires et modale */
     label.f { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
     .inp { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .rolechip { display: inline-block; padding: 2px 9px; border-radius: 12px; background: var(--cream, #FDF2D4); color: var(--brown, #4A1700); font-size: .78rem; font-weight: 700; }
+    .st { display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: .75rem; font-weight: 700; background: #eee; color: #444; }
+    .st.ok { background: #dff3e4; color: #17612a; } .st.ko { background: #fde2e1; color: #9b1c1c; } .st.att { background: #fff0cf; color: #7a5200; }
+    .perms { columns: 2; column-gap: 18px; font-size: .84rem; margin: 6px 0 0; padding-left: 18px; }
+    @media (max-width: 599px) { .perms { columns: 1; } }
+    .dem { padding: 10px 0; border-top: 1px solid var(--line); }
+    .dem small { color: var(--muted); display: block; }
     .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; z-index: 30; }
     .modal.active { display: flex; }
     .modal .box { background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 480px; margin: 20px 0; }
@@ -128,10 +135,17 @@
     .days { display: flex; flex-wrap: wrap; gap: 8px; }
     .days label { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; color: var(--ink); }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .btq-apercu { display: flex; align-items: center; justify-content: center; min-height: 86px; margin-top: 8px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
-    .btq-apercu[hidden] { display: none; }
-    .btq-apercu img { max-width: 100%; max-height: 90px; object-fit: contain; border-radius: 6px; }
-    .btq-apercu.large img { width: 100%; max-height: 150px; object-fit: cover; }
+    .as-etapes { display: flex; gap: 6px; margin: 12px 0; }
+    .as-etapes span { flex: 1; text-align: center; font-size: .78rem; font-weight: 700; padding: 8px 4px; border-radius: 10px; background: var(--bg, #f3ece0); color: var(--muted); }
+    .as-etapes span.on { background: var(--orange); color: #fff; }
+    .as-etapes span.ok { background: #1f7a3d; color: #fff; }
+    .vignette { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .vignette img { border-radius: 10px; background: #FFF7E8; border: 1px solid var(--line); object-fit: contain; }
+    .vignette img.ban { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; object-fit: cover; }
+    .ctl { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: .82rem; }
+    .ctl li { display: flex; gap: 8px; align-items: flex-start; }
+    .ctl .ok { color: #1f7a3d; } .ctl .ko { color: var(--red); } .ctl .opt { color: var(--muted); }
+    .secret { font-family: ui-monospace, monospace; font-size: 1.1rem; font-weight: 800; letter-spacing: .08em; background: #FFF7E8; border: 1px dashed var(--orange); padding: 6px 10px; border-radius: 8px; }
     .sched { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
     .sched-head, .sched-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 58px; gap: 8px; align-items: center; }
     .sched-head { background: #faf6f0; color: var(--muted); font-size: .72rem; padding: 7px 10px; }
@@ -177,7 +191,9 @@
         <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
         <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
         <button type="button" data-t="com"><i class="fa-solid fa-percent"></i> Commissions<span class="badge-n" id="badgeCom"></span></button>
-        <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Équipe</button>
+        <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Comptes et journal</button>
+        <button type="button" data-t="team"><i class="fa-solid fa-people-group"></i> Équipe</button>
+        <button type="button" data-t="acc"><i class="fa-solid fa-key"></i> Accès<span class="badge-n" id="badgeAcc"></span></button>
         <button type="button" data-t="ctn"><i class="fa-solid fa-pen-ruler"></i> Contenu du site</button>
         <button type="button" data-t="set"><i class="fa-solid fa-gear"></i> Paramètres</button>
       </nav>
@@ -239,11 +255,62 @@
         <div class="row between" style="margin-bottom:10px;align-items:flex-start;gap:12px">
           <div>
             <h3 style="margin:0 0 4px"><i class="fa-solid fa-store"></i> Boutiques</h3>
-            <p style="margin:0;color:var(--muted);font-size:.86rem">Créez une boutique, puis réglez ses horaires, jours de fermeture et son message dans <b>Modifier</b>. Rattachez ensuite un compte vendeur dans l'onglet Équipe.</p>
+            <p style="margin:0;color:var(--muted);font-size:.86rem">« Nouvelle boutique » ouvre un assistant en 3 étapes : la boutique et son logo, son vendeur, son paiement. Chaque boutique affiche ensuite ce qu'il reste à faire avant de pouvoir être publiée.</p>
           </div>
           <button class="btn primary" id="addBoutiqueBtn" type="button"><i class="fa-solid fa-plus"></i> Nouvelle boutique</button>
         </div>
         <div id="boutiqueList">Chargement...</div>
+
+        <div class="card hidden" id="assistant">
+          <div class="row between" style="align-items:center">
+            <h3 style="margin:0"><i class="fa-solid fa-wand-magic-sparkles"></i> Nouvelle boutique</h3>
+            <button class="btn" type="button" id="asFermer" aria-label="Fermer l'assistant"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="as-etapes" id="asEtapes"><span>1. Boutique</span><span>2. Vendeur</span><span>3. Paiement</span></div>
+
+          <div id="asE1">
+            <label class="f" for="asNom">Nom de la boutique</label>
+            <input class="inp" id="asNom" maxlength="80" autocomplete="off" />
+            <p style="margin:4px 0 0;font-size:.78rem;color:var(--muted)">Adresse du site : <b id="asSlug">...</b></p>
+            <label class="f" for="asActivite">Type d'activité</label>
+            <input class="inp" id="asActivite" maxlength="60" list="activites" placeholder="Mode, chaussures, alimentaire..." />
+            <label class="f">Catégories de l'accueil où la boutique apparaît</label>
+            <div class="days" id="asCategories"></div>
+            <div class="two">
+              <div><label class="f" for="asWhatsapp">WhatsApp de la boutique</label><input class="inp" id="asWhatsapp" maxlength="25" inputmode="numeric" placeholder="221770001122" /></div>
+              <div><label class="f" for="asQuartier">Quartier</label><input class="inp" id="asQuartier" maxlength="80" placeholder="Mariste, Parcelles..." /></div>
+            </div>
+            <label class="f" for="asLogo">Logo (facultatif)</label>
+            <div class="vignette"><img id="asLogoApercu" alt="" width="64" height="64" class="hidden" /><input type="file" id="asLogo" accept="image/*" /></div>
+          </div>
+
+          <div id="asE2" class="hidden">
+            <label class="days" style="margin-top:8px"><span style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="asSansVendeur" /> Je créerai le compte vendeur plus tard</span></label>
+            <div id="asVendeurChamps">
+              <label class="f" for="asVNom">Nom du vendeur</label><input class="inp" id="asVNom" maxlength="60" autocomplete="off" />
+              <label class="f" for="asVLogin">Identifiant de connexion</label><input class="inp" id="asVLogin" maxlength="30" autocapitalize="none" autocomplete="off" />
+              <label class="f" for="asVPin">PIN (4 à 8 chiffres)</label>
+              <div class="row" style="gap:8px"><input class="inp" id="asVPin" inputmode="numeric" maxlength="8" autocomplete="off" style="flex:1" /><button class="btn" type="button" id="asPinAlea"><i class="fa-solid fa-dice"></i> Générer</button></div>
+              <p style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Le PIN ne sera plus affichable après la création : notez-le ou transmettez-le au vendeur.</p>
+            </div>
+          </div>
+
+          <div id="asE3" class="hidden">
+            <label class="f" for="asWave">Lien de paiement Wave</label><input class="inp" id="asWave" maxlength="200" placeholder="https://pay.wave.com/..." autocapitalize="none" />
+            <label class="f" for="asOm">Numéro Orange Money</label><input class="inp" id="asOm" maxlength="25" inputmode="numeric" />
+            <p style="margin:4px 0 0;font-size:.78rem;color:var(--muted)">Un des deux est nécessaire pour publier la boutique. Vous pouvez aussi les ajouter plus tard.</p>
+            <label class="f">Bannières (facultatif, 3 maximum, format paysage)</label>
+            <div id="asBannieres" class="vignette"></div>
+            <input type="file" id="asBanniereAjout" accept="image/*" multiple />
+          </div>
+
+          <div id="asFin" class="hidden"></div>
+          <p class="row" id="asNav" style="margin:14px 0 0;gap:8px">
+            <button class="btn" type="button" id="asPrec"><i class="fa-solid fa-arrow-left"></i> Précédent</button>
+            <button class="btn primary" type="button" id="asSuiv">Suivant <i class="fa-solid fa-arrow-right"></i></button>
+            <button class="btn primary hidden" type="button" id="asCreer"><i class="fa-solid fa-check"></i> Créer la boutique</button>
+          </p>
+        </div>
 
         <form class="card hidden" id="boutiqueForm">
           <h3 id="btqFormTitle">Nouvelle boutique</h3>
@@ -259,19 +326,7 @@
           <div class="days" id="bCategories"><label><input type="checkbox" value="alimentation" /> Alimentation</label><label><input type="checkbox" value="mode" /> Mode</label><label><input type="checkbox" value="tech" /> High-tech</label><label><input type="checkbox" value="electromenager" /> Électroménager</label><label><input type="checkbox" value="beaute" /> Beauté</label></div>
           <label class="f" for="bDescription">Présentation</label>
           <textarea class="inp" id="bDescription" maxlength="500" rows="3" placeholder="Ce que propose la boutique"></textarea>
-          <div class="two">
-            <div>
-              <label class="f" for="bLogoFile">Logo de la boutique</label>
-              <input class="inp" id="bLogoFile" type="file" accept="image/webp,image/jpeg,image/png" />
-              <div class="btq-apercu" id="bLogoApercu" hidden><img id="bLogoImg" alt="Aperçu du logo" /></div>
-            </div>
-            <div>
-              <label class="f" for="bBanniereFile">Bannière de la boutique</label>
-              <input class="inp" id="bBanniereFile" type="file" accept="image/webp,image/jpeg,image/png" />
-              <div class="btq-apercu large" id="bBanniereApercu" hidden><img id="bBanniereImg" alt="Aperçu de la bannière" /></div>
-            </div>
-          </div>
-          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">Logo : 512 px maximum. Bannière : format paysage 3:1, 1800 px maximum. WebP, JPEG ou PNG ; l'image est compressée avant l'envoi. Laissez vide pour conserver l'image actuelle.</p>
+
           <div class="two">
             <div><label class="f" for="bTelephone">Téléphone public</label><input class="inp" id="bTelephone" maxlength="20" inputmode="tel" /></div>
             <div><label class="f" for="bWhatsapp">WhatsApp (chiffres uniquement)</label><input class="inp" id="bWhatsapp" maxlength="15" inputmode="numeric" placeholder="221781234567" /></div>
@@ -310,6 +365,13 @@
             <div><label class="f" for="bFraisB">Frais zone B (FCFA)</label><input class="inp" id="bFraisB" type="number" min="0" max="50000" step="50" value="1500" /></div>
           </div>
           <label class="f" for="bOrdre">Ordre d'affichage</label><input class="inp" id="bOrdre" type="number" min="0" max="9999" value="0" />
+          <div id="bMedias" class="hidden" style="margin-top:12px">
+            <h4 style="margin:0 0 6px"><i class="fa-solid fa-image"></i> Logo et bannières</h4>
+            <div class="vignette"><img id="bLogoImg" alt="" width="64" height="64" class="hidden" /><input type="file" id="bLogoFile" accept="image/*" /><button class="btn danger hidden" type="button" id="bLogoRetirer"><i class="fa-solid fa-trash"></i> Retirer le logo</button></div>
+            <div id="bBannieres" style="margin-top:10px"></div>
+            <input type="file" id="bBanniereFile" accept="image/*" />
+            <p style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Les images sont enregistrées tout de suite, sans attendre « Enregistrer ». 3 bannières maximum.</p>
+          </div>
           <p class="row" style="margin:12px 0 0">
             <button class="btn primary" id="saveBoutiqueBtn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
             <button class="btn" id="cancelBoutiqueBtn" type="button"><i class="fa-solid fa-xmark"></i> Annuler</button>
@@ -391,6 +453,8 @@
         <div class="card">
           <h3><i class="fa-solid fa-scale-balanced"></i> Mentions légales</h3>
           <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">Ces lignes s'affichent sur la page « Mentions légales » dès qu'elles sont remplies. Une ligne vide reste cachée.</p>
+          <label class="f" for="ctnEditeur">Nom de l'éditeur du site</label><input class="inp" id="ctnEditeur" maxlength="80" placeholder="Ex. Ajamat Holding" />
+          <p style="font-size:.78rem;color:var(--muted);margin:2px 0 8px">Laissé vide : la page affiche « Aba Diedhiou (Ajamat Tech) ».</p>
           <label class="f" for="ctnForme">Forme juridique</label><input class="inp" id="ctnForme" maxlength="80" placeholder="Ex. Entreprise individuelle" />
           <div class="two">
             <div><label class="f" for="ctnNinea">NINEA</label><input class="inp" id="ctnNinea" maxlength="40" /></div>
@@ -419,6 +483,29 @@
             <select class="inp" id="jFiltre" style="width:auto"><option value="">Tout</option><option value="commande.statut">Statuts de commande</option><option value="stock.modifie">Stock</option><option value="produit.modifie">Produits</option><option value="boutique.cree">Boutiques créées</option><option value="boutique.modifie">Boutiques modifiées</option><option value="parametres.modifie">Réglages</option><option value="connexion">Connexions</option><option value="compte.cree">Comptes créés</option><option value="compte.boutique">Affectations boutique</option></select></div>
           <div id="journal" style="margin-top:10px">Chargement...</div>
         </div>
+      </section>
+
+      <section id="t-team" class="hidden">
+        <div class="card">
+          <h3><i class="fa-solid fa-user-plus"></i> Nouveau membre de l'équipe</h3>
+          <label class="f" for="mNom">Nom</label><input class="inp" id="mNom" maxlength="60" autocomplete="off" />
+          <label class="f" for="mLogin">Identifiant (3 à 30 caractères : lettres, chiffres, . _ -)</label><input class="inp" id="mLogin" maxlength="30" autocapitalize="none" autocomplete="off" />
+          <label class="f" for="mRole">Rôle</label><select class="inp" id="mRole"></select>
+          <p id="mRoleInfo" style="font-size:.82rem;color:var(--muted);margin:4px 0 0"></p>
+          <label class="f" for="mPin">PIN (4 à 8 chiffres)</label>
+          <div class="row"><input class="inp" id="mPin" type="text" inputmode="numeric" maxlength="8" autocomplete="off" style="flex:1" /><button class="btn" id="mPinGen" type="button"><i class="fa-solid fa-dice"></i> Générer</button></div>
+          <p style="margin:12px 0 0"><button class="btn primary" id="mCreer" type="button"><i class="fa-solid fa-floppy-disk"></i> Créer le membre</button></p>
+          <p style="font-size:.82rem;color:var(--muted)">Notez le PIN et transmettez-le en personne : il ne sera plus affichable. Les membres entrent par cet espace d'administration, avec leur identifiant.</p>
+        </div>
+        <div class="card"><h3><i class="fa-solid fa-people-group"></i> Membres</h3><div id="membres">Chargement...</div></div>
+        <div class="card"><h3><i class="fa-solid fa-sitemap"></i> Rôles et permissions</h3><div id="rolesInfo"></div></div>
+      </section>
+
+      <section id="t-acc" class="hidden">
+        <div class="card"><h3><i class="fa-solid fa-id-badge"></i> Mon accès</h3><div id="monAcces">Chargement...</div></div>
+        <div class="card hidden" id="cardATraiter"><h3><i class="fa-solid fa-inbox"></i> Demandes à traiter</h3><div id="aTraiter"></div></div>
+        <div class="card"><h3><i class="fa-solid fa-paper-plane"></i> Mes demandes</h3><div id="mesDemandes">Chargement...</div>
+          <p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">Pour demander une permission : essayez l'action. Si elle est refusée, une fenêtre vous propose d'envoyer la demande.</p></div>
       </section>
 
       <section id="t-set" class="hidden">
@@ -472,6 +559,20 @@
       </div>
     </form>
   </div>
+  <div class="modal" id="accesModal" role="dialog" aria-modal="true" aria-labelledby="aTitle">
+    <form class="box" id="accesForm">
+      <h2 id="aTitle"><i class="fa-solid fa-lock"></i> Accès non autorisé</h2>
+      <p id="aTexte" style="margin:6px 0 10px"></p>
+      <div id="aSaisie">
+        <label class="f" for="aMotif">Que voulez-vous faire, et pourquoi ?</label>
+        <textarea class="inp" id="aMotif" rows="3" maxlength="400" placeholder="Ex. Corriger le numéro WhatsApp de la boutique Pieds Nus"></textarea>
+      </div>
+      <div class="row between" style="margin-top:16px">
+        <button class="btn" type="button" id="aFermer">Fermer</button>
+        <button class="btn primary" type="submit" id="aEnvoyer"><i class="fa-solid fa-paper-plane"></i> Demander l'accès</button>
+      </div>
+    </form>
+  </div>
   <div class="modal" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cTitle">
     <form class="box" id="cancelForm">
       <h2 id="cTitle"><i class="fa-solid fa-ban"></i> Annuler la commande</h2>
@@ -514,6 +615,7 @@
   <div id="toast" class="hidden" role="status"></div>
 
 <script src="config.js"></script>
+<script src="medias-boutique.js"></script>
 <script>
 /* ===== CONFIGURATION ===== */
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
@@ -551,8 +653,13 @@ async function api(path, method = "GET", body) {
     method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined
   });
-  if ((r.status === 401 || r.status === 403) && token) { toast("Session expirée", true); logout(); throw new Error("session"); }
+  if (r.status === 401 && token) { toast("Session expirée", true); logout(); throw new Error("session"); }
   const data = await r.json().catch(() => ({}));
+  if (r.status === 403 && data.code === "permission_refusee") {
+    // Action refusée : on propose la demande d'accès (sauf lecture en arrière-plan).
+    if (method !== "GET") { proposerAcces(data); throw Object.assign(new Error("session"), { acces: true }); }
+    throw Object.assign(new Error(data.error || "Permission requise"), { status: 403, code: data.code });
+  }
   if (!r.ok) { const e = new Error(data.error || "Erreur"); e.status = r.status; throw e; }
   return data;
 }
@@ -594,9 +701,10 @@ function ouvrir() {
 }
 async function chargerTout() {
   if (!API_ENABLED) return;
-  await Promise.all([chargerCommandes(), chargerCatalogue(), chargerParametres(), chargerAlertes(), chargerBoutiques(true), chargerCommissions()]);
+  await chargerMoi();
+  await Promise.all([peut("commandes.voir") && chargerCommandes(), peut("catalogue.voir") && chargerCatalogue(), peut("parametres.voir") && chargerParametres(), peut("tableau.voir") && chargerAlertes(), peut("boutiques.voir") && chargerBoutiques(true), peut("finance.voir") && chargerCommissions()]);
   clearInterval(pollTimer);
-  pollTimer = setInterval(() => { chargerCommandes(true); chargerParametres(true); chargerAlertes(); }, 30000);
+  pollTimer = setInterval(() => { if (peut("commandes.voir")) chargerCommandes(true); if (peut("parametres.voir")) chargerParametres(true); if (peut("tableau.voir")) chargerAlertes(); }, 30000);
 }
 
 /* ===== TABLEAU DE BORD ===== */
@@ -950,66 +1058,20 @@ function renderBoutiques() {
           <span style="font-size:.83rem;color:var(--muted)">/${esc(b.slug)} · ${esc(b.quartier || b.ville || "Adresse non renseignée")} · ${esc(b.plan_code)}</span><br>
           <span style="font-size:.78rem;color:var(--muted)">${esc(dispo)} · ${esc(modes)} · Zone A ${fcfa(b.frais_zone_a)} · Zone B ${fcfa(b.frais_zone_b)}</span>
         </div>
-        <div class="row" style="flex-shrink:0">
+        <div class="row" style="flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
           <button class="btn" data-ba="edit" data-id="${esc(b.id)}" title="Modifier"><i class="fa-solid fa-pen"></i></button>
-          <button class="btn ${active ? "danger" : ""}" data-ba="statut" data-id="${esc(b.id)}"><i class="fa-solid ${active ? "fa-pause" : "fa-circle-check"}"></i> ${active ? "Suspendre" : "Activer"}</button>
+          ${b.statut === "archivee"
+            ? `<button class="btn" data-ba="restaurer" data-id="${esc(b.id)}"><i class="fa-solid fa-box-open"></i> Restaurer</button>`
+            : `<button class="btn ${active ? "danger" : ""}" data-ba="statut" data-id="${esc(b.id)}"><i class="fa-solid ${active ? "fa-pause" : "fa-circle-check"}"></i> ${active ? "Suspendre" : "Activer"}</button>`}
+          ${b.est_boutique_proprietaire ? "" : b.supprimable
+            ? `<button class="btn danger" data-ba="supprimer" data-id="${esc(b.id)}" title="Supprimer définitivement"><i class="fa-solid fa-trash"></i></button>`
+            : b.statut === "archivee" ? "" : `<button class="btn" data-ba="archiver" data-id="${esc(b.id)}" title="Archiver : retire la boutique du site sans effacer son historique"><i class="fa-solid fa-box-archive"></i></button>`}
         </div>
       </div>
+      ${active || b.statut === "archivee" ? "" : `<ul class="ctl" aria-label="À faire avant publication">${(b.controle || []).map(c =>
+        `<li class="${c.ok ? "ok" : c.bloquant ? "ko" : "opt"}"><i class="fa-solid ${c.ok ? "fa-circle-check" : c.bloquant ? "fa-circle-xmark" : "fa-circle-minus"}" style="margin-top:2px"></i><span>${esc(c.libelle)}${!c.ok && !c.bloquant ? " (conseillé)" : ""}</span></li>`).join("")}</ul>`}
     </div>`;
   }).join("");
-}
-const apercuBoutiqueLocal = { logo: "", banniere: "" };
-function imageBoutiqueValide(src) {
-  return typeof src === "string" && /^(images\/|https:\/\/)/.test(src);
-}
-function afficherApercuBoutique(type, src) {
-  const box = $(type === "logo" ? "bLogoApercu" : "bBanniereApercu");
-  const img = $(type === "logo" ? "bLogoImg" : "bBanniereImg");
-  if (src) { img.src = src; box.hidden = false; }
-  else { img.removeAttribute("src"); box.hidden = true; }
-}
-function choisirApercuBoutique(type, input) {
-  const fichier = input.files && input.files[0];
-  if (!fichier) return;
-  if (apercuBoutiqueLocal[type]) URL.revokeObjectURL(apercuBoutiqueLocal[type]);
-  apercuBoutiqueLocal[type] = URL.createObjectURL(fichier);
-  afficherApercuBoutique(type, apercuBoutiqueLocal[type]);
-}
-function reinitialiserApercuBoutique() {
-  for (const type of ["logo", "banniere"]) {
-    if (apercuBoutiqueLocal[type]) URL.revokeObjectURL(apercuBoutiqueLocal[type]);
-    apercuBoutiqueLocal[type] = "";
-    afficherApercuBoutique(type, "");
-  }
-}
-function compresserImageBoutique(fichier, coteMax, octetsMax) {
-  return new Promise((resolve, reject) => {
-    if (!fichier || !/^image\//.test(fichier.type)) return reject(new Error("format d'image non accepté"));
-    const url = URL.createObjectURL(fichier), img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, coteMax / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.width * k));
-      canvas.height = Math.max(1, Math.round(img.height * k));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) { URL.revokeObjectURL(url); return reject(new Error("image illisible")); }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      let q = 0.86;
-      const essayer = () => canvas.toBlob((blob) => {
-        if (!blob) return reject(new Error("image illisible"));
-        if (blob.size > octetsMax && q > 0.4) { q -= 0.12; return essayer(); }
-        if (blob.size > octetsMax) return reject(new Error("image trop lourde"));
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result).split(",")[1]);
-        fr.onerror = () => reject(new Error("image illisible"));
-        fr.readAsDataURL(blob);
-      }, "image/webp", q);
-      essayer();
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image illisible")); };
-    img.src = url;
-  });
 }
 async function categoriesFormBoutique() {
   try {
@@ -1022,7 +1084,6 @@ async function ouvrirBoutiqueForm(id = null) {
   await categoriesFormBoutique();
   const b = id ? boutiques.find(x => x.id === id) : null;
   if (id && !b) return;
-  reinitialiserApercuBoutique();
   $("bLogoFile").value = "";
   $("bBanniereFile").value = "";
   $("bId").value = b?.id || "";
@@ -1052,17 +1113,17 @@ async function ouvrirBoutiqueForm(id = null) {
   $("bFraisA").value = b?.frais_zone_a ?? 1000;
   $("bFraisB").value = b?.frais_zone_b ?? 1500;
   $("bOrdre").value = b?.ordre ?? 0;
-  afficherApercuBoutique("logo", imageBoutiqueValide(b?.logo_path) ? b.logo_path : "");
-  afficherApercuBoutique("banniere", imageBoutiqueValide(b?.banniere_path) ? b.banniere_path : "");
   slugManuel = Boolean(b);
+  $("bMedias").classList.toggle("hidden", !b);
+  if (b) chargerMedias(b.id);
   $("boutiqueForm").classList.remove("hidden");
   $("boutiqueForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
   $("bNom").focus();
 }
 function fermerBoutiqueForm() {
+  $("bMedias").classList.add("hidden"); mediasId = null;
   $("boutiqueForm").classList.add("hidden");
   $("boutiqueForm").reset();
-  reinitialiserApercuBoutique();
   $("bId").value = "";
   slugManuel = false;
 }
@@ -1110,33 +1171,10 @@ async function enregistrerBoutique(e) {
     ordre: parseInt($("bOrdre").value, 10) || 0
   };
   if (!payload.nom_public) return toast("Le nom public est obligatoire", true);
-  const fichierLogo = $("bLogoFile").files && $("bLogoFile").files[0];
-  const fichierBanniere = $("bBanniereFile").files && $("bBanniereFile").files[0];
   $("saveBoutiqueBtn").disabled = true;
   try {
-    const resultat = await api("admin-boutiques", "POST", payload);
-    const boutiqueId = id || resultat.id;
-    const erreurs = [];
-    if (fichierLogo) {
-      try {
-        const logo = await compresserImageBoutique(fichierLogo, 512, 350 * 1024);
-        await api("boutique-image", "POST", { boutique_id: boutiqueId, type: "logo", data: logo });
-      } catch (err) {
-        if (err.message === "session") throw err;
-        erreurs.push(`logo : ${err.message}`);
-      }
-    }
-    if (fichierBanniere) {
-      try {
-        const banniere = await compresserImageBoutique(fichierBanniere, 1800, 750 * 1024);
-        await api("boutique-image", "POST", { boutique_id: boutiqueId, type: "banniere", data: banniere });
-      } catch (err) {
-        if (err.message === "session") throw err;
-        erreurs.push(`bannière : ${err.message}`);
-      }
-    }
-    if (erreurs.length) toast(`Boutique enregistrée, mais ${erreurs.join(" ; ")}`, true);
-    else toast(id ? "Boutique mise à jour" : "Boutique créée");
+    await api("admin-boutiques", "POST", payload);
+    toast(id ? "Boutique mise à jour" : "Boutique créée");
     fermerBoutiqueForm(); await chargerBoutiques();
   } catch (err) { if (err.message !== "session") toast(err.message, true); }
   finally { $("saveBoutiqueBtn").disabled = false; }
@@ -1144,12 +1182,33 @@ async function enregistrerBoutique(e) {
 async function actionBoutique(a, id) {
   const b = boutiques.find(x => x.id === id); if (!b) return;
   if (a === "edit") return ouvrirBoutiqueForm(id);
-  if (a !== "statut") return;
-  const active = b.statut === "active";
-  const nouveau = active ? "suspendue" : "active";
-  if (active && !confirm(`Suspendre « ${b.nom_public} » ? Elle ne pourra plus recevoir de commandes jusqu'à réactivation.`)) return;
   try {
-    await api("admin-boutiques", "POST", { id, statut: nouveau });
+    if (a === "supprimer") {
+      const saisie = prompt(`Suppression DÉFINITIVE de « ${b.nom_public} » (aucune commande n'y est rattachée).\nSes produits propres, ses bannières et son logo seront effacés, et son compte vendeur sera désactivé.\n\nPour confirmer, retapez le nom exact de la boutique :`, "");
+      if (saisie === null) return;
+      await api("admin-boutiques", "POST", { action: "supprimer", id, confirmation: saisie });
+      toast("Boutique supprimée"); return chargerBoutiques();
+    }
+    if (a === "archiver") {
+      if (!confirm(`Archiver « ${b.nom_public} » ? Elle disparaît du site et de la liste active, mais ses commandes et commissions sont conservées. Vous pourrez la restaurer.`)) return;
+      await api("admin-boutiques", "POST", { id, statut: "archivee" });
+      toast("Boutique archivée"); return chargerBoutiques();
+    }
+    if (a === "restaurer") {
+      await api("admin-boutiques", "POST", { id, statut: "en_attente" });
+      toast("Boutique restaurée (en attente)"); return chargerBoutiques();
+    }
+    if (a !== "statut") return;
+    const active = b.statut === "active";
+    if (active && !confirm(`Suspendre « ${b.nom_public} » ? Elle ne pourra plus recevoir de commandes jusqu'à réactivation.`)) return;
+    try {
+      await api("admin-boutiques", "POST", { id, statut: active ? "suspendue" : "active" });
+    } catch (e) {
+      // Publication refusée par la liste de contrôle : l'administrateur peut décider de forcer.
+      if (active || e.status !== 400 || !/^Publication impossible/.test(e.message)) throw e;
+      if (!confirm(`${e.message}.\n\nPublier quand même ?`)) return;
+      await api("admin-boutiques", "POST", { id, statut: "active", forcer: true });
+    }
     toast(active ? "Boutique suspendue" : "Boutique activée"); await chargerBoutiques();
   } catch (e) { if (e.message !== "session") toast(e.message, true); }
 }
@@ -1200,6 +1259,7 @@ const ACTIONS = {
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
   "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
   "contenu.modifie": "Contenu du site", "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée",
+  "equipe.cree": "Membre créé", "equipe.role": "Rôle modifié", "equipe.suspendu": "Membre suspendu", "equipe.active": "Membre réactivé", "equipe.pin": "PIN d'un membre", "acces.demande": "Demande d'accès", "acces.accorde": "Accès accordé", "acces.refuse": "Accès refusé", "acces.annule": "Demande annulée", "acces.revoque": "Accès retiré",
   "releve.emis": "Relevé de commission émis", "releve.regle": "Relevé de commission réglé", "releve.annule": "Relevé de commission annulé"
 };
 let comptes = [];
@@ -1332,6 +1392,149 @@ async function copierMessage() {
   catch { $("comMsg").select(); toast("Sélectionné : copiez-le manuellement"); }
 }
 
+/* ===== ASSISTANT DE CREATION DE BOUTIQUE + MEDIAS (logo, bannières) ===== */
+const MEDIA_API = "boutique-media";
+let asEtape = 1, asLogo = null, asBans = [], asOccupe = false, loginManuel = false, mediasId = null, mediasEtat = { logo: null, bannieres: [] };
+const urlImageSure = u => typeof u === "string" && /^(https:\/\/|images\/)/.test(u) ? u : "";
+const pinAleatoire = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+const chiffres = v => String(v || "").replace(/[\s+().-]/g, "");
+
+async function categoriesAssistant() {
+  let cats = [["mode", "Mode"], ["tech", "Téléphones et tech"], ["electromenager", "Électroménager"], ["beaute", "Beauté"], ["alimentation", "Alimentation"]];
+  try { if (!ctn) ctn = await api("admin-contenu"); cats = ctn.contenu.categories.map(k => [k.code, k.libelle]); } catch { /* liste d'origine */ }
+  $("asCategories").innerHTML = cats.map(([c, l]) => `<label><input type="checkbox" value="${esc(c)}" /> ${esc(l)}</label>`).join("");
+}
+function majVendeurChamps() { $("asVendeurChamps").classList.toggle("hidden", $("asSansVendeur").checked); }
+async function ouvrirAssistant() {
+  fermerBoutiqueForm();
+  await categoriesAssistant();
+  if (!comptes.length) { try { comptes = await api("admin-comptes"); } catch { /* contrôle d'unicité côté serveur */ } }
+  ["asNom", "asActivite", "asWhatsapp", "asQuartier", "asVNom", "asVLogin", "asVPin", "asWave", "asOm"].forEach(i => { $(i).value = ""; });
+  $("asSansVendeur").checked = false; majVendeurChamps(); loginManuel = false;
+  asLogo = null; asBans = []; $("asLogo").value = ""; $("asLogoApercu").classList.add("hidden"); renderAsBannieres();
+  $("asFin").innerHTML = ""; $("asFin").classList.add("hidden"); $("asSlug").textContent = "...";
+  asAller(1); $("assistant").classList.remove("hidden");
+  $("assistant").scrollIntoView({ behavior: "smooth", block: "nearest" }); $("asNom").focus();
+}
+function fermerAssistant() { $("assistant").classList.add("hidden"); }
+function asAller(n) {
+  asEtape = Math.max(1, Math.min(3, n));
+  [1, 2, 3].forEach(i => $("asE" + i).classList.toggle("hidden", i !== asEtape));
+  [...$("asEtapes").children].forEach((s, i) => { s.classList.toggle("on", i + 1 === asEtape); s.classList.toggle("ok", i + 1 < asEtape); });
+  $("asPrec").classList.toggle("hidden", asEtape === 1);
+  $("asSuiv").classList.toggle("hidden", asEtape === 3);
+  $("asCreer").classList.toggle("hidden", asEtape !== 3);
+  $("asNav").classList.remove("hidden"); $("asEtapes").classList.remove("hidden");
+}
+function asValider(n) {
+  const err = m => { toast(m, true); return false; };
+  if (n === 1) {
+    const nom = $("asNom").value.trim();
+    if (!nom) return err("Le nom de la boutique est obligatoire");
+    const slug = slugifier(nom);
+    if (slug.length < 2) return err("Le nom doit contenir au moins 2 lettres ou chiffres");
+    if (boutiques.some(b => b.slug === slug)) return err(`L'adresse « ${slug} » est déjà prise : changez légèrement le nom`);
+    const wa = chiffres($("asWhatsapp").value);
+    if (wa && !/^\d{8,15}$/.test(wa)) return err("WhatsApp : chiffres uniquement, avec l'indicatif (ex. 221770001122)");
+  }
+  if (n === 2 && !$("asSansVendeur").checked) {
+    const login = $("asVLogin").value.trim().toLowerCase();
+    if (!$("asVNom").value.trim()) return err("Indiquez le nom du vendeur ou cochez « plus tard »");
+    if (!/^[a-z0-9._-]{3,30}$/.test(login)) return err("Identifiant : 3 à 30 caractères (lettres, chiffres, . _ -)");
+    if (comptes.some(c => c.login === login)) return err(`L'identifiant « ${login} » existe déjà`);
+    if (!/^\d{4,8}$/.test($("asVPin").value.trim())) return err("Le PIN doit contenir de 4 à 8 chiffres");
+  }
+  if (n === 3) {
+    const wave = $("asWave").value.trim(), om = chiffres($("asOm").value);
+    if (wave && !/^https:\/\/pay\.wave\.com\//.test(wave)) return err("Le lien Wave doit commencer par https://pay.wave.com/");
+    if (om && !/^\d{8,15}$/.test(om)) return err("Numéro Orange Money invalide");
+  }
+  return true;
+}
+function renderAsBannieres() {
+  $("asBannieres").innerHTML = asBans.map((x, i) => `<div style="position:relative"><img class="ban" src="${x.apercu}" alt="" style="width:240px;max-width:100%" /><button class="btn danger" type="button" data-asb="${i}" aria-label="Retirer la bannière ${i + 1}" style="position:absolute;top:4px;right:4px"><i class="fa-solid fa-xmark"></i></button></div>`).join("");
+  $("asBanniereAjout").disabled = asBans.length >= 3;
+}
+async function asCreerBoutique() {
+  if (asOccupe) return;
+  for (const n of [1, 2, 3]) if (!asValider(n)) return asAller(n);
+  asOccupe = true; $("asCreer").disabled = true;
+  const nom = $("asNom").value.trim(), wa = chiffres($("asWhatsapp").value), rapport = [];
+  try {
+    const cree = await api("admin-boutiques", "POST", {
+      nom_public: nom, activite: $("asActivite").value.trim(),
+      categories: [...$("asCategories").querySelectorAll("input:checked")].map(i => i.value),
+      whatsapp: wa, telephone_public: wa, quartier: $("asQuartier").value.trim(),
+      wave_link: $("asWave").value.trim(), om_numero: chiffres($("asOm").value),
+      statut: "en_attente", plan_code: "starter"
+    });
+    rapport.push([true, "Boutique créée (en attente de publication)"]);
+    let vendeur = null;
+    if (!$("asSansVendeur").checked) {
+      vendeur = { login: $("asVLogin").value.trim().toLowerCase(), pin: $("asVPin").value.trim() };
+      try {
+        await api("admin-comptes", "POST", { action: "creer", nom: $("asVNom").value.trim(), login: vendeur.login, role: "staff", pin: vendeur.pin, boutique_id: cree.id });
+        rapport.push([true, `Compte vendeur « ${vendeur.login} » créé et rattaché`]);
+      } catch (e) { vendeur = null; rapport.push([false, `Compte vendeur non créé : ${e.message}. Créez-le dans l'onglet Équipe.`]); }
+    }
+    if (asLogo) {
+      try { await api(MEDIA_API, "POST", { action: "logo", data: asLogo.base64, boutique_id: cree.id }); rapport.push([true, "Logo ajouté"]); }
+      catch (e) { rapport.push([false, `Logo non envoyé : ${e.message}. Ajoutez-le avec « Modifier ».`]); }
+    }
+    let nbBan = 0;
+    for (const x of asBans) {
+      try { await api(MEDIA_API, "POST", { action: "banniere_ajouter", data: x.base64, boutique_id: cree.id }); nbBan++; }
+      catch (e) { rapport.push([false, `Bannière non envoyée : ${e.message}`]); }
+    }
+    if (nbBan) rapport.push([true, `${nbBan} bannière${nbBan > 1 ? "s" : ""} ajoutée${nbBan > 1 ? "s" : ""}`]);
+    await chargerBoutiques(true);
+    try { comptes = await api("admin-comptes"); renderComptes(); } catch { /* ignoré */ }
+    const nouvelle = boutiques.find(b => b.id === cree.id);
+    const aFaire = (nouvelle?.controle || []).filter(c => !c.ok && c.bloquant);
+    $("asE1").classList.add("hidden"); $("asE2").classList.add("hidden"); $("asE3").classList.add("hidden");
+    $("asNav").classList.add("hidden"); $("asEtapes").classList.add("hidden");
+    $("asFin").innerHTML = `<h4 style="margin:0 0 8px"><i class="fa-solid fa-circle-check" style="color:#1f7a3d"></i> « ${esc(nom)} » est créée</h4>
+      <ul class="ctl" style="font-size:.88rem">${rapport.map(([ok, t]) => `<li class="${ok ? "ok" : "ko"}"><i class="fa-solid ${ok ? "fa-circle-check" : "fa-triangle-exclamation"}" style="margin-top:2px"></i><span>${esc(t)}</span></li>`).join("")}</ul>
+      ${vendeur ? `<p style="margin:12px 0 4px"><b>À transmettre au vendeur</b> (le PIN ne sera plus affichable) :</p><p class="secret" id="asSecret">Identifiant : ${esc(vendeur.login)}<br>PIN : ${esc(vendeur.pin)}</p><p><button class="btn" type="button" id="asCopier"><i class="fa-solid fa-copy"></i> Copier</button></p>` : ""}
+      ${aFaire.length ? `<p style="margin:12px 0 4px"><b>Avant de publier la boutique :</b></p><ul class="ctl">${aFaire.map(c => `<li class="ko"><i class="fa-solid fa-circle-xmark" style="margin-top:2px"></i><span>${esc(c.libelle)}</span></li>`).join("")}</ul>` : ""}
+      <p class="row" style="margin-top:14px;gap:8px"><button class="btn primary" type="button" id="asTerminer">Terminer</button><button class="btn" type="button" id="asAutre"><i class="fa-solid fa-plus"></i> Créer une autre boutique</button></p>`;
+    $("asFin").classList.remove("hidden");
+    $("asFin").dataset.secret = vendeur ? `SN Market : ${nom}\nIdentifiant : ${vendeur.login}\nPIN : ${vendeur.pin}` : "";
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+  finally { asOccupe = false; $("asCreer").disabled = false; }
+}
+async function televerserImage(fichier, format) {
+  try { return await SNMMedias.preparer(fichier, format); } catch (e) { toast(e.message, true); return null; }
+}
+
+async function chargerMedias(id) {
+  mediasId = id;
+  try { renderMedias(await api(`${MEDIA_API}?boutique_id=${encodeURIComponent(id)}`)); }
+  catch (e) { if (e.message !== "session") toast("Logo et bannières : chargement impossible", true); }
+}
+function renderMedias(d) {
+  mediasEtat = d;
+  const logo = urlImageSure(d.logo);
+  $("bLogoImg").classList.toggle("hidden", !logo); if (logo) $("bLogoImg").src = logo;
+  $("bLogoRetirer").classList.toggle("hidden", !logo);
+  $("bBannieres").innerHTML = d.bannieres.length ? d.bannieres.map((x, i) => `<div class="vignette" style="margin-bottom:8px">
+      <img class="ban" src="${esc(urlImageSure(x.url))}" alt="${esc(x.alt)}" />
+      <button class="btn" type="button" data-mb="haut" data-i="${i}" aria-label="Monter"${i === 0 ? " disabled" : ""}><i class="fa-solid fa-arrow-up"></i></button>
+      <button class="btn" type="button" data-mb="bas" data-i="${i}" aria-label="Descendre"${i === d.bannieres.length - 1 ? " disabled" : ""}><i class="fa-solid fa-arrow-down"></i></button>
+      <button class="btn danger" type="button" data-mb="suppr" data-i="${i}" aria-label="Retirer"><i class="fa-solid fa-trash"></i></button></div>`).join("")
+    : '<p style="margin:0;font-size:.82rem;color:var(--muted)">Aucune bannière.</p>';
+  $("bBanniereFile").disabled = d.bannieres.length >= 3;
+}
+async function actionMedia(corps) {
+  try { await api(MEDIA_API, "POST", { ...corps, boutique_id: mediasId }); await chargerMedias(mediasId); chargerBoutiques(true); return true; }
+  catch (e) { if (e.message !== "session") toast(e.message, true); return false; }
+}
+async function envoyerMedia(input, format, action) {
+  const f = input.files[0]; input.value = ""; if (!f || !mediasId) return;
+  const img = await televerserImage(f, format); if (!img) return;
+  if (await actionMedia({ action, data: img.base64 })) toast(action === "logo" ? "Logo enregistré" : "Bannière ajoutée");
+}
+
 /* ===== CONTENU DU SITE ===== */
 const ICONES = [["fa-shirt","Vêtement"],["fa-shoe-prints","Chaussures"],["fa-gem","Bijoux"],["fa-bag-shopping","Sac"],["fa-mobile-screen-button","Téléphone"],["fa-laptop","Ordinateur"],["fa-tv","Télévision"],["fa-headphones","Audio"],["fa-gamepad","Jeux"],["fa-blender","Électroménager"],["fa-couch","Maison"],["fa-utensils","Restauration"],["fa-basket-shopping","Panier"],["fa-seedling","Nature"],["fa-spray-can-sparkles","Beauté"],["fa-pills","Santé"],["fa-baby","Bébé"],["fa-child-reaching","Enfant"],["fa-dumbbell","Sport"],["fa-car","Auto"],["fa-book","Livres"],["fa-paw","Animaux"],["fa-gift","Cadeaux"],["fa-store","Boutique"],["fa-tags","Promotions"],["fa-percent","Remise"],["fa-bolt","Éclair"],["fa-fire","Tendance"],["fa-star","Étoile"],["fa-heart","Coeur"],["fa-truck-fast","Livraison"],["fa-shield-halved","Sécurité"],["fa-wallet","Paiement"],["fa-clock","Rapidité"],["fa-circle-check","Garantie"],["fa-hand-holding-heart","Service"]];
 let ctn = null, ctnCats = [];
@@ -1365,7 +1568,7 @@ function renderSection(s) {
   } else if (s === "contact") {
     $("ctnWa").value = c.contact.whatsapp_partenaires; $("ctnTel").value = c.contact.telephone; $("ctnMail").value = c.contact.email;
   } else {
-    $("ctnForme").value = c.legal.forme_juridique; $("ctnNinea").value = c.legal.ninea; $("ctnRccm").value = c.legal.rccm;
+    $("ctnEditeur").value = c.legal.editeur || ""; $("ctnForme").value = c.legal.forme_juridique; $("ctnNinea").value = c.legal.ninea; $("ctnRccm").value = c.legal.rccm;
   }
   majTexte(s);
 }
@@ -1410,7 +1613,7 @@ function valeurSection(s) {
   };
   if (s === "categories") return ctnCats.map(({ code, libelle, icone, actif }) => ({ code, libelle, icone, actif }));
   if (s === "contact") return { whatsapp_partenaires: $("ctnWa").value, telephone: $("ctnTel").value, email: $("ctnMail").value };
-  return { forme_juridique: $("ctnForme").value, ninea: $("ctnNinea").value, rccm: $("ctnRccm").value };
+  return { editeur: $("ctnEditeur").value, forme_juridique: $("ctnForme").value, ninea: $("ctnNinea").value, rccm: $("ctnRccm").value };
 }
 async function sauverContenu(s, btn) {
   btn.disabled = true;
@@ -1424,19 +1627,163 @@ async function sauverContenu(s, btn) {
   finally { btn.disabled = false; }
 }
 
+/* ===== ROLES, EQUIPE ET DEMANDES D'ACCES ===== */
+let moi = null, membres = [];
+const peut = p => !moi || moi.permissions.includes(p);
+const ONGLET_PERM = { dash: "tableau.voir", cmd: "commandes.voir", cat: "catalogue.voir", btq: "boutiques.voir", com: "finance.voir", eq: "comptes.vendeurs", team: "equipe.gerer", ctn: "contenu.voir", set: "parametres.voir" };
+async function chargerMoi() {
+  try { moi = await api("admin-equipe?moi=1"); } catch (e) { if (e.message === "session") throw e; moi = null; }
+  appliquerPermissions();
+}
+function appliquerPermissions() {
+  $("tabs").querySelectorAll("button").forEach(b => { const p = ONGLET_PERM[b.dataset.t]; b.classList.toggle("hidden", Boolean(p) && !peut(p)); });
+  if (moi) $("who").textContent = (store.get("adminnom", "") ? " - " + store.get("adminnom", "") : "") + " (" + moi.role_libelle + ")";
+  $("badgeAcc").textContent = moi && moi.a_traiter ? String(moi.a_traiter) : "";
+  const actif = $("tabs").querySelector("button.sel");
+  if (actif && actif.classList.contains("hidden")) onglet("acc");
+}
+const dureeLib = { une_fois: "une seule fois", "24h": "24 heures", "7j": "7 jours" };
+const libStatut = { en_attente: ["att", "En attente"], accordee: ["ok", "Accordée"], refusee: ["ko", "Refusée"], expiree: ["", "Expirée"], annulee: ["", "Annulée"] };
+const dateFr = v => v ? new Date(v).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+let accesCible = null;
+function proposerAcces(d) {
+  accesCible = d;
+  const lib = (moi && moi.catalogue && moi.catalogue[d.permission]) || d.permission;
+  $("aTexte").textContent = d.accordable === false
+    ? `« ${lib} » est réservé au propriétaire : cette permission ne s'obtient pas par une demande.`
+    : `Votre rôle ne permet pas : ${lib}. Vous pouvez demander cet accès à votre responsable.`;
+  $("aSaisie").classList.toggle("hidden", d.accordable === false);
+  $("aEnvoyer").classList.toggle("hidden", d.accordable === false);
+  $("aMotif").value = "";
+  $("accesModal").classList.add("active");
+}
+async function envoyerDemande(e) {
+  e.preventDefault();
+  const motif = $("aMotif").value.trim();
+  if (motif.length < 5) return toast("Expliquez en quelques mots ce que vous voulez faire", true);
+  $("aEnvoyer").disabled = true;
+  try {
+    await api("admin-acces", "POST", { action: "demander", permission: accesCible.permission, motif });
+    $("accesModal").classList.remove("active"); toast("Demande envoyée"); chargerAcces();
+  } catch (err) { if (err.message !== "session") toast(err.message, true); }
+  finally { $("aEnvoyer").disabled = false; }
+}
+function listePerms(codes) {
+  const cat = (moi && moi.catalogue) || {};
+  return `<ul class="perms">${codes.map(c => `<li>${esc(cat[c] || c)}</li>`).join("")}</ul>`;
+}
+async function chargerAcces() {
+  await chargerMoi();
+  if (moi) {
+    const temp = moi.temporaires.map(x => `<li>${esc(moi.catalogue[x.permission] || x.permission)} <span style="color:var(--muted)">(${x.usages_restants !== null ? "une seule fois" : "jusqu'au " + dateFr(x.expire_le)})</span></li>`).join("");
+    $("monAcces").innerHTML = `<p style="margin:0 0 6px"><span class="rolechip">${esc(moi.role_libelle)}</span> · ${moi.permissions.length} permission(s)</p>
+      <details><summary style="cursor:pointer">Voir mes permissions</summary>${listePerms(moi.permissions)}</details>
+      ${temp ? `<p style="margin:10px 0 2px"><b>Accès temporaires</b></p><ul class="perms" style="columns:1">${temp}</ul>` : ""}`;
+  }
+  try {
+    const r = await api("admin-acces");
+    $("mesDemandes").innerHTML = r.mes_demandes.length ? r.mes_demandes.map(d => {
+      const [cl, lb] = libStatut[d.statut] || ["", d.statut];
+      return `<div class="dem"><div class="row between"><b>${esc(d.permission_libelle)}</b><span class="st ${cl}">${lb}</span></div>
+        <small>${esc(d.motif)} · ${dateFr(d.created_at)}</small>
+        ${d.statut === "accordee" ? `<small>Accordée par ${esc(d.decide_par)} : ${esc(dureeLib[d.duree] || "")}${d.expire_le ? ", jusqu'au " + dateFr(d.expire_le) : ""}</small>` : ""}
+        ${d.statut === "refusee" && d.reponse ? `<small>Motif du refus : ${esc(d.reponse)}</small>` : ""}
+        ${d.statut === "en_attente" ? `<button class="btn" type="button" data-da="annuler" data-id="${esc(d.id)}" style="margin-top:6px"><i class="fa-solid fa-xmark"></i> Annuler la demande</button>` : ""}</div>`;
+    }).join("") : '<p style="color:var(--muted);margin:0">Aucune demande.</p>';
+    $("cardATraiter").classList.toggle("hidden", !r.a_traiter.length);
+    $("aTraiter").innerHTML = r.a_traiter.map(d => {
+      const [cl, lb] = libStatut[d.statut] || ["", d.statut];
+      return `<div class="dem"><div class="row between"><b>${esc(d.compte_nom)}</b> <span class="st ${cl}">${lb}</span></div>
+        <small>${esc(d.permission_libelle)} · ${dateFr(d.created_at)}</small><div style="margin:4px 0">${esc(d.motif)}</div>
+        ${d.statut === "en_attente" ? `<div class="row"><select class="inp" id="du-${esc(d.id)}" style="width:auto"><option value="une_fois">Une seule fois</option><option value="24h">24 heures</option><option value="7j">7 jours</option></select>
+          <button class="btn primary" type="button" data-da="accorder" data-id="${esc(d.id)}"><i class="fa-solid fa-check"></i> Accorder</button>
+          <button class="btn danger" type="button" data-da="refuser" data-id="${esc(d.id)}"><i class="fa-solid fa-xmark"></i> Refuser</button></div>`
+        : `<small>${esc(dureeLib[d.duree] || "")}${d.expire_le ? ", jusqu'au " + dateFr(d.expire_le) : ""}</small><button class="btn danger" type="button" data-da="revoquer" data-id="${esc(d.id)}" style="margin-top:6px"><i class="fa-solid fa-ban"></i> Retirer l'autorisation</button>`}</div>`;
+    }).join("");
+  } catch (e) { if (e.message !== "session") $("mesDemandes").textContent = "Chargement impossible"; }
+}
+async function actionDemande(a, id) {
+  try {
+    if (a === "annuler") await api("admin-acces", "POST", { action: "annuler", id });
+    else if (a === "accorder") await api("admin-acces", "POST", { action: "decider", id, decision: "accorder", duree: $("du-" + id).value });
+    else if (a === "refuser") {
+      const motif = prompt("Motif du refus (visible par la personne)", ""); if (motif === null) return;
+      await api("admin-acces", "POST", { action: "decider", id, decision: "refuser", reponse: motif });
+    } else if (a === "revoquer") { if (!confirm("Retirer cette autorisation maintenant ?")) return; await api("admin-acces", "POST", { action: "revoquer", id }); }
+    toast("Fait"); chargerAcces();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+function roleOptions(sel) { return (moi ? moi.roles : []).map(r => `<option value="${esc(r.code)}"${r.code === sel ? " selected" : ""}>${esc(r.libelle)}</option>`).join(""); }
+async function chargerTeam() {
+  if (!moi) await chargerMoi();
+  if (!moi) return;
+  $("mRole").innerHTML = roleOptions("lecture");
+  $("mRoleInfo").textContent = (moi.roles.find(r => r.code === $("mRole").value) || {}).permissions?.length + " permission(s) pour ce rôle.";
+  $("rolesInfo").innerHTML = moi.roles.map(r => `<details style="margin:6px 0"><summary style="cursor:pointer"><b>${esc(r.libelle)}</b> <span style="color:var(--muted)">(${r.permissions.length})</span></summary>${listePerms(r.permissions)}</details>`).join("")
+    + `<p style="font-size:.82rem;color:var(--muted)">Jamais accordées par demande : ${moi.non_accordables.map(c => esc(moi.catalogue[c])).join(" ; ")}.</p>`;
+  try { membres = await api("admin-equipe"); renderMembres(); } catch (e) { if (e.message !== "session") $("membres").textContent = "Chargement impossible"; }
+}
+function renderMembres() {
+  $("membres").innerHTML = membres.map(m => `<div style="padding:10px 0;border-top:1px solid var(--line)">
+    <div class="row between" style="gap:10px;align-items:flex-start">
+      <div><b>${esc(m.nom)}</b> <span style="color:var(--muted)">(${esc(m.login)})</span><br>
+        <span style="font-size:.82rem;color:var(--muted)">${m.actif ? "Actif" : "Suspendu"} · ${m.derniere_connexion ? "Dernière connexion " + dateFr(m.derniere_connexion) : "Jamais connecté"}</span></div>
+      <div class="row" style="flex-shrink:0"><button class="btn" data-ma="pin" data-id="${esc(m.id)}"><i class="fa-solid fa-key"></i> PIN</button>
+        <button class="btn ${m.actif ? "danger" : ""}" data-ma="actif" data-id="${esc(m.id)}"><i class="fa-solid ${m.actif ? "fa-user-slash" : "fa-user-check"}"></i> ${m.actif ? "Suspendre" : "Réactiver"}</button></div>
+    </div>
+    <label class="f" for="mr-${esc(m.id)}" style="margin-top:6px">Rôle</label>
+    <select class="inp" id="mr-${esc(m.id)}" data-ma="role" data-id="${esc(m.id)}" style="max-width:320px">${roleOptions(m.equipe_role)}</select>
+  </div>`).join("") || '<p style="color:var(--muted)">Aucun membre.</p>';
+}
+async function creerMembre() {
+  const nom = $("mNom").value.trim(), login = $("mLogin").value.trim().toLowerCase(), pin = $("mPin").value.trim();
+  if (!nom || !login) return toast("Nom et identifiant obligatoires", true);
+  if (!/^\d{4,8}$/.test(pin)) return toast("Le PIN doit contenir de 4 à 8 chiffres", true);
+  try {
+    await api("admin-equipe", "POST", { action: "creer", nom, login, pin, role_equipe: $("mRole").value });
+    toast(`Membre créé. Identifiant : ${login}, PIN : ${pin}`);
+    $("mNom").value = $("mLogin").value = $("mPin").value = ""; chargerTeam();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function actionMembre(a, id, valeur) {
+  const m = membres.find(x => x.id === id); if (!m) return;
+  try {
+    if (a === "role") { await api("admin-equipe", "POST", { action: "role", id, role_equipe: valeur }); toast("Rôle modifié"); }
+    else if (a === "pin") {
+      const pin = prompt(`Nouveau PIN pour ${m.nom} (4 à 8 chiffres)`, pinAleatoire()); if (pin === null) return;
+      if (!/^\d{4,8}$/.test(pin.trim())) return toast("Le PIN doit contenir de 4 à 8 chiffres", true);
+      await api("admin-equipe", "POST", { action: "pin", id, pin: pin.trim() }); toast(`PIN réinitialisé : ${pin.trim()}`);
+    } else {
+      if (m.actif && !confirm(`Suspendre ${m.nom} ? L'accès est coupé immédiatement.`)) return;
+      await api("admin-equipe", "POST", { action: "actif", id, actif: !m.actif }); toast(m.actif ? "Membre suspendu" : "Membre réactivé");
+    }
+    chargerTeam();
+  } catch (e) { if (e.message !== "session") { toast(e.message, true); chargerTeam(); } }
+}
+
 /* ===== INITIALISATION ===== */
 function onglet(t) {
   if (t === "eq" && API_ENABLED) chargerEquipe();
+  if (t === "team" && API_ENABLED) chargerTeam();
+  if (t === "acc" && API_ENABLED) chargerAcces();
   if (t === "btq" && API_ENABLED) chargerBoutiques();
   if (t === "com" && API_ENABLED) chargerCommissions();
   if (t === "ctn" && API_ENABLED) chargerContenu();
-  ["dash", "cmd", "cat", "btq", "com", "eq", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  ["dash", "cmd", "cat", "btq", "com", "eq", "team", "acc", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
   $("loginForm").addEventListener("submit", connecter);
   $("logoutBtn").addEventListener("click", logout);
   $("creerCompte").addEventListener("click", creerCompte);
+  $("accesForm").addEventListener("submit", envoyerDemande);
+  $("aFermer").addEventListener("click", () => $("accesModal").classList.remove("active"));
+  $("mCreer").addEventListener("click", creerMembre);
+  $("mPinGen").addEventListener("click", () => { $("mPin").value = pinAleatoire(); });
+  $("mRole").addEventListener("change", () => { const r = moi && moi.roles.find(x => x.code === $("mRole").value); $("mRoleInfo").textContent = r ? r.permissions.length + " permission(s) pour ce rôle." : ""; });
+  $("membres").addEventListener("click", e => { const b = e.target.closest("button[data-ma]"); if (b) actionMembre(b.dataset.ma, b.dataset.id); });
+  $("membres").addEventListener("change", e => { const s = e.target.closest("select[data-ma='role']"); if (s) actionMembre("role", s.dataset.id, s.value); });
+  $("t-acc").addEventListener("click", e => { const b = e.target.closest("button[data-da]"); if (b) actionDemande(b.dataset.da, b.dataset.id); });
   $("jFiltre").addEventListener("change", chargerJournal);
   $("t-ctn").addEventListener("click", e => {
     const s = e.target.closest("[data-ctn]"); if (s) return sauverContenu(s.dataset.ctn, s);
@@ -1453,14 +1800,54 @@ document.addEventListener("DOMContentLoaded", () => {
   $("comptes").addEventListener("change", e => {
     const s = e.target.closest("select[data-ca='boutique']"); if (s) changerBoutiqueCompte(s.dataset.id, s.value);
   });
-  $("addBoutiqueBtn").addEventListener("click", () => ouvrirBoutiqueForm());
+  $("addBoutiqueBtn").addEventListener("click", () => ouvrirAssistant());
+  $("asFermer").addEventListener("click", fermerAssistant);
+  $("asPrec").addEventListener("click", () => asAller(asEtape - 1));
+  $("asSuiv").addEventListener("click", () => { if (asValider(asEtape)) asAller(asEtape + 1); });
+  $("asCreer").addEventListener("click", asCreerBoutique);
+  $("asNom").addEventListener("input", () => {
+    const s = slugifier($("asNom").value); $("asSlug").textContent = s || "...";
+    if (!loginManuel) $("asVLogin").value = s.slice(0, 30);
+  });
+  $("asVLogin").addEventListener("input", () => { loginManuel = true; });
+  $("asSansVendeur").addEventListener("change", majVendeurChamps);
+  $("asPinAlea").addEventListener("click", () => { $("asVPin").value = pinAleatoire(); });
+  $("asLogo").addEventListener("change", async () => {
+    const f = $("asLogo").files[0]; asLogo = null; $("asLogoApercu").classList.add("hidden"); if (!f) return;
+    asLogo = await televerserImage(f, "logo");
+    if (asLogo) { $("asLogoApercu").src = asLogo.apercu; $("asLogoApercu").classList.remove("hidden"); } else $("asLogo").value = "";
+  });
+  $("asBanniereAjout").addEventListener("change", async () => {
+    const fichiers = [...$("asBanniereAjout").files]; $("asBanniereAjout").value = "";
+    for (const f of fichiers) {
+      if (asBans.length >= 3) { toast("3 bannières maximum", true); break; }
+      const img = await televerserImage(f, "banniere"); if (img) asBans.push(img);
+    }
+    renderAsBannieres();
+  });
+  $("asBannieres").addEventListener("click", e => { const b = e.target.closest("[data-asb]"); if (b) { asBans.splice(Number(b.dataset.asb), 1); renderAsBannieres(); } });
+  $("asFin").addEventListener("click", async e => {
+    if (e.target.closest("#asTerminer")) return fermerAssistant();
+    if (e.target.closest("#asAutre")) return ouvrirAssistant();
+    if (e.target.closest("#asCopier")) {
+      try { await navigator.clipboard.writeText($("asFin").dataset.secret || ""); toast("Copié"); } catch { toast("Copie impossible : notez-les à la main", true); }
+    }
+  });
+  $("bLogoFile").addEventListener("change", () => envoyerMedia($("bLogoFile"), "logo", "logo"));
+  $("bBanniereFile").addEventListener("change", () => envoyerMedia($("bBanniereFile"), "banniere", "banniere_ajouter"));
+  $("bLogoRetirer").addEventListener("click", async () => { if (confirm("Retirer le logo de cette boutique ?") && await actionMedia({ action: "logo_retirer" })) toast("Logo retiré"); });
+  $("bBannieres").addEventListener("click", async e => {
+    const b = e.target.closest("[data-mb]"); if (!b) return;
+    const i = Number(b.dataset.i), ids = mediasEtat.bannieres.map(x => x.id);
+    if (b.dataset.mb === "suppr") { if (confirm("Retirer cette bannière ?")) await actionMedia({ action: "banniere_retirer", id: ids[i] }); return; }
+    const j = b.dataset.mb === "haut" ? i - 1 : i + 1; if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]]; await actionMedia({ action: "banniere_ordre", ids });
+  });
   $("boutiqueForm").addEventListener("submit", enregistrerBoutique);
   $("cancelBoutiqueBtn").addEventListener("click", fermerBoutiqueForm);
   $("boutiqueList").addEventListener("click", e => { const b = e.target.closest("button[data-ba]"); if (b) actionBoutique(b.dataset.ba, b.dataset.id); });
   $("bNom").addEventListener("input", () => { if (!$("bId").value && !slugManuel) $("bSlug").value = slugifier($("bNom").value); });
   $("bSlug").addEventListener("input", () => { slugManuel = true; });
-  $("bLogoFile").addEventListener("change", () => choisirApercuBoutique("logo", $("bLogoFile")));
-  $("bBanniereFile").addEventListener("change", () => choisirApercuBoutique("banniere", $("bBanniereFile")));
   $("comARelever").addEventListener("click", e => { const b = e.target.closest("button[data-ce]"); if (b) emettreReleve(b.dataset.ce); });
   $("comReleves").addEventListener("click", e => { const b = e.target.closest("button[data-cr]"); if (b) ouvrirReleve(b.dataset.cr); });
   $("comFiltres").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { comFiltre = b.dataset.cf; renderCommissions(); } });
@@ -1497,7 +1884,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const it = JSON.parse($("alerts").dataset.items || "[]")[Number(li.dataset.i)]; if (!it) return;
     if (it.cible) { filtreCmd = it.cible; $("cmdSearch").value = ""; renderCmd(); onglet("cmd"); } else if (it.onglet) onglet(it.onglet);
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("cancelModal").classList.remove("active"); $("comModal").classList.remove("active"); fermerBoutiqueForm(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("accesModal").classList.remove("active"); $("cancelModal").classList.remove("active"); $("comModal").classList.remove("active"); fermerBoutiqueForm(); } });
   const t = store.get("admintoken");
   if (t && API_ENABLED) { token = t; ouvrir(); }
 });

@@ -133,7 +133,7 @@ r = await call("admin-boutiques", "GET", undefined, a.b.token);
 ck("boutiques : liste avec activité", r.s === 200 && r.b.length === 1 && r.b[0].slug === "maison-casa" && r.b[0].activite === "Alimentaire");
 
 const nouvelleBoutique = {
-  nom_public: "Tech Plus", slug: "tech-plus", activite: "Téléphonie", statut: "active",
+  nom_public: "Tech Plus", slug: "tech-plus", activite: "Téléphonie", statut: "active", forcer: true,
   plan_code: "business", modes_livraison: ["livraison", "retrait"], frais_zone_a: 1500, frais_zone_b: 2000,
   whatsapp: "221770000000", om_numero: "770000001",
   horaire_debut: "08:00", horaire_fin: "21:00", jours_fermes: [],
@@ -322,7 +322,7 @@ ck("catalogue ?b : slug inconnu refusé", r.s === 404 && r.b.code === "boutique_
 r = await call("admin-comptes", "POST", { action: "boutique", id: compteId, boutique_id: BOUTIQUE }, a.b.token);
 ck("boutiques : compte réaffecté", r.s === 200 && mock.tables.comptes.find((c: any) => c.id === compteId)?.boutique_id === BOUTIQUE);
 
-r = await call("admin-boutiques", "POST", { id: boutiqueId, statut: "active" }, a.b.token);
+r = await call("admin-boutiques", "POST", { id: boutiqueId, statut: "active", forcer: true }, a.b.token);
 ck("boutiques : réactivation", r.s === 200 && mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.statut === "active");
 r = await call("boutiques");
 ck("boutiques publiques : réactivée visible",

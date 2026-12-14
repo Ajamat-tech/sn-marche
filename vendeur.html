@@ -61,8 +61,9 @@
     .keypad button > i, header .right button > i:only-child { margin: 0; }
     #soundBtn { min-width: 40px; }
     .login-card .lock { font-size: 1.8rem; color: var(--orange); }
-    .views { display: flex; gap: 8px; margin-bottom: 14px; }
-    .views button { flex: 1; padding: 11px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; }
+    .views { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+    .views::-webkit-scrollbar { display: none; }
+    .views button { flex: 1 0 auto; white-space: nowrap; padding: 11px 12px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; }
     .views button.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
     .stock-cat { margin: 16px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
     .stock-row { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
@@ -120,6 +121,16 @@
     .offer-row .offer-action { flex: 0 0 auto; align-self: center; border: 1px solid var(--orange); color: var(--orange-d); background: #fff; padding: 8px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; }
     .offer-row.has-offer { border-left: 3px solid var(--green); }
     .offer-row.no-offer { border-left: 3px solid var(--line); }
+    .vit-carte { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .vit-carte h3 { margin: 0 0 4px; font-size: 1rem; } .vit-carte h3 small { color: var(--muted); font-weight: 500; }
+    .vit-aide { margin: 0 0 10px; font-size: .82rem; color: var(--muted); }
+    .vit-ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .vit-logo { border-radius: 12px; border: 1px solid var(--line); background: #FFF7E8; object-fit: contain; }
+    .vit-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; font-size: .9rem; cursor: pointer; }
+    .vit-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+    .vit-danger { color: #c0392b; }
+    .vit-ban { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .vit-ban img { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: #FFF7E8; }
     .nouveau-produit { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 11px; border-radius: 12px; border: 1px dashed var(--orange); background: #fff; color: var(--orange-d); font-weight: 700; }
     .photo-zone { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
     .photo-zone img, .photo-zone .vide { width: 84px; height: 84px; flex: 0 0 84px; border-radius: 12px; border: 1px solid var(--line); object-fit: cover; background: #f6f1ea; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.6rem; }
@@ -172,6 +183,7 @@
         <button type="button" class="sel" data-view="commandes"><i class="fa-solid fa-receipt"></i> Commandes</button>
         <button type="button" data-view="catalogue"><i class="fa-solid fa-tags"></i> Catalogue</button>
         <button type="button" data-view="stock"><i class="fa-solid fa-boxes-stacked"></i> Stock</button>
+        <button type="button" data-view="vitrine"><i class="fa-solid fa-store"></i> Vitrine</button>
       </nav>
       <div id="modeBanner" class="banner hidden"></div>
       <div id="ordersView">
@@ -207,6 +219,23 @@
           <button type="button" data-sf="rupture">En rupture</button>
         </div>
         <div id="stockList"></div>
+      </div>
+
+      <!-- ===== MA VITRINE : logo et bannières ===== -->
+      <div id="vitrineView" class="hidden">
+        <div class="vit-carte">
+          <h3><i class="fa-solid fa-image"></i> Logo</h3>
+          <p class="vit-aide">Il s'affiche sur votre boutique et sur l'accueil de SN Market. Une image carrée sur fond clair est idéale.</p>
+          <div class="vit-ligne"><img id="vLogoImg" class="vit-logo hidden" alt="Logo actuel" width="72" height="72">
+            <label class="vit-btn"><i class="fa-solid fa-upload"></i> <span id="vLogoLib">Choisir un logo</span><input type="file" id="vLogoFile" accept="image/*" hidden></label>
+            <button type="button" class="vit-btn vit-danger hidden" id="vLogoRetirer"><i class="fa-solid fa-trash"></i> Retirer</button></div>
+        </div>
+        <div class="vit-carte">
+          <h3><i class="fa-solid fa-panorama"></i> Bannières <small id="vBanCompte"></small></h3>
+          <p class="vit-aide">Elles défilent en haut de votre boutique. Format paysage (environ 3 fois plus large que haut), 3 au maximum. Évitez d'y mettre du texte trop petit : sur téléphone, il serait illisible.</p>
+          <div id="vBannieres"></div>
+          <label class="vit-btn" id="vBanAjout"><i class="fa-solid fa-plus"></i> Ajouter une bannière<input type="file" id="vBanFile" accept="image/*" hidden></label>
+        </div>
       </div>
     </main>
   </div>
@@ -294,6 +323,7 @@
   <div id="toast" class="hidden" role="status"></div>
 
 <script src="config.js"></script>
+<script src="medias-boutique.js"></script>
 <script>
 /* =====================================================================
    CONFIGURATION
@@ -851,11 +881,52 @@ async function archiverProduit() {
   catch (e) { if (e.message !== "session") toast(e.message || "Échec"); }
 }
 
+/* ===== MA VITRINE (logo et bannières) ===== */
+let vitrine = { logo: null, bannieres: [] };
+const urlImage = u => typeof u === "string" && /^(https:\/\/|images\/)/.test(u) ? u : "";
+async function chargerVitrine() {
+  if (!API_ENABLED) return;
+  if (store.get("role") === "admin") { $("vBannieres").innerHTML = '<p class="vit-aide">Les médias de chaque boutique se gèrent depuis l\'administration.</p>'; return; }
+  try {
+    const r = await fetch(`${API_URL}/boutique-media`, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 401 || r.status === 403) { toast("Session expirée"); logout(); return; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Chargement impossible");
+    vitrine = d; rendreVitrine();
+  } catch (e) { toast(e.message || "Chargement impossible"); }
+}
+function rendreVitrine() {
+  const logo = urlImage(vitrine.logo);
+  $("vLogoImg").classList.toggle("hidden", !logo); if (logo) $("vLogoImg").src = logo;
+  $("vLogoRetirer").classList.toggle("hidden", !logo);
+  $("vLogoLib").textContent = logo ? "Changer le logo" : "Choisir un logo";
+  const b = vitrine.bannieres || [];
+  $("vBanCompte").textContent = `(${b.length} sur 3)`;
+  $("vBannieres").innerHTML = b.length ? b.map((x, i) => `<div class="vit-ban"><img src="${esc(urlImage(x.url))}" alt="${esc(x.alt)}">
+      <button type="button" class="vit-btn" data-vb="haut" data-i="${i}" aria-label="Monter"${i === 0 ? ' disabled' : ""}><i class="fa-solid fa-arrow-up"></i></button>
+      <button type="button" class="vit-btn" data-vb="bas" data-i="${i}" aria-label="Descendre"${i === b.length - 1 ? ' disabled' : ""}><i class="fa-solid fa-arrow-down"></i></button>
+      <button type="button" class="vit-btn vit-danger" data-vb="suppr" data-i="${i}" aria-label="Retirer la bannière"><i class="fa-solid fa-trash"></i></button></div>`).join("")
+    : '<p class="vit-aide">Aucune bannière pour le moment.</p>';
+  $("vBanAjout").setAttribute("aria-disabled", b.length >= 3 ? "true" : "false");
+  $("vBanFile").disabled = b.length >= 3;
+}
+async function actionVitrine(corps, message) {
+  try { await appelProduit("boutique-media", corps); toast(message); await chargerVitrine(); return true; }
+  catch (e) { if (e.message !== "session") toast(e.message || "Échec"); return false; }
+}
+async function envoyerVitrine(input, format, action, message) {
+  const f = input.files[0]; input.value = ""; if (!f) return;
+  let img; try { img = await SNMMedias.preparer(f, format); } catch (e) { toast(e.message); return; }
+  await actionVitrine({ action, data: img.base64 }, message);
+}
+
 function changerVue(v) {
   $("ordersView").classList.toggle("hidden", v !== "commandes");
   $("catalogueView").classList.toggle("hidden", v !== "catalogue");
   $("stockView").classList.toggle("hidden", v !== "stock");
+  $("vitrineView").classList.toggle("hidden", v !== "vitrine");
   $("views").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.view === v));
+  if (v === "vitrine") chargerVitrine();
   if (v === "catalogue") chargerCatalogue();
   if (v === "stock") chargerStock();
 }
@@ -891,6 +962,16 @@ document.addEventListener("DOMContentLoaded", () => {
     changerStatut(b.dataset.id, b.dataset.act, motif);
   });
   $("search").addEventListener("input", render);
+  $("vLogoFile").addEventListener("change", () => envoyerVitrine($("vLogoFile"), "logo", "logo", "Logo enregistré"));
+  $("vBanFile").addEventListener("change", () => envoyerVitrine($("vBanFile"), "banniere", "banniere_ajouter", "Bannière ajoutée"));
+  $("vLogoRetirer").addEventListener("click", () => { if (confirm("Retirer le logo ?")) actionVitrine({ action: "logo_retirer" }, "Logo retiré"); });
+  $("vBannieres").addEventListener("click", e => {
+    const b = e.target.closest("[data-vb]"); if (!b) return;
+    const i = Number(b.dataset.i), ids = (vitrine.bannieres || []).map(x => x.id);
+    if (b.dataset.vb === "suppr") { if (confirm("Retirer cette bannière ?")) actionVitrine({ action: "banniere_retirer", id: ids[i] }, "Bannière retirée"); return; }
+    const j = b.dataset.vb === "haut" ? i - 1 : i + 1; if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]]; actionVitrine({ action: "banniere_ordre", ids }, "Ordre enregistré");
+  });
   $("views").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.view; if (v) changerVue(v); });
   $("stockSearch").addEventListener("input", renderStock);
   $("stockTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.sf; if (!f) return; filtreStock = f; $("stockTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.sf === f)); renderStock(); });

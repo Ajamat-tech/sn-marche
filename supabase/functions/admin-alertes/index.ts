@@ -1,6 +1,7 @@
 // GET /admin-alertes (jeton admin) : signaux de surveillance calculés côté serveur.
 //   - connexions échouées (24 h) par rôle, non suivies d'une connexion réussie
 //   - offres en rupture (indisponibles ou stock épuisé) avec leur date de début
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 
@@ -10,6 +11,7 @@ Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "Méthode non autorisée" }, 405);
   const acteur = await verifyActeur(req, ["admin"], getDb());
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  { const r = await exiger(getDb(), acteur, "tableau.voir"); if (r) return r; }
 
   const db = getDb();
   const depuis = new Date(Date.now() - 24 * 3600 * 1000).toISOString();

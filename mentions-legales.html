@@ -24,7 +24,7 @@
     <h2>Éditeur du site</h2>
     <dl class="fiche">
       <dt>Plateforme</dt><dd>SN Market</dd>
-      <dt>Éditeur</dt><dd>Aba Diedhiou (Ajamat Tech)</dd>
+      <dt>Éditeur</dt><dd id="editeurNom">Aba Diedhiou (Ajamat Tech)</dd>
       <dt data-legal="forme_juridique" hidden>Forme juridique</dt><dd data-legal="forme_juridique" hidden></dd>
       <dt>Adresse</dt><dd>Parcelle Assainie, Dakar, Sénégal</dd>
       <dt data-legal="ninea" hidden>NINEA</dt><dd data-legal="ninea" hidden></dd>
@@ -55,6 +55,7 @@
       var API = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
       function afficher(l) {
         if (!l) return;
+        if (l.editeur) { var ed = document.getElementById("editeurNom"); if (ed) ed.textContent = l.editeur; }
         Array.prototype.forEach.call(document.querySelectorAll("[data-legal]"), function (n) {
           var v = l[n.getAttribute("data-legal")] || "";
           if (n.tagName === "DD") n.textContent = v;

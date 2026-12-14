@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-12T07:53:05+00:00.
+-- Mise à jour le 2026-12-13 pour les lots Boutique et Équipe (37 tables, 6 vues, 16 fonctions, 66 FK, 106 index).
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -101,6 +101,16 @@ create table public."boutiques" (
     "banniere_path" text
 );
 
+create table public."boutique_bannieres" (
+    "id" uuid default gen_random_uuid() not null,
+    "boutique_id" uuid not null,
+    "image_path" text not null,
+    "alt" text,
+    "ordre" integer default 0 not null,
+    "actif" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null
+);
+
 create table public."commande_evenements" (
     "id" bigint generated always as identity,
     "commande_id" text not null,
@@ -186,7 +196,8 @@ create table public."comptes" (
     "created_at" timestamp with time zone default now() not null,
     "derniere_connexion" timestamp with time zone,
     "auth_user_id" uuid,
-    "boutique_id" uuid
+    "boutique_id" uuid,
+    "equipe_role" text
 );
 
 create table public."contenu_site" (
@@ -194,6 +205,23 @@ create table public."contenu_site" (
     "valeur" jsonb not null,
     "maj_le" timestamp with time zone default now() not null,
     "maj_par" text
+);
+
+create table public."demandes_acces" (
+    "id" uuid default gen_random_uuid() not null,
+    "compte_id" uuid not null,
+    "compte_nom" text not null,
+    "role_equipe" text not null,
+    "permission" text not null,
+    "motif" text not null,
+    "statut" text default 'en_attente'::text not null,
+    "duree" text,
+    "reponse" text,
+    "decide_par" text,
+    "decide_le" timestamp with time zone,
+    "expire_le" timestamp with time zone,
+    "usages_restants" integer,
+    "created_at" timestamp with time zone default now() not null
 );
 
 create table public."evaluations" (
@@ -563,6 +591,7 @@ alter table public."boutiques" add constraint "boutiques_modes_livraison_check" 
 alter table public."boutiques" add constraint "boutiques_statut_check" CHECK (statut = ANY (ARRAY['brouillon'::text, 'en_attente'::text, 'active'::text, 'suspendue'::text, 'refusee'::text, 'archivee'::text]));
 alter table public."boutiques" add constraint "boutiques_wave_ck" CHECK (wave_link IS NULL OR wave_link ~ '^https://pay\.wave\.com/'::text);
 alter table public."boutiques" add constraint "boutiques_whatsapp_ck" CHECK (whatsapp IS NULL OR whatsapp ~ '^[0-9]{8,15}$'::text);
+alter table public."boutique_bannieres" add constraint "boutique_bannieres_pkey" PRIMARY KEY (id);
 alter table public."commande_evenements" add constraint "commande_evenements_pkey" PRIMARY KEY (id);
 alter table public."commandes" add constraint "commandes_pkey" PRIMARY KEY (id);
 alter table public."commandes" add constraint "commandes_frais_livraison_check" CHECK (frais_livraison >= 0);
@@ -591,7 +620,12 @@ alter table public."comptes" add constraint "comptes_pkey" PRIMARY KEY (id);
 alter table public."comptes" add constraint "comptes_login_key" UNIQUE (login);
 alter table public."comptes" add constraint "comptes_login_check" CHECK (login ~ '^[a-z0-9._-]{3,30}$'::text);
 alter table public."comptes" add constraint "comptes_role_check" CHECK (role = ANY (ARRAY['staff'::text, 'admin'::text, 'partner'::text, 'livreur'::text]));
+alter table public."comptes" add constraint "comptes_equipe_role_check" CHECK (equipe_role IS NULL OR (equipe_role = ANY (ARRAY['proprietaire'::text, 'responsable'::text, 'acquisition'::text, 'catalogue'::text, 'relation'::text, 'logistique'::text, 'finance'::text, 'lecture'::text])));
 alter table public."contenu_site" add constraint "contenu_site_pkey" PRIMARY KEY (cle);
+alter table public."demandes_acces" add constraint "demandes_acces_pkey" PRIMARY KEY (id);
+alter table public."demandes_acces" add constraint "demandes_acces_duree_check" CHECK (duree = ANY (ARRAY['une_fois'::text, '24h'::text, '7j'::text]));
+alter table public."demandes_acces" add constraint "demandes_acces_motif_check" CHECK (char_length(motif) >= 5 AND char_length(motif) <= 400);
+alter table public."demandes_acces" add constraint "demandes_acces_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'accordee'::text, 'refusee'::text, 'expiree'::text, 'annulee'::text]));
 alter table public."evaluations" add constraint "evaluations_pkey" PRIMARY KEY (id);
 alter table public."evaluations" add constraint "evaluations_unique" UNIQUE (sous_commande_id, auteur_type, cible_type);
 alter table public."evaluations" add constraint "evaluations_auteur_ck" CHECK (auteur_type = 'client'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_plateforme'::text AND auteur_user_id IS NOT NULL AND auteur_compte_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'boutique'::text AND auteur_compte_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_livreur_boutique_id IS NULL OR auteur_type = 'livreur_boutique'::text AND auteur_livreur_boutique_id IS NOT NULL AND auteur_user_id IS NULL AND auteur_compte_id IS NULL);
@@ -717,6 +751,7 @@ alter table public."ajustements_commissions" add constraint "ajustements_commiss
 alter table public."ajustements_commissions" add constraint "ajustements_commissions_remboursement_id_fkey" FOREIGN KEY (remboursement_id) REFERENCES remboursements(id) ON DELETE RESTRICT;
 alter table public."boutiques" add constraint "boutiques_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id);
 alter table public."boutiques" add constraint "boutiques_plan_code_fkey" FOREIGN KEY (plan_code) REFERENCES plans_boutiques(code);
+alter table public."boutique_bannieres" add constraint "boutique_bannieres_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE CASCADE;
 alter table public."commande_evenements" add constraint "commande_evenements_acteur_user_id_fkey" FOREIGN KEY (acteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."commande_evenements" add constraint "commande_evenements_commande_id_fkey" FOREIGN KEY (commande_id) REFERENCES commandes(id) ON DELETE RESTRICT;
 alter table public."commandes" add constraint "commandes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
@@ -727,6 +762,7 @@ alter table public."commissions" add constraint "commissions_releve_id_fkey" FOR
 alter table public."commissions" add constraint "commissions_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
 alter table public."comptes" add constraint "comptes_auth_user_id_fkey" FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."comptes" add constraint "comptes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."demandes_acces" add constraint "demandes_acces_compte_id_fkey" FOREIGN KEY (compte_id) REFERENCES comptes(id) ON DELETE CASCADE;
 alter table public."evaluations" add constraint "evaluations_auteur_compte_id_fkey" FOREIGN KEY (auteur_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
 alter table public."evaluations" add constraint "evaluations_auteur_livreur_boutique_id_fkey" FOREIGN KEY (auteur_livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE SET NULL;
 alter table public."evaluations" add constraint "evaluations_auteur_user_id_fkey" FOREIGN KEY (auteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
@@ -781,6 +817,7 @@ CREATE INDEX adresses_clients_user_idx ON public.adresses_clients USING btree (u
 CREATE INDEX ajustements_commissions_commission_idx ON public.ajustements_commissions USING btree (commission_id, created_at);
 CREATE INDEX boutiques_organisation_idx ON public.boutiques USING btree (organisation_id);
 CREATE INDEX boutiques_statut_idx ON public.boutiques USING btree (statut);
+CREATE INDEX boutique_bannieres_boutique_idx ON public.boutique_bannieres USING btree (boutique_id, ordre);
 CREATE INDEX commande_evenements_commande_idx ON public.commande_evenements USING btree (commande_id, created_at DESC);
 CREATE INDEX commandes_boutique_idx ON public.commandes USING btree (boutique_id, created_at DESC);
 CREATE INDEX commandes_created_idx ON public.commandes USING btree (created_at DESC);
@@ -792,6 +829,9 @@ CREATE INDEX commissions_releve_idx ON public.commissions USING btree (releve_id
 CREATE INDEX commissions_store_status_idx ON public.commissions USING btree (boutique_id, statut, created_at DESC);
 CREATE UNIQUE INDEX comptes_auth_user_id_uidx ON public.comptes USING btree (auth_user_id) WHERE (auth_user_id IS NOT NULL);
 CREATE INDEX comptes_boutique_idx ON public.comptes USING btree (boutique_id);
+CREATE INDEX demandes_acces_compte_idx ON public.demandes_acces USING btree (compte_id, statut);
+CREATE INDEX demandes_acces_statut_idx ON public.demandes_acces USING btree (statut, created_at DESC);
+CREATE UNIQUE INDEX demandes_acces_unique_attente ON public.demandes_acces USING btree (compte_id, permission) WHERE (statut = 'en_attente'::text);
 CREATE INDEX evaluations_boutique_idx ON public.evaluations USING btree (cible_boutique_id, created_at DESC) WHERE (cible_type = 'boutique'::text);
 CREATE INDEX evaluations_client_idx ON public.evaluations USING btree (cible_client_user_id) WHERE (cible_type = 'client'::text);
 CREATE INDEX evaluations_livreur_b_idx ON public.evaluations USING btree (cible_livreur_boutique_id) WHERE (cible_type = 'livreur_boutique'::text);
@@ -1450,7 +1490,68 @@ begin
   end if;
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.supprimer_boutique_vide(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_b record;
+  v_org uuid;
+  v_nb_comptes int;
+begin
+  select id, slug, nom_public, organisation_id, est_boutique_proprietaire into v_b from boutiques where id = p_id for update;
+  if not found then raise exception 'boutique_introuvable'; end if;
+  if v_b.est_boutique_proprietaire then raise exception 'boutique_principale'; end if;
+  if exists (select 1 from sous_commandes where boutique_id = p_id)
+     or exists (select 1 from commandes where boutique_id = p_id)
+     or exists (select 1 from commissions where boutique_id = p_id)
+     or exists (select 1 from releves_commission where boutique_id = p_id)
+     or exists (select 1 from reglements_commissions where boutique_id = p_id)
+     or exists (select 1 from evaluations where cible_boutique_id = p_id)
+  then raise exception 'a_historique'; end if;
+
+  delete from offres_boutique where boutique_id = p_id;
+  -- Produits propres à cette boutique et plus vendus nulle part ailleurs.
+  delete from produits p where (p.cree_par_boutique_id = p_id or p.boutique_proprietaire_id = p_id)
+    and not exists (select 1 from offres_boutique o where o.produit_id = p.id);
+  update produits set cree_par_boutique_id = null where cree_par_boutique_id = p_id;
+  update produits set boutique_proprietaire_id = null where boutique_proprietaire_id = p_id;
+
+  update comptes set actif = false, boutique_id = null where boutique_id = p_id;
+  get diagnostics v_nb_comptes = row_count;
+  delete from livreurs_boutique where boutique_id = p_id;
+  delete from abonnements_boutiques where boutique_id = p_id;
+  delete from boutiques where id = p_id;  -- les bannières partent avec elle (cascade)
+
+  -- L'organisation créée avec la boutique est supprimée si rien d'autre ne s'y rattache.
+  v_org := v_b.organisation_id;
+  begin
+    if v_org is not null and not exists (select 1 from boutiques where organisation_id = v_org) then
+      delete from organisations where id = v_org;
+    end if;
+  exception when foreign_key_violation then null;
+  end;
+  return jsonb_build_object('slug', v_b.slug, 'nom_public', v_b.nom_public, 'comptes_desactives', v_nb_comptes);
+end $function$;
+
 -- Vues
+create or replace view public."boutiques_compteurs" with (security_invoker=true) as
+ SELECT id AS boutique_id,
+    (( SELECT count(*) AS count
+           FROM offres_boutique o
+          WHERE o.boutique_id = b.id AND o.statut = 'active'::text))::integer AS nb_produits,
+    (( SELECT count(*) AS count
+           FROM comptes c
+          WHERE c.boutique_id = b.id AND c.actif))::integer AS nb_vendeurs,
+    (( SELECT count(*) AS count
+           FROM sous_commandes s
+          WHERE s.boutique_id = b.id))::integer AS nb_commandes,
+    (( SELECT count(*) AS count
+           FROM boutique_bannieres x
+          WHERE x.boutique_id = b.id))::integer AS nb_bannieres
+   FROM boutiques b;
+
 create or replace view public."commissions_eligibles" with (security_invoker=true) as
  SELECT c.id AS commission_id,
     c.boutique_id,
@@ -1524,6 +1625,7 @@ alter table public."abonnements_boutiques" enable row level security;
 alter table public."acces" enable row level security;
 alter table public."adresses_clients" enable row level security;
 alter table public."ajustements_commissions" enable row level security;
+alter table public."boutique_bannieres" enable row level security;
 alter table public."boutiques" enable row level security;
 alter table public."commande_evenements" enable row level security;
 alter table public."commandes" enable row level security;
@@ -1531,6 +1633,7 @@ alter table public."commandes_principales" enable row level security;
 alter table public."commissions" enable row level security;
 alter table public."comptes" enable row level security;
 alter table public."contenu_site" enable row level security;
+alter table public."demandes_acces" enable row level security;
 alter table public."evaluations" enable row level security;
 alter table public."journal" enable row level security;
 alter table public."livreurs" enable row level security;

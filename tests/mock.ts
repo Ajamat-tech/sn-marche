@@ -58,6 +58,8 @@ const offres = (produits: any[]) => produits.map((p) => ({
 const initial = (produits: any[] = []) => ({
   organisations: [organisation()],
   boutiques: [boutique()],
+  boutiques_compteurs: [],
+  boutique_bannieres: [],
   plans_boutiques: [
     { code: "starter", nom: "Starter", commission_pct: 3, prix_mensuel_xof: 0 },
     { code: "business", nom: "Business", commission_pct: 2.5, prix_mensuel_xof: 5000 },
@@ -360,7 +362,7 @@ const rpcAnnulerSousCommande = (id: string) => {
   };
 };
 
-export const createClient = () => ({
+export const createClient = () => (globalThis as any).__fakeDb ?? ({
   from: (t: string) => new Q(t),
   storage: {
     from: (bucket: string) => ({

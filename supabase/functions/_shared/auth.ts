@@ -111,9 +111,10 @@ export async function signActeur(a: Acteur, ttlSeconds = 12 * 3600): Promise<str
 /**
  * Retourne l'acteur du jeton s'il est valide, autorisé et que son compte est toujours actif
  * (un compte désactivé perd l'accès immédiatement, sans attendre l'expiration du jeton).
+ * `opts.equipe` : la fonction relève de l'espace admin et accepte les membres d'équipe même si elle admet aussi « staff ».
  */
 // deno-lint-ignore no-explicit-any
-export async function verifyActeur(req: Request, allowed: Profil[], db: any): Promise<Acteur | null> {
+export async function verifyActeur(req: Request, allowed: Profil[], db: any, opts?: { equipe?: boolean }): Promise<Acteur | null> {
   const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "");
   if (!m) return null;
   const [payload, sig] = m[1].split(".");
@@ -132,7 +133,10 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any): Pr
     }
     const { data } = await db.from("comptes").select("*").eq("id", d.sub);
     const c = data?.[0];
-    return c && c.actif && c.role === d.role ? { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null } : null;
+    if (!(c && c.actif && c.role === d.role)) return null;
+    // Un membre d'équipe (rôle autre que propriétaire) n'agit que dans l'espace admin : jamais dans l'espace vendeur.
+    if (c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire" && !opts?.equipe && allowed.includes("staff")) return null;
+    return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
   } catch {
     return null;
   }
