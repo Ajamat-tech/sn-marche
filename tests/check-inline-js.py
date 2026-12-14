@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-FICHIERS = ["index.html", "vendeur.html", "admin.html", "suivi.html", "offline.html"]
+FICHIERS = ["index.html", "vendeur.html", "admin.html", "livreur.html", "suivi.html", "offline.html"]
 MOTIF = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S | re.I)
 TYPES_JS = ("", "text/javascript", "application/javascript", "module")
 

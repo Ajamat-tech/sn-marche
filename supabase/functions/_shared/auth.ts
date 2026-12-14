@@ -93,8 +93,8 @@ export async function pinMatches(pin: string, role: Role, db?: any): Promise<boo
 const hmacKey = (usages: KeyUsage[]) =>
   crypto.subtle.importKey("raw", enc.encode(env("TOKEN_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, usages);
 
-/** Profils actifs : admin (tout) et staff (commandes + stock). partner et livreur sont réservés pour la suite. */
-export type Profil = "staff" | "admin";
+/** Profils actifs : admin (tout), staff (commandes + stock) et livreur (missions assignées). */
+export type Profil = "staff" | "admin" | "livreur";
 export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null };
 
 /** Compte principal (PIN en secret d'environnement) et PIN partagé hérité (tant qu'aucun compte staff n'existe). */

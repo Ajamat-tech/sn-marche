@@ -362,6 +362,7 @@ create table public."missions_logistiques" (
     "numero_mission" integer default 1 not null,
     "type_prestataire" text not null,
     "livreur_plateforme_id" uuid,
+    "livreur_compte_id" uuid,
     "livreur_boutique_id" uuid,
     "statut" text default 'a_affecter'::text not null,
     "frais_livraison_xof" integer default 0 not null,
@@ -835,6 +836,7 @@ alter table public."missions_livraison" add constraint "missions_livraison_comma
 alter table public."missions_livraison" add constraint "missions_livraison_livreur_id_fkey" FOREIGN KEY (livreur_id) REFERENCES livreurs(user_id) ON DELETE SET NULL;
 alter table public."missions_logistiques" add constraint "missions_logistiques_livreur_boutique_id_fkey" FOREIGN KEY (livreur_boutique_id) REFERENCES livreurs_boutique(id) ON DELETE SET NULL;
 alter table public."missions_logistiques" add constraint "missions_logistiques_livreur_plateforme_id_fkey" FOREIGN KEY (livreur_plateforme_id) REFERENCES livreurs(user_id) ON DELETE SET NULL;
+alter table public."missions_logistiques" add constraint "missions_logistiques_livreur_compte_id_fkey" FOREIGN KEY (livreur_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
 alter table public."missions_logistiques" add constraint "missions_logistiques_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
 alter table public."offres_boutique" add constraint "offres_boutique_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."offres_boutique" add constraint "offres_boutique_produit_id_fkey" FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE RESTRICT;
@@ -899,6 +901,7 @@ CREATE INDEX login_attempts_ip_idx ON public.login_attempts USING btree (ip, cre
 CREATE INDEX missions_livraison_commande_idx ON public.missions_livraison USING btree (commande_id, created_at DESC);
 CREATE INDEX missions_livraison_livreur_statut_idx ON public.missions_livraison USING btree (livreur_id, statut, created_at DESC);
 CREATE INDEX missions_logistiques_platform_courier_idx ON public.missions_logistiques USING btree (livreur_plateforme_id, statut);
+CREATE INDEX missions_logistiques_compte_statut_idx ON public.missions_logistiques USING btree (livreur_compte_id, statut, created_at DESC);
 CREATE INDEX missions_logistiques_status_date_idx ON public.missions_logistiques USING btree (statut, created_at DESC);
 CREATE INDEX missions_logistiques_store_courier_idx ON public.missions_logistiques USING btree (livreur_boutique_id, statut);
 CREATE INDEX offres_boutique_boutique_statut_idx ON public.offres_boutique USING btree (boutique_id, statut);

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#4A1700" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Espace livreur - SN MARKET</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;family=Playfair+Display:wght@700&amp;display=swap" />
+  <link rel="icon" href="images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root { --orange:#FF7800; --orange-d:#E65600; --ink:#4A1700; --cream:#FDF2D4; --paper:#FFF7E8; --white:#fff; --muted:#7a7066; --line:#e8e0d2; --green:#1f9d55; --red:#d64545; --blue:#2f6fdb; --shadow:0 10px 30px rgba(74,23,0,.09); }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+    button, input { font:inherit; }
+    button { cursor:pointer; }
+    a { color:var(--orange-d); font-weight:600; text-decoration:none; }
+    .hidden { display:none !important; }
+    i.fa-solid, i.fa-regular, i.fa-brands { pointer-events:none; }
+    button > i, a > i, h1 > i, h2 > i { margin-right:.4em; }
+
+    .login { min-height:100svh; display:flex; align-items:center; justify-content:center; padding:22px 16px calc(22px + env(safe-area-inset-bottom)); background:radial-gradient(circle at 50% 0%, #fff6df 0%, var(--cream) 48%, #f5e5bd 100%); }
+    .login-card { width:100%; max-width:390px; background:var(--white); border:1px solid rgba(74,23,0,.08); border-radius:22px; padding:30px 24px; box-shadow:var(--shadow); text-align:center; }
+    .login-card img { width:70px; height:70px; object-fit:contain; }
+    .login-card h1 { font-family:"Playfair Display",serif; font-size:1.55rem; margin:10px 0 2px; }
+    .login-card .brand { color:var(--orange); font-size:.9rem; font-weight:800; letter-spacing:.12em; margin:0; }
+    .login-card p { color:var(--muted); font-size:.9rem; line-height:1.55; margin:12px 0 20px; }
+    .field { text-align:left; margin-bottom:12px; }
+    .field label { display:block; font-size:.78rem; font-weight:700; margin-bottom:6px; color:#624433; }
+    .field input { width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px; font-size:1rem; background:var(--paper); color:var(--ink); }
+    .field input:focus { outline:3px solid rgba(255,120,0,.2); border-color:var(--orange); background:#fff; }
+    #loginMsg { min-height:1.4em; color:var(--red); font-size:.85rem; margin:2px 0 8px; text-align:left; }
+    .btn { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:12px; padding:12px 15px; font-weight:700; min-height:46px; }
+    .btn-primary { background:var(--orange); border-color:var(--orange); color:#fff; }
+    .btn-primary:hover { background:var(--orange-d); }
+    .btn-dark { background:var(--ink); border-color:var(--ink); color:#fff; }
+    .btn-danger { color:var(--red); border-color:#f0caca; background:#fff8f8; }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .login-card .btn { width:100%; }
+    .login-note { font-size:.75rem; color:var(--muted); margin:16px 0 0; }
+
+    header { position:sticky; top:0; z-index:20; background:var(--ink); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 4px 18px rgba(74,23,0,.2); }
+    .head-brand { display:flex; align-items:center; gap:10px; min-width:0; }
+    .head-brand img { width:38px; height:38px; object-fit:contain; background:#fff; border-radius:10px; padding:3px; flex:none; }
+    .head-brand b { display:block; font-size:.95rem; line-height:1.15; }
+    .head-brand span { display:block; font-size:.72rem; opacity:.72; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    header button { background:rgba(255,255,255,.13); color:#fff; border:0; border-radius:10px; padding:9px 11px; font-size:.8rem; }
+
+    main { max-width:720px; margin:0 auto; padding:14px 14px calc(24px + env(safe-area-inset-bottom)); }
+    .hello { background:linear-gradient(135deg,#fff7e8 0%,#ffe9bf 100%); border:1px solid #f0dba8; border-radius:18px; padding:18px; box-shadow:var(--shadow); }
+    .hello-top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+    .hello h1 { font-family:"Playfair Display",serif; font-size:1.45rem; margin:0 0 3px; }
+    .hello p { margin:0; color:#6e5541; font-size:.86rem; line-height:1.5; }
+    .level { flex:none; background:var(--ink); color:#fff; border-radius:999px; padding:6px 10px; font-size:.7rem; font-weight:700; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+    .stat { background:rgba(255,255,255,.7); border:1px solid rgba(74,23,0,.08); border-radius:12px; padding:9px 8px; text-align:center; }
+    .stat b { display:block; font-size:1.3rem; color:var(--orange-d); line-height:1.1; }
+    .stat span { font-size:.68rem; color:#6e5541; }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 10px; }
+    .toolbar h2 { font-size:1rem; margin:0; }
+    .toolbar button { background:#fff; border:1px solid var(--line); border-radius:10px; padding:9px 11px; color:var(--ink); }
+    .filters { display:flex; gap:7px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+    .filters::-webkit-scrollbar { display:none; }
+    .filters button { border:1px solid var(--line); background:#fff; color:var(--ink); padding:9px 13px; border-radius:999px; white-space:nowrap; font-size:.82rem; font-weight:600; }
+    .filters button.sel { background:var(--ink); border-color:var(--ink); color:#fff; }
+    #liste { margin-top:12px; }
+    .mission { background:var(--white); border:1px solid var(--line); border-left:5px solid var(--orange); border-radius:16px; padding:15px; margin-bottom:13px; box-shadow:0 5px 18px rgba(74,23,0,.05); }
+    .mission.proposee { border-left-color:var(--orange); }
+    .mission.acceptee, .mission.en_route { border-left-color:var(--blue); }
+    .mission.retrait_effectue { border-left-color:#b07a00; }
+    .mission.livree { border-left-color:var(--green); opacity:.9; }
+    .mission.echec, .mission.annulee { border-left-color:#aaa; opacity:.8; }
+    .m-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .m-ref { font-weight:800; font-size:1rem; }
+    .m-date { color:var(--muted); font-size:.78rem; margin-top:3px; }
+    .pill { border-radius:999px; background:var(--orange); color:#fff; padding:4px 9px; font-size:.7rem; font-weight:800; white-space:nowrap; }
+    .pill.blue { background:var(--blue); } .pill.green { background:var(--green); } .pill.grey { background:#999; } .pill.amber { background:#b07a00; }
+    .m-client { margin:12px 0 8px; font-size:.9rem; line-height:1.55; }
+    .m-client div { margin:3px 0; }
+    .m-address { background:var(--paper); border-radius:10px; padding:9px 11px; margin:9px 0; font-size:.86rem; line-height:1.5; }
+    .m-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:9px 0; }
+    .m-box { background:#faf6ee; border-radius:10px; padding:8px 10px; font-size:.78rem; color:var(--muted); }
+    .m-box b { display:block; color:var(--ink); font-size:.92rem; margin-top:2px; }
+    .m-articles { font-size:.8rem; color:var(--muted); margin:6px 0; line-height:1.5; }
+    .notice { border-radius:10px; padding:9px 11px; font-size:.8rem; line-height:1.45; margin:9px 0; background:#fff6dc; border:1px solid #f0d28c; color:#704d00; }
+    .notice.red { background:#fff1f0; border-color:#f2c4c0; color:#8e2424; }
+    .m-actions { display:grid; gap:8px; margin-top:12px; }
+    .m-actions .btn { width:100%; }
+    .m-actions .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .empty { background:#fff; border:1px dashed var(--line); border-radius:16px; padding:32px 18px; text-align:center; color:var(--muted); font-size:.9rem; line-height:1.6; }
+    .empty i { display:block; font-size:1.5rem; color:var(--orange); margin-bottom:9px; }
+    #toast { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:calc(100% - 32px); background:var(--ink); color:#fff; border-radius:12px; padding:11px 16px; font-size:.86rem; z-index:50; box-shadow:var(--shadow); }
+    #toast.err { background:#9b1c1c; }
+    footer { text-align:center; font-size:.72rem; color:var(--muted); padding:18px 0 4px; }
+    @media (min-width:620px) { .m-actions { grid-template-columns:repeat(2,minmax(0,1fr)); } .m-actions .row2 { grid-column:1/-1; } }
+  </style>
+</head>
+<body>
+  <section id="login" class="login">
+    <form class="login-card" id="loginForm">
+      <img src="logo.webp" alt="SN MARKET" />
+      <h1>Espace livreur</h1>
+      <p class="brand">SN MARKET</p>
+      <p>Connectez-vous avec l'identifiant et le PIN remis par l'équipe SN MARKET.</p>
+      <div class="field">
+        <label for="loginId">Identifiant</label>
+        <input id="loginId" type="text" autocapitalize="none" autocomplete="username" maxlength="30" required placeholder="Ex. moussa.diop" />
+      </div>
+      <div class="field">
+        <label for="pin">Code PIN</label>
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" required placeholder="4 à 8 chiffres" />
+      </div>
+      <div id="loginMsg" role="alert"></div>
+      <button class="btn btn-primary" type="submit" id="loginBtn"><i class="fa-solid fa-lock"></i> Se connecter</button>
+      <p class="login-note">Un problème d'accès ? Contactez l'administration SN MARKET.</p>
+    </form>
+  </section>
+
+  <div id="app" class="hidden">
+    <header>
+      <div class="head-brand">
+        <img src="logo.webp" alt="" />
+        <div><b>Espace livreur</b><span id="enteteNom">SN MARKET</span></div>
+      </div>
+      <button type="button" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Quitter</button>
+    </header>
+    <main>
+      <section class="hello">
+        <div class="hello-top">
+          <div><h1 id="bonjour">Bonjour</h1><p id="profilTexte">Chargement du profil...</p></div>
+          <span class="level" id="niveau">Niveau 1</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="statAccept">0</b><span>À accepter</span></div>
+          <div class="stat"><b id="statCours">0</b><span>En cours</span></div>
+          <div class="stat"><b id="statLivr">0</b><span>Livrées</span></div>
+        </div>
+      </section>
+      <div class="toolbar">
+        <h2><i class="fa-solid fa-route"></i> Mes courses</h2>
+        <button type="button" id="refreshBtn" aria-label="Actualiser les courses"><i class="fa-solid fa-rotate"></i> Actualiser</button>
+      </div>
+      <div class="filters" id="filtres">
+        <button type="button" data-f="actives" class="sel">À faire et en cours</button>
+        <button type="button" data-f="a_prendre">À accepter</button>
+        <button type="button" data-f="terminees">Terminées</button>
+      </div>
+      <div id="liste"><div class="empty"><i class="fa-solid fa-spinner fa-spin"></i>Chargement des courses...</div></div>
+      <footer>SN MARKET, une plateforme éditée par Ajamat Tech.</footer>
+    </main>
+  </div>
+
+  <div id="toast" class="hidden" role="status"></div>
+
+  <script src="config.js"></script>
+  <script>
+    const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+    const store = {
+      get(k, d = null) { try { const v = sessionStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+      set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+      del(k) { try { sessionStorage.removeItem(k); } catch {} }
+    };
+    const STATUTS = {
+      proposee: ["À accepter", ""], acceptee: ["Acceptée", "blue"], retrait_effectue: ["Colis récupéré", "amber"],
+      en_route: ["En route", "blue"], livree: ["Livrée", "green"], echec: ["Échec", "grey"], annulee: ["Annulée", "grey"]
+    };
+    const PAIEMENTS = { wave:"Wave", orange_money:"Orange Money", free_money:"Free Money", carte:"Carte", virement:"Virement", especes_livraison:"Espèces à la livraison", autre:"Autre" };
+    let token = null, profil = null, missions = [], stats = { a_accepter:0, en_cours:0, livrees:0 }, filtre = "actives", busy = false, timer = null, toastTimer = null;
+
+    function toast(msg, erreur = false) {
+      const t = $("toast"); t.textContent = msg; t.className = erreur ? "err" : ""; t.classList.remove("hidden");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+    async function api(path, method = "GET", body) {
+      const r = await fetch(`${API_URL}/${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: "no-store"
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401 && token) { deconnecter("Votre session a expiré. Reconnectez-vous."); throw new Error("session"); }
+      if (!r.ok) {
+        const e = new Error(data.error || "Erreur serveur");
+        e.status = r.status;
+        e.code = data.code;
+        throw e;
+      }
+      return data;
+    }
+    function dateCourse(m) {
+      const jour = m.date_livraison ? new Date(`${m.date_livraison}T12:00:00`).toLocaleDateString("fr-FR", { weekday:"short", day:"numeric", month:"short" }) : "";
+      const heure = String(m.heure_livraison || "");
+      return [jour ? `Livraison ${jour}` : "Livraison à planifier", heure ? (heure === "dès que possible" ? heure : `à ${heure}`) : ""].filter(Boolean).join(" ");
+    }
+    function deconnecter(message = "") {
+      token = null; store.del("livreurtoken"); clearInterval(timer);
+      $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("pin").value = "";
+      $("loginMsg").textContent = message;
+    }
+    function ouvrir() {
+      $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+      $("enteteNom").textContent = store.get("livreurnom", "") || "SN MARKET";
+      chargerMissions();
+      clearInterval(timer);
+      timer = setInterval(() => { if (document.visibilityState === "visible" && token) chargerMissions(true); }, 30000);
+    }
+    async function connecter(e) {
+      e.preventDefault();
+      const login = $("loginId").value.trim().toLowerCase(), pin = $("pin").value.trim();
+      const msg = $("loginMsg");
+      if (!/^[a-z0-9._-]{3,30}$/.test(login)) { msg.textContent = "Identifiant invalide."; return; }
+      if (!/^\d{4,8}$/.test(pin)) { msg.textContent = "Le PIN contient de 4 à 8 chiffres."; return; }
+      if (!API_URL) { msg.textContent = "Le service n'est pas configuré."; return; }
+      const b = $("loginBtn"); b.disabled = true; msg.textContent = "";
+      try {
+        const d = await api("livreur-login", "POST", { login, pin });
+        token = d.token; store.set("livreurtoken", token); store.set("livreurnom", d.nom || "");
+        $("loginId").value = ""; $("pin").value = ""; ouvrir();
+      } catch (err) {
+        $("pin").value = "";
+        msg.textContent = err.status === 429 ? "Trop d'essais. Réessayez dans quelques minutes." : (err.message || "Connexion impossible. Vérifiez internet.");
+      } finally { b.disabled = false; }
+    }
+    async function chargerMissions(silencieux = false) {
+      try {
+        const d = await api("livreur-missions");
+        profil = d.profil; missions = d.missions || []; stats = d.stats || stats;
+        render();
+      } catch (err) {
+        if (err.message === "session") return;
+        if (err.status === 403) { deconnecter(err.message || "Compte livreur inactif."); return; }
+        if (!silencieux) { $("liste").innerHTML = '<div class="empty"><i class="fa-solid fa-triangle-exclamation"></i>Impossible de charger les courses. Vérifiez votre connexion puis actualisez.</div>'; toast(err.message || "Chargement impossible", true); }
+      }
+    }
+    function estTerminee(m) { return ["livree", "echec", "annulee"].includes(m.statut); }
+    function render() {
+      if (!profil) return;
+      $("bonjour").textContent = `Bonjour ${profil.nom.split(" ")[0]}`;
+      $("profilTexte").textContent = [profil.niveau_libelle, profil.zone ? `Zone ${profil.zone}` : "", `Plafond colis ${fcfa(profil.plafond_xof)}`].filter(Boolean).join(" · ");
+      $("niveau").textContent = profil.niveau_libelle.split(":")[0];
+      $("enteteNom").textContent = profil.nom;
+      store.set("livreurnom", profil.nom);
+      $("statAccept").textContent = stats.a_accepter || 0;
+      $("statCours").textContent = stats.en_cours || 0;
+      $("statLivr").textContent = stats.livrees || 0;
+      $("filtres").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.f === filtre));
+      let liste = missions.filter(m => filtre === "terminees" ? estTerminee(m) : filtre === "a_prendre" ? m.statut === "proposee" : !estTerminee(m));
+      if (filtre === "terminees") liste = [...liste].sort((a, b) => String(b.livree_le || b.cree_le || "").localeCompare(String(a.livree_le || a.cree_le || "")));
+      else liste = [...liste].sort((a, b) => (a.statut === "proposee" ? 0 : 1) - (b.statut === "proposee" ? 0 : 1) || String(a.date_livraison || "").localeCompare(String(b.date_livraison || "")));
+      $("liste").innerHTML = liste.length ? liste.map(carteMission).join("") : '<div class="empty"><i class="fa-solid fa-route"></i>Aucune course dans cette catégorie pour le moment.</div>';
+    }
+    function carteMission(m) {
+      const [lib, couleur] = STATUTS[m.statut] || [m.statut, "grey"];
+      const tel = String(m.client.telephone || "").replace(/[^\d+]/g, "");
+      const wa = tel.replace(/^\+/, "").replace(/^(7\d{8})$/, "221$1");
+      const maps = m.latitude != null && m.longitude != null ? `https://www.google.com/maps?q=${encodeURIComponent(m.latitude)},${encodeURIComponent(m.longitude)}` : "";
+      const paiement = m.paiement
+        ? `${esc(PAIEMENTS[m.paiement.mode] || m.paiement.mode_libelle || "Paiement")}${m.paiement.mode === "especes_livraison" ? " · à encaisser" : m.paiement.statut === "confirme" ? " · payé" : " · à vérifier"}`
+        : "Non renseigné";
+      const articles = (m.lignes || []).map(x => `${x.nom} x ${x.quantite}`).join(", ");
+      let actions = "";
+      if (m.statut === "proposee") actions += '<button class="btn btn-primary" type="button" data-ma="accepter" data-id="' + esc(m.id) + '"><i class="fa-solid fa-check"></i> Accepter la course</button>';
+      if (m.statut === "acceptee") actions += '<button class="btn btn-primary" type="button" data-ma="recuperer" data-id="' + esc(m.id) + '"><i class="fa-solid fa-box-open"></i> J\'ai récupéré le colis</button>';
+      if (m.statut === "retrait_effectue") actions += '<button class="btn" type="button" data-ma="en_route" data-id="' + esc(m.id) + '"><i class="fa-solid fa-route"></i> Je suis en route</button>';
+      if (["retrait_effectue", "en_route"].includes(m.statut) && m.peut_livrer) actions += '<button class="btn btn-primary" type="button" data-ma="livrer" data-id="' + esc(m.id) + '"><i class="fa-solid fa-circle-check"></i> Marquer livrée</button>';
+      if (!estTerminee(m)) actions += '<button class="btn btn-danger" type="button" data-ma="echec" data-id="' + esc(m.id) + '"><i class="fa-solid fa-triangle-exclamation"></i> Signaler un problème</button>';
+      const paiementBloque = !estTerminee(m) && m.paiement_non_confirme && ["retrait_effectue", "en_route"].includes(m.statut)
+        ? '<div class="notice red"><i class="fa-solid fa-lock"></i> La livraison sera débloquée après confirmation du paiement par SN MARKET.</div>' : "";
+      const termineeTexte = m.statut === "livree" && m.livree_le ? `<div class="m-date">Livrée le ${esc(new Date(m.livree_le).toLocaleString("fr-FR", { dateStyle:"short", timeStyle:"short" }))}</div>` : "";
+      const motif = m.motif_echec ? `<div class="notice"><i class="fa-solid fa-circle-info"></i> Motif : ${esc(m.motif_echec)}</div>` : "";
+      return `<article class="mission ${esc(m.statut)}">
+        <div class="m-top"><div><div class="m-ref">${esc(m.reference)}</div><div class="m-date">${esc(dateCourse(m))}</div>${termineeTexte}</div><span class="pill ${couleur}">${esc(lib)}</span></div>
+        <div class="m-client">
+          <div><i class="fa-solid fa-user"></i> <b>${esc(m.client.nom)}</b></div>
+          <div><i class="fa-solid fa-phone"></i> ${esc(m.client.telephone)} ${tel ? `<a href="tel:${esc(tel)}">Appeler</a>` : ""} ${wa ? `<a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>
+          <div><i class="fa-solid fa-store"></i> Retrait : <b>${esc(m.boutique?.nom || "Boutique SN MARKET")}</b>${m.boutique?.quartier ? ` · ${esc(m.boutique.quartier)}` : ""}</div>
+        </div>
+        <div class="m-address"><i class="fa-solid fa-location-dot"></i> ${esc(m.adresse)}${m.ville ? `, ${esc(m.ville)}` : ""} ${maps ? `<a href="${maps}" target="_blank" rel="noopener">Ouvrir la carte</a>` : ""}${m.instructions ? `<br><i class="fa-solid fa-note-sticky"></i> ${esc(m.instructions)}` : ""}</div>
+        <div class="m-grid">
+          <div class="m-box">Montant à traiter<b>${fcfa(m.total_a_payer_xof)}</b></div>
+          <div class="m-box">Paiement<b>${paiement}</b></div>
+        </div>
+        <div class="m-articles"><i class="fa-solid fa-basket-shopping"></i> ${esc(m.nb_articles)} article(s)${articles ? ` : ${esc(articles)}` : ""}</div>
+        ${paiementBloque}${motif}
+        ${actions ? `<div class="m-actions">${actions}</div>` : ""}
+      </article>`;
+    }
+    async function agir(m, action) {
+      if (busy || !m) return;
+      let motif = "";
+      if (action === "echec") {
+        motif = prompt("Que s'est-il passé ? (obligatoire)", "");
+        if (motif === null) return;
+        if (motif.trim().length < 3) return toast("Indiquez un motif.", true);
+        motif = motif.trim();
+      }
+      if (action === "livrer" && !confirm("Confirmer que le colis a été remis au client ?")) return;
+      busy = true;
+      const boutons = $("liste").querySelectorAll("button[data-ma]"); boutons.forEach(b => b.disabled = true);
+      try {
+        await api("livreur-missions", "POST", { id: m.id, action, motif });
+        toast(action === "accepter" ? "Course acceptée" : action === "recuperer" ? "Colis marqué comme récupéré" : action === "livrer" ? "Course terminée" : "Mise à jour enregistrée");
+        await chargerMissions(true);
+      } catch (e) {
+        if (e.message !== "session") toast(e.message || "Action impossible", true);
+        boutons.forEach(b => b.disabled = false);
+      } finally { busy = false; }
+    }
+    $("loginForm").addEventListener("submit", connecter);
+    $("logoutBtn").addEventListener("click", () => { if (confirm("Quitter l'espace livreur ?")) deconnecter(); });
+    $("refreshBtn").addEventListener("click", () => chargerMissions());
+    $("filtres").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (b) { filtre = b.dataset.f; render(); } });
+    $("liste").addEventListener("click", e => {
+      const b = e.target.closest("button[data-ma]"); if (!b) return;
+      const m = missions.find(x => x.id === b.dataset.id); if (m) agir(m, b.dataset.ma);
+    });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && token) chargerMissions(true); });
+    document.addEventListener("DOMContentLoaded", () => {
+      const t = store.get("livreurtoken");
+      if (t && API_URL) { token = t; ouvrir(); }
+    });
+  </script>
+</body>
+</html>

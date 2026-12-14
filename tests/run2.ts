@@ -70,6 +70,8 @@ r = await call("admin-comptes", "POST", { action: "creer", login: "awa", nom: "A
 r = await call("vendeur-commandes", "GET", undefined, V); ck("ancien jeton PIN partagé révoqué dès qu'un compte existe", r.s === 401);
 r = await call("vendeur-login", "POST", { pin: "4321" }); ck("PIN partagé refusé : identifiant requis", r.s === 400 && r.b.code === "identifiant_requis");
 r = await call("vendeur-login", "POST", { login: "awa", pin: "4321" }); ck("mauvais PIN refusé", r.s === 401);
+r = await call("vendeur-login", "POST", { login: "inconnu", pin: "4321" }, undefined, "9.9.9.1"); ck("vendeur : identifiant inconnu refusé", r.s === 401);
+r = await call("admin-login", "POST", { login: "inconnu", pin: "654321" }, undefined, "9.9.9.2"); ck("admin : identifiant inconnu refusé", r.s === 401);
 r = await call("vendeur-login", "POST", { login: "awa", pin: "7777" }); ck("connexion compte staff", r.s === 200 && r.b.role === "staff" && r.b.nom === "Awa");
 r = await call("admin-login", "POST", { login: "awa", pin: "7777" }); ck("staff refusé sur l'espace admin", r.s === 401);
 r = await call("admin-comptes", "GET", undefined, A); ck("liste des comptes sans empreinte", r.s === 200 && r.b.length === 1 && !("pin_hash" in r.b[0]) && !("pin_salt" in r.b[0]));
