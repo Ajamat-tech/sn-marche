@@ -113,7 +113,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `client-commandes` | client connecté | historique des 20 dernières commandes du client, sans données d’un autre client |
 | `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
-| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres du catalogue de la boutique |
+| `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres du catalogue de la boutique ; admin avec `toutes=1` : toutes les boutiques, avec leur nom |
 | `vendeur-produit`, `vendeur-image` | staff ou admin | créer/modifier/archiver ses produits privés et téléverser une photo (700 Ko maximum) |
 | `admin-produits` | admin | créer, modifier, archiver produits et packs |
 | `admin-parametres` | admin | frais, boutique ouverte/fermée, message, horaires de livraison, jours fermés |

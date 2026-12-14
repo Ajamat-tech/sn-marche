@@ -11,12 +11,21 @@ Deno.serve(async (req) => {
   if (!acteur) return json({ error: "Non autorisé" }, 401);
   if (acteur.role === "admin") { const r = await exiger(getDb(), acteur, "commandes.voir"); if (r) return r; }
 
-  const limit = Math.min(Math.max(parseInt(new URL(req.url).searchParams.get("limit") ?? "300") || 300, 1), 2000);
+  const url = new URL(req.url);
+  const toutesBoutiques = url.searchParams.get("toutes") === "1" && acteur.role === "admin";
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") ?? "300") || 300, 1), 2000);
   const db = getDb();
   const boutiqueId = acteur.boutique_id ?? await boutiqueParDefaut(db);
 
+  const nomsBoutiques = new Map<string, string>();
+  if (toutesBoutiques) {
+    const { data: bqs, error: eBq } = await db.from("boutiques").select("id,nom_public");
+    if (eBq) console.error("Lecture boutiques :", eBq.message);
+    else for (const b of bqs ?? []) nomsBoutiques.set(b.id, b.nom_public);
+  }
+
   let requete = db.from("commandes").select("*").order("created_at", { ascending: false }).limit(limit);
-  if (boutiqueId) requete = requete.eq("boutique_id", boutiqueId);
+  if (!toutesBoutiques && boutiqueId) requete = requete.eq("boutique_id", boutiqueId);
   const { data, error } = await requete;
   if (error) {
     console.error("Lecture commandes :", error.message);
@@ -30,14 +39,16 @@ Deno.serve(async (req) => {
     lat: c.lat, lng: c.lng, panier: c.panier,
     sousTotal: c.sous_total, fraisLivraison: c.frais_livraison, total: c.total, statut: c.statut, motif: c.motif_annulation ?? null,
     paiement: c.paiement_mode ? { mode: c.paiement_mode, ref: c.paiement_ref } : null,
+    boutique: nomsBoutiques.get(c.boutique_id) ?? null,
     source: "historique",
   }));
 
   const marketplace: Record<string, unknown>[] = [];
-  if (boutiqueId) {
-    const { data: scs, error: eSc } = await db.from("sous_commandes")
-      .select("id,reference,commande_principale_id,statut,total_a_payer_xof,created_at,mode_livraison,frais_livraison_xof,paiement_statut")
-      .eq("boutique_id", boutiqueId).order("created_at", { ascending: false }).limit(limit);
+  if (toutesBoutiques || boutiqueId) {
+    let scRequete = db.from("sous_commandes")
+      .select("id,reference,commande_principale_id,boutique_id,statut,total_a_payer_xof,created_at,mode_livraison,frais_livraison_xof,paiement_statut");
+    if (!toutesBoutiques && boutiqueId) scRequete = scRequete.eq("boutique_id", boutiqueId);
+    const { data: scs, error: eSc } = await scRequete.order("created_at", { ascending: false }).limit(limit);
     if (eSc) {
       console.error("Lecture sous-commandes :", eSc.message);
     } else if (scs && scs.length) {
@@ -94,6 +105,7 @@ Deno.serve(async (req) => {
             statut: p.statut, verifie_at: p.verifie_at ?? null, motif_rejet: p.motif_rejet ?? null,
           } : null,
           paiement_statut: s.paiement_statut,
+          boutique: nomsBoutiques.get(s.boutique_id) ?? null,
           source: "marketplace", commande_ref: parent.reference, mode_livraison: s.mode_livraison,
         });
       }

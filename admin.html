@@ -779,7 +779,7 @@ async function chargerTout() {
 
 /* ===== TABLEAU DE BORD ===== */
 async function chargerCommandes(silencieux) {
-  try { commandes = await api("vendeur-commandes?limit=2000"); renderDash(); renderCmd(); renderAlertes(); }
+  try { commandes = await api("vendeur-commandes?limit=2000&toutes=1"); renderDash(); renderCmd(); renderAlertes(); }
   catch (e) { if (!silencieux && e.message !== "session") toast("Impossible de charger les commandes", true); }
 }
 async function chargerAlertes() {
@@ -855,7 +855,7 @@ function carteCmd(c) {
   const maps = c.lat && c.lng ? `https://www.google.com/maps?q=${encodeURIComponent(c.lat)},${encodeURIComponent(c.lng)}` : null;
   const suiv = SUIVANT[c.statut];
   return `<article class="order ${esc(c.statut)}">
-    <div class="o-head"><div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${esc(livraisonTexteCmd(c))}</div></div>
+    <div class="o-head"><div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${esc(livraisonTexteCmd(c))}${c.boutique ? ` · ${esc(c.boutique)}` : ""}</div></div>
       <span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div>
     <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
     ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Wave déclaré (non vérifié), réf. <b>${esc(c.paiement.ref)}</b></div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré</div>`}
@@ -931,8 +931,8 @@ function csvCell(v) {
 function exporterCsv() {
   const lignes = commandesPeriode();
   if (!lignes.length) { toast("Aucune commande à exporter", true); return; }
-  const tete = ["Numéro", "Date", "Client", "Téléphone", "Adresse", "Heure souhaitée", "Statut", "Articles", "Sous-total", "Livraison", "Total", "Paiement", "Référence paiement"];
-  const corps = lignes.map(c => [c.id, new Date(c.date).toLocaleString("fr-FR"), c.nom, c.tel, c.adresse, c.heure, c.statut,
+  const tete = ["Numéro", "Date", "Boutique", "Client", "Téléphone", "Adresse", "Heure souhaitée", "Statut", "Articles", "Sous-total", "Livraison", "Total", "Paiement", "Référence paiement"];
+  const corps = lignes.map(c => [c.id, new Date(c.date).toLocaleString("fr-FR"), c.boutique || "", c.nom, c.tel, c.adresse, c.heure, c.statut,
     (c.panier || []).map(p => `${p.name} x${p.quantity}`).join(" | "), c.sousTotal, c.fraisLivraison, c.total, c.paiement ? "Wave" : "Non déclaré", c.paiement ? c.paiement.ref : ""]);
   const csv = "﻿" + [tete, ...corps].map(l => l.map(csvCell).join(";")).join("\r\n");
   const a = document.createElement("a");
