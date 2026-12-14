@@ -45,6 +45,11 @@ jobs:
           npx --yes tsx@4.23.15 produits.test.mjs
           npx --yes tsx@4.23.15 releves.test.mjs
           npx --yes tsx@4.23.15 pack-libre.test.mjs
+          npx --yes tsx@4.23.15 contenu.test.mjs
+          npx --yes tsx@4.23.15 admin.test.mjs
+          npx --yes tsx@4.23.15 media.test.mjs
+          npx --yes tsx@4.23.15 vitrine.test.mjs
+          npx --yes tsx@4.23.15 equipe.test.mjs
 
       - name: Migrations
         run: |
@@ -105,6 +110,23 @@ jobs:
           create table auth.users(id uuid primary key);
           SQL
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "35"
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "5"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "37"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
+
+      - name: Migrations sur la baseline
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create schema storage;
+          create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+          SQL
+          for passage in 1 2; do
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_boutique_medias_suppression.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261213100000_equipe_roles_acces.sql
+          done
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "37"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"

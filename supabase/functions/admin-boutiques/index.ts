@@ -1,10 +1,12 @@
 // Boutiques de la marketplace (jeton admin).
 //   GET  -> liste des boutiques
 //   POST -> crée une boutique + son organisation, ou modifie une boutique existante
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { fusionner } from "../_shared/contenu.ts";
+import { BUCKET_MEDIAS, listeControle, manquants } from "../_shared/vitrine.ts";
 import { normaliserPlanning, planningBoutique, planningDepuisLegacy, type HoraireJour } from "../_shared/horaires.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +49,7 @@ Deno.serve(async (req) => {
   if (!acteur) return json({ error: "Non autorisé" }, 401);
 
   if (req.method === "GET") {
+    { const r = await exiger(db, acteur, "boutiques.voir"); if (r) return r; }
     const [{ data, error }, { data: orgs }] = await Promise.all([
       db.from("boutiques").select("*").order("ordre", { ascending: true }),
       db.from("organisations").select("id,metadata"),
@@ -54,8 +57,20 @@ Deno.serve(async (req) => {
     if (error) { console.error("Boutiques :", error.message); return json({ error: "Erreur serveur" }, 500); }
     // deno-lint-ignore no-explicit-any
     const activites = new Map((orgs ?? []).map((o: any) => [o.id, o.metadata?.activite ?? null]));
+    const { data: cpt } = await db.from("boutiques_compteurs").select("*");
     // deno-lint-ignore no-explicit-any
-    return json((data ?? []).map((b: any) => ({ ...b, activite: activites.get(b.organisation_id) ?? null })));
+    const compteurs = new Map((cpt ?? []).map((c: any) => [c.boutique_id, c]));
+    // deno-lint-ignore no-explicit-any
+    return json((data ?? []).map((b: any) => {
+      // deno-lint-ignore no-explicit-any
+      const c: any = compteurs.get(b.id) ?? {};
+      return {
+        ...b, activite: activites.get(b.organisation_id) ?? null,
+        nb_produits: c.nb_produits ?? 0, nb_vendeurs: c.nb_vendeurs ?? 0, nb_commandes: c.nb_commandes ?? 0, nb_bannieres: c.nb_bannieres ?? 0,
+        controle: listeControle(b, c),
+        supprimable: !b.est_boutique_proprietaire && (c.nb_commandes ?? 0) === 0,
+      };
+    }));
   }
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
@@ -63,6 +78,35 @@ Deno.serve(async (req) => {
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
   if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "JSON invalide" }, 400);
+
+  if (b.action === "supprimer") {
+    { const r = await exiger(db, acteur, "boutiques.supprimer", true); if (r) return r; }
+    const sid = txt(b.id, 36);
+    if (!UUID.test(sid)) return json({ error: "Boutique invalide" }, 400);
+    const cible = await boutiqueExistante(db, sid);
+    if (!cible) return json({ error: "Boutique introuvable" }, 404);
+    // Garde-fou : l'administrateur doit retaper le nom exact de la boutique.
+    if (txt(b.confirmation, 80).toLowerCase() !== String(cible.nom_public).trim().toLowerCase()) {
+      return json({ error: "Confirmation incorrecte : retapez le nom exact de la boutique" }, 400);
+    }
+    const { data: res, error } = await db.rpc("supprimer_boutique_vide", { p_id: sid });
+    if (error) {
+      const m = error.message ?? "";
+      if (m.includes("a_historique")) return json({ error: "Cette boutique a déjà des commandes ou des commissions : archivez-la au lieu de la supprimer" }, 409);
+      if (m.includes("boutique_principale")) return json({ error: "La boutique principale ne peut pas être supprimée" }, 409);
+      console.error("Suppression boutique :", m);
+      return json({ error: "Erreur serveur" }, 500);
+    }
+    // Fichiers de la boutique (logo, bannières) : meilleur effort.
+    try {
+      const st = db.storage.from(BUCKET_MEDIAS);
+      const { data: fichiers } = await st.list(cible.slug, { limit: 100 });
+      if (fichiers?.length) await st.remove(fichiers.map((f: { name: string }) => `${cible.slug}/${f.name}`));
+    } catch { /* ignoré */ }
+    await journaliser(db, acteur, "boutique.supprime", "boutique", sid,
+      { nom_public: cible.nom_public, slug: cible.slug, statut: cible.statut, plan_code: cible.plan_code }, res, sid);
+    return json({ ok: true, ...res });
+  }
 
   const id = txt(b.id, 36);
   const creation = !id;
@@ -168,6 +212,25 @@ Deno.serve(async (req) => {
   const horaireFin = reference?.fin ?? horaireFinBrut;
   const joursFermes = planning.filter((h) => h.ferme).map((h) => h.jour);
   const messageFermeture = txt(champ("message_fermeture", actuelle?.message_fermeture ?? ""), 200);
+
+  // Permissions : création, publication, changement de statut, plan, forçage, sinon simple modification.
+  {
+    const ancien = actuelle?.statut ?? null;
+    const requises: string[] = [creation ? "boutiques.creer" : "boutiques.modifier"];
+    if (statut !== ancien && (statut === "active" || !creation)) requises.push(statut === "active" ? "boutiques.publier" : "boutiques.archiver");
+    if (planCode !== (actuelle?.plan_code ?? "starter")) requises.push("commissions.taux");
+    if (b.forcer === true && statut === "active" && ancien !== "active") requises.push("boutiques.forcer");
+    for (const p of [...new Set(requises)]) { const r = await exiger(db, acteur, p, true); if (r) return r; }
+  }
+
+  // Publication : une boutique ne passe « active » que si la liste de contrôle est complète (forcer = décision explicite de l'administrateur).
+  if (statut === "active" && (creation || actuelle?.statut !== "active") && b.forcer !== true) {
+    const { data: cpt } = id ? await db.from("boutiques_compteurs").select("*").eq("boutique_id", id) : { data: [] };
+    const manques = manquants(listeControle({ wave_link: waveLink, om_numero: omNumero, logo_path: actuelle?.logo_path ?? null }, cpt?.[0] ?? {}));
+    if (manques.length) {
+      return json({ error: "Publication impossible : " + manques.map((m) => m.libelle.replace(/ \(.*\)$/, "")).join(" ; "), manquants: manques.map((m) => m.code) }, 400);
+    }
+  }
 
   const { data: doublon } = await db.from("boutiques").select("id").eq("slug", slug);
   if ((doublon ?? []).some((x: { id: string }) => x.id !== id)) return json({ error: "Cette adresse de boutique est déjà prise" }, 409);

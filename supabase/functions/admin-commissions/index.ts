@@ -4,6 +4,7 @@
 //   POST { action: "emettre", boutique_id, jusqu_au?, echeance_jours? }
 //   POST { action: "regler",  releve_id, mode, reference?, note? }
 //   POST { action: "annuler", releve_id, motif? }
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
@@ -21,6 +22,7 @@ Deno.serve(async (req) => {
   if (!acteur) return json({ error: "Non autorisé" }, 401);
 
   if (req.method === "GET") {
+    { const r = await exiger(db, acteur, "finance.voir"); if (r) return r; }
     const u = new URL(req.url);
     const releveId = u.searchParams.get("releve");
     if (releveId) {
@@ -78,6 +80,9 @@ Deno.serve(async (req) => {
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "JSON invalide" }, 400); }
   const action = txt(b?.action, 10);
+
+  if (["emettre", "annuler"].includes(action)) { const r = await exiger(db, acteur, "finance.emettre", true); if (r) return r; }
+  if (action === "regler") { const r = await exiger(db, acteur, "finance.regler", true); if (r) return r; }
 
   if (action === "emettre") {
     const boutiqueId = txt(b.boutique_id, 36);

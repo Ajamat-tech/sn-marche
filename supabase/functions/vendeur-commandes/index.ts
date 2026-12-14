@@ -1,4 +1,5 @@
 // GET /vendeur-commandes?limit=300 : liste des commandes (jeton vendeur ou admin).
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 
@@ -6,8 +7,9 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== "GET") return json({ error: "Méthode non autorisée" }, 405);
-  const acteur = await verifyActeur(req, ["staff", "admin"], getDb());
+  const acteur = await verifyActeur(req, ["staff", "admin"], getDb(), { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  if (acteur.role === "admin") { const r = await exiger(getDb(), acteur, "commandes.voir"); if (r) return r; }
 
   const limit = Math.min(Math.max(parseInt(new URL(req.url).searchParams.get("limit") ?? "300") || 300, 1), 2000);
   const db = getDb();

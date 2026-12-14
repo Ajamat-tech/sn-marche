@@ -43,3 +43,9 @@ assert.equal(f.contact.whatsapp_partenaires, "221762063629");
 assert.equal(f.categories.length, 5);
 assert.ok(!v("legal", { forme_juridique: "<script>", ninea: "", rccm: "" }).ok);
 console.log("contenu.test.mjs OK");
+
+assert.equal(DEFAUTS.legal.editeur, "");
+assert.equal(v("legal", { editeur: "Ajamat Holding", forme_juridique: "", ninea: "", rccm: "" }).valeur.editeur, "Ajamat Holding");
+assert.equal(v("legal", { forme_juridique: "", ninea: "", rccm: "" }).valeur.editeur, "");   // ancien format accepté
+assert.ok(!v("legal", { editeur: "<b>x</b>", forme_juridique: "", ninea: "", rccm: "" }).ok);
+console.log("contenu editeur OK");

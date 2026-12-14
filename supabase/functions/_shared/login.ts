@@ -36,7 +36,8 @@ export function makeLogin(espace: "vendeur" | "admin") {
       const c = data?.[0];
       // Calcul de l'empreinte même si le compte n'existe pas (temps de réponse identique).
       const h = await hashPin(pin, c?.pin_salt ?? "inconnu");
-      const ok = c && c.actif && h === c.pin_hash && (espace === "vendeur" ? ["staff", "admin"].includes(c.role) : c.role === "admin");
+      const membre = c && c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire"; // les membres d'équipe n'entrent que par l'espace admin
+      const ok = c && c.actif && h === c.pin_hash && (espace === "vendeur" ? ["staff", "admin"].includes(c.role) && !membre : c.role === "admin");
       if (ok) {
         acteur = { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
         await db.from("comptes").update({ derniere_connexion: new Date().toISOString() }).eq("id", c.id);

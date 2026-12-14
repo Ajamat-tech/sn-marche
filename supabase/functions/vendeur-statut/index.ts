@@ -4,6 +4,7 @@
 //   toute commande non terminée -> annulee, motif obligatoire (staff et admin)
 //   corrections (admin seulement) : retour d'une étape en arrière, annulee -> nouvelle
 // Les sous-commandes marketplace (SMC-…) suivent la même machine à états côté interface vendeur.
+import { exiger } from "../_shared/permissions.ts";
 import { json, preflight, verifyActeur, type Profil } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
@@ -37,8 +38,9 @@ Deno.serve(async (req) => {
   if (pre) return pre;
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
   const db = getDb();
-  const acteur = await verifyActeur(req, ["staff", "admin"], db);
+  const acteur = await verifyActeur(req, ["staff", "admin"], db, { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  if (acteur.role === "admin") { const r = await exiger(db, acteur, "commandes.gerer", true); if (r) return r; }
 
   let id = "", statut = "", motif = "";
   try {
