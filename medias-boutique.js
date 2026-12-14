@@ -4,7 +4,8 @@
   "use strict";
   var FORMATS = {
     logo: { largeur: 480, hauteur: 480, mode: "contain" },      // carré, sans rognage
-    banniere: { largeur: 1200, hauteur: 400, mode: "cover" }    // paysage 3:1, recadrée
+    banniere: { largeur: 1200, hauteur: 400, mode: "cover" },   // paysage 3:1, recadrée
+    document: { largeur: 1600, hauteur: 1600, mode: "contain", max: 1400 * 1024, qualites: [0.86, 0.78, 0.7, 0.62] }   // pièce d'identité lisible
   };
   var MAX_SORTIE = 850 * 1024;
   var MAX_ENTREE = 15 * 1024 * 1024;
@@ -46,7 +47,7 @@
     var ctx = c.getContext("2d");
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(src, Math.round((c.width - dw) / 2), Math.round((c.height - dh) / 2), dw, dh);
-    var qualites = [0.86, 0.78, 0.7, 0.6, 0.5, 0.4], blob = null;
+    var qualites = f.qualites || [0.86, 0.78, 0.7, 0.6, 0.5, 0.4], blob = null, maxSortie = f.max || MAX_SORTIE;
     for (var i = 0; i < qualites.length; i++) {
       blob = await versBlob(c, "image/webp", qualites[i]);
       if (!blob || blob.type !== "image/webp") {             // navigateur sans export WebP : JPEG sur fond blanc
@@ -54,9 +55,9 @@
         var x2 = c2.getContext("2d"); x2.fillStyle = "#fff"; x2.fillRect(0, 0, c2.width, c2.height); x2.drawImage(c, 0, 0);
         blob = await versBlob(c2, "image/jpeg", qualites[i]);
       }
-      if (blob && blob.size <= MAX_SORTIE) break;
+      if (blob && blob.size <= maxSortie) break;
     }
-    if (!blob || blob.size > MAX_SORTIE) throw new Error("Image trop détaillée : choisissez-en une plus simple");
+    if (!blob || blob.size > maxSortie) throw new Error("Image trop détaillée : choisissez-en une plus simple");
     var url = await versDataUrl(blob);
     return { base64: url.slice(url.indexOf(",") + 1), apercu: url, octets: blob.size, type: blob.type };
   }

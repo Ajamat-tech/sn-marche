@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v45";
+const cacheName = "sn-marche-cache-v47";
 const assets = [
   "./",
   "./index.html",
@@ -24,36 +24,11 @@ const assets = [
   "./images/favicon.png",
   "./images/brand/sn-market-logo.svg",
   "./images/brand/sn-market-logo-sombre.svg",
-  "./images/boutiques/maison-casa.png",
-  "./images/boutiques/maison-casa.webp",
   "./icons/apple-touch-icon.png",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./images/hero1.webp",
-  "./images/orange-money.png",
-  "./images/wave-logo.png",
-  "./images/qr-orange-money.png",
   "./images/placeholder.png",
-  "./images/accueil/affiche-beaute.webp",
-  "./images/accueil/affiche-high-tech.webp",
-  "./images/accueil/affiche-lancement-dakar.webp",
-  "./images/accueil/affiche-mode-wax.webp",
-  "./images/accueil/affiche-multi-categories.webp",
-  "./images/accueil/affiche-partenaire-commander.webp",
-  "./images/accueil/affiche-partenaire-pack.webp",
-  "./images/accueil/affiche-pop-geometrique.webp",
-  "./images/accueil/affiche-sombre-premium.webp",
-  "./images/accueil/affiche-vendez.webp",
-  "./images/accueil/affiche-ventes-flash.webp",
-  "./images/accueil/banniere-hero-dakar.webp",
-  "./images/accueil/banniere-livraison.webp",
-  "./images/accueil/banniere-vitrine.webp",
-  "./images/accueil/cat-mode.webp",
-  "./images/accueil/cat-tech.webp",
-  "./images/accueil/cat-electromenager.webp",
-  "./images/accueil/cat-beaute.webp",
-  "./images/accueil/cat-alimentation.webp"
 ];
 
 self.addEventListener("install", event => {
@@ -115,6 +90,17 @@ self.addEventListener("fetch", event => {
         .catch(() =>
           caches.match(request).then(cached => cached || caches.match("./offline.html"))
         )
+    );
+    return;
+  }
+
+  if (request.destination === "image") {
+    // Images : cache d'abord, sans revalider à chaque affichage (mises en cache à la première vue).
+    event.respondWith(
+      caches.match(request).then(cached => cached || fetch(request).then(response => {
+        if (response.ok) { const copy = response.clone(); caches.open(cacheName).then(cache => cache.put(request, copy)); }
+        return response;
+      }).catch(() => caches.match("./images/placeholder.png")))
     );
     return;
   }

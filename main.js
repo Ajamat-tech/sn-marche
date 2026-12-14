@@ -559,8 +559,17 @@ function rafraichirCatalogue() {
   updateDeliveryFee();
 }
 
+let catalogueChargeUneFois = false;
 async function chargerCatalogue() {
   if (!API_ENABLED) return;
+  // Affichage immédiat depuis la dernière version connue, puis mise à jour réseau.
+  if (!catalogueChargeUneFois) {
+    catalogueChargeUneFois = true;
+    try {
+      const memo = JSON.parse(localStorage.getItem("catalogue_cache") || "null");
+      if (memo && Array.isArray(memo.produits)) appliquerCatalogue(memo);
+    } catch (e) { /* ignoré */ }
+  }
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);

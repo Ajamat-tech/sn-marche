@@ -25,16 +25,21 @@ Deno.serve(async (req) => {
   const depuis = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const { count } = await db.from("login_attempts").select("id", { count: "exact", head: true }).eq("ip", cle).gte("created_at", depuis);
   if ((count ?? 0) >= MAX_REQUETES) return json({ error: "Trop de recherches. Réessayez dans quelques minutes." }, 429);
-  await db.from("login_attempts").insert({ ip: cle });
+  // Seules les recherches ratées comptent dans la limite : un client qui suit sa commande
+  // (rafraîchissement automatique) ne doit jamais être bloqué.
+  const repondre = async (rep: Response): Promise<Response> => {
+    if (rep.status === 404) await db.from("login_attempts").insert({ ip: cle });
+    return rep;
+  };
 
   if (id.startsWith("MC-") || id.startsWith("SMC-")) {
-    return await suiviMarketplace(db, id, tel);
+    return await repondre(await suiviMarketplace(db, id, tel));
   }
 
   const { data } = await db.from("commandes").select("*").eq("id", id);
   const c = data && data[0];
   const chiffres = c ? String(c.tel).replace(/\D/g, "") : "";
-  if (!c || chiffres.slice(-4) !== tel) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
+  if (!c || chiffres.slice(-4) !== tel) return await repondre(json({ error: "Commande introuvable" }, 404)); // même réponse dans les deux cas
 
   return json({
     id: c.id, statut: c.statut, date: c.created_at, heure: c.heure, dateLivraison: c.date_livraison ?? null, total: c.total,

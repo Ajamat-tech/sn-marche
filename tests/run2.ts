@@ -49,6 +49,7 @@ r = await call("admin-produits", "POST", { name: "Mauvais", price: 100, category
 r = await call("admin-produits", "POST", { name: "Pack Test", kind: "pack", price: 3000, category: "packs", contenu: [{ name: "Oignons", qty: 2 }] }, A); ck("création pack", r.s === 200);
 r = await call("admin-produits", "POST", { name: "Pack Cassé", kind: "pack", price: 3000, category: "packs", contenu: [] }, A); ck("pack sans contenu refusé", r.s === 400);
 r = await call("admin-produits", "POST", { id: "citron-jaune", name: "Citron jaune", price: 300, category: "fruits", actif: false }, A);
+ck("archivage partiel conserve l'image", r.s === 200 && mock.tables.produits.find((p: any) => p.id === "citron-jaune").img === "images/citron.jpg");
 r = await call("catalogue"); ck("produit archivé invisible", !r.b.produits.some((p: any) => p.name === "Citron jaune"));
 r = await call("admin-produits", "GET", undefined, A); ck("admin voit les archivés", r.b.some((p: any) => p.id === "citron-jaune" && p.actif === false));
 r = await call("commande", "POST", { ...base, id: "CMD-ABC129", panier: [{ name: "Citron jaune", price: 300, quantity: 1 }] }); ck("produit archivé non commandable", r.s === 400);

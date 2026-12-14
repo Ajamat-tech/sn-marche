@@ -89,6 +89,7 @@
     /* Formulaires et modale */
     label.f { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
     .inp { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    a.btn { text-decoration: none; display: inline-block; }
     .rolechip { display: inline-block; padding: 2px 9px; border-radius: 12px; background: var(--cream, #FDF2D4); color: var(--brown, #4A1700); font-size: .78rem; font-weight: 700; }
     .st { display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: .75rem; font-weight: 700; background: #eee; color: #444; }
     .st.ok { background: #dff3e4; color: #17612a; } .st.ko { background: #fde2e1; color: #9b1c1c; } .st.att { background: #fff0cf; color: #7a5200; }
@@ -190,6 +191,7 @@
         <button type="button" data-t="cmd"><i class="fa-solid fa-receipt"></i> Commandes<span class="badge-n" id="badgeCmd"></span></button>
         <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
         <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
+        <button type="button" data-t="liv"><i class="fa-solid fa-motorcycle"></i> Livreurs<span class="badge-n" id="badgeLiv"></span></button>
         <button type="button" data-t="com"><i class="fa-solid fa-percent"></i> Commissions<span class="badge-n" id="badgeCom"></span></button>
         <button type="button" data-t="eq"><i class="fa-solid fa-users"></i> Comptes et journal</button>
         <button type="button" data-t="team"><i class="fa-solid fa-people-group"></i> Équipe</button>
@@ -454,7 +456,7 @@
           <h3><i class="fa-solid fa-scale-balanced"></i> Mentions légales</h3>
           <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">Ces lignes s'affichent sur la page « Mentions légales » dès qu'elles sont remplies. Une ligne vide reste cachée.</p>
           <label class="f" for="ctnEditeur">Nom de l'éditeur du site</label><input class="inp" id="ctnEditeur" maxlength="80" placeholder="Ex. Ajamat Holding" />
-          <p style="font-size:.78rem;color:var(--muted);margin:2px 0 8px">Laissé vide : la page affiche « Aba Diedhiou (Ajamat Tech) ».</p>
+          <p style="font-size:.78rem;color:var(--muted);margin:2px 0 8px">Laissé vide : la page affiche « Aba Diedhiou (Ajamat Digitale) ».</p>
           <label class="f" for="ctnForme">Forme juridique</label><input class="inp" id="ctnForme" maxlength="80" placeholder="Ex. Entreprise individuelle" />
           <div class="two">
             <div><label class="f" for="ctnNinea">NINEA</label><input class="inp" id="ctnNinea" maxlength="40" /></div>
@@ -483,6 +485,29 @@
             <select class="inp" id="jFiltre" style="width:auto"><option value="">Tout</option><option value="commande.statut">Statuts de commande</option><option value="stock.modifie">Stock</option><option value="produit.modifie">Produits</option><option value="boutique.cree">Boutiques créées</option><option value="boutique.modifie">Boutiques modifiées</option><option value="parametres.modifie">Réglages</option><option value="connexion">Connexions</option><option value="compte.cree">Comptes créés</option><option value="compte.boutique">Affectations boutique</option></select></div>
           <div id="journal" style="margin-top:10px">Chargement...</div>
         </div>
+      </section>
+
+      <section id="t-liv" class="hidden">
+        <div class="card hidden" id="livAlertes"></div>
+        <div class="card">
+          <div class="row between"><h3 style="margin:0"><i class="fa-solid fa-id-card"></i> Dossiers livreurs</h3>
+            <button class="btn primary" id="livNouveau" type="button"><i class="fa-solid fa-user-plus"></i> Nouveau livreur</button></div>
+          <div class="chips" id="livFiltres" style="margin-top:10px"></div>
+          <div id="livListe" style="margin-top:10px">Chargement...</div>
+        </div>
+        <div class="card hidden" id="livForm">
+          <h3 id="livFormTitre"><i class="fa-solid fa-user-plus"></i> Nouveau livreur</h3>
+          <div class="two"><div><label class="f" for="lNom">Nom complet</label><input class="inp" id="lNom" maxlength="80" /></div>
+            <div><label class="f" for="lTel">Téléphone</label><input class="inp" id="lTel" inputmode="tel" maxlength="25" /></div></div>
+          <div class="two"><div><label class="f" for="lMode">Moyen de transport</label><select class="inp" id="lMode"><option value="moto">Moto</option><option value="velo">Vélo</option><option value="voiture">Voiture</option><option value="pied">À pied</option></select></div>
+            <div><label class="f" for="lZone">Zone de service</label><input class="inp" id="lZone" maxlength="80" placeholder="Ex. Pikine, Guédiawaye" /></div></div>
+          <label class="f" for="lAdresse">Adresse du domicile</label><input class="inp" id="lAdresse" maxlength="200" />
+          <div class="two"><div><label class="f" for="lGarant">Garant (nom)</label><input class="inp" id="lGarant" maxlength="80" /></div>
+            <div><label class="f" for="lGarantTel">Téléphone du garant</label><input class="inp" id="lGarantTel" inputmode="tel" maxlength="25" /></div></div>
+          <label class="f" for="lLien">Lien avec le garant</label><input class="inp" id="lLien" maxlength="60" placeholder="Ex. Parent, employeur, chef de quartier" />
+          <div class="row between" style="margin-top:14px"><button class="btn" id="livFormAnnuler" type="button">Annuler</button><button class="btn primary" id="livFormOk" type="button"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></div>
+        </div>
+        <div class="card hidden" id="livDetail"></div>
       </section>
 
       <section id="t-team" class="hidden">
@@ -702,7 +727,7 @@ function ouvrir() {
 async function chargerTout() {
   if (!API_ENABLED) return;
   await chargerMoi();
-  await Promise.all([peut("commandes.voir") && chargerCommandes(), peut("catalogue.voir") && chargerCatalogue(), peut("parametres.voir") && chargerParametres(), peut("tableau.voir") && chargerAlertes(), peut("boutiques.voir") && chargerBoutiques(true), peut("finance.voir") && chargerCommissions()]);
+  await Promise.all([peut("commandes.voir") && chargerCommandes(), peut("catalogue.voir") && chargerCatalogue(), peut("parametres.voir") && chargerParametres(), peut("tableau.voir") && chargerAlertes(), peut("boutiques.voir") && chargerBoutiques(true), peut("finance.voir") && chargerCommissions(), peut("livreurs.voir") && chargerLivreurs(true)]);
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { if (peut("commandes.voir")) chargerCommandes(true); if (peut("parametres.voir")) chargerParametres(true); if (peut("tableau.voir")) chargerAlertes(); }, 30000);
 }
@@ -898,6 +923,7 @@ function renderCat() {
         ${p.actif ? `<button type="button" data-a="stock" data-id="${esc(p.id)}" title="${p.disponible ? "Mettre en rupture" : "Remettre en stock"}"><i class="fa-solid ${p.disponible ? "fa-toggle-on" : "fa-toggle-off"}"></i></button>` : ""}
         <button type="button" data-a="edit" data-id="${esc(p.id)}" title="Modifier"><i class="fa-solid fa-pen"></i></button>
         <button type="button" data-a="arch" data-id="${esc(p.id)}" title="${p.actif ? "Archiver" : "Restaurer"}"><i class="fa-solid ${p.actif ? "fa-box-archive" : "fa-rotate-left"}"></i></button>
+        <button type="button" class="danger" data-a="del" data-id="${esc(p.id)}" title="Supprimer définitivement"><i class="fa-solid fa-trash"></i></button>
       </div>
     </div>`).join("") : '<div class="empty">Aucun produit.</div>';
 }
@@ -910,10 +936,16 @@ async function actionProduit(a, id) {
   const p = produits.find(x => x.id === id); if (!p) return;
   if (a === "edit") return ouvrirModale(p);
   try {
-    if (a === "stock") await enregistrerProduit(versPayload(p, { disponible: !p.disponible }));
+    if (a === "stock") await enregistrerProduit({ id: p.id, disponible: !p.disponible });
     if (a === "arch") {
       if (p.actif && !confirm(`Archiver « ${p.name} » ? Il disparaîtra du site (récupérable à tout moment).`)) return;
-      await enregistrerProduit(versPayload(p, { actif: !p.actif }));
+      await enregistrerProduit({ id: p.id, actif: !p.actif });
+    }
+    if (a === "del") {
+      const saisie = prompt(`Suppression DÉFINITIVE de « ${p.name} ».\nSes offres dans les boutiques seront retirées. Impossible si le produit a déjà été commandé.\n\nPour confirmer, retapez le nom exact du produit :`, "");
+      if (saisie === null) return;
+      await enregistrerProduit({ action: "supprimer", id: p.id, confirmation: saisie });
+      toast("Produit supprimé"); return chargerCatalogue();
     }
     toast("Catalogue mis à jour"); await chargerCatalogue();
   } catch (e) { if (e.message !== "session") toast(e.message, true); }
@@ -1255,11 +1287,12 @@ async function sauverFrais() {
 /* ===== EQUIPE ET JOURNAL ===== */
 const ROLES = { admin: "Administrateur", staff: "Staff", partner: "Partenaire", livreur: "Livreur" };
 const ACTIONS = {
-  "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié",
+  "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié", "produit.supprime": "Produit supprimé",
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
   "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
   "contenu.modifie": "Contenu du site", "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée",
   "equipe.cree": "Membre créé", "equipe.role": "Rôle modifié", "equipe.suspendu": "Membre suspendu", "equipe.active": "Membre réactivé", "equipe.pin": "PIN d'un membre", "acces.demande": "Demande d'accès", "acces.accorde": "Accès accordé", "acces.refuse": "Accès refusé", "acces.annule": "Demande annulée", "acces.revoque": "Accès retiré",
+  "livreur.cree": "Livreur créé", "livreur.modifie": "Livreur modifié", "livreur.document": "Pièce livreur envoyée", "livreur.piece": "Pièce livreur vérifiée", "livreur.charte": "Charte livreur signée", "livreur.caution": "Caution livreur", "livreur.soumis": "Dossier livreur soumis", "livreur.valide": "Livreur validé", "livreur.refuse": "Livreur refusé", "livreur.suspendu": "Livreur suspendu", "livreur.reactive": "Livreur réactivé", "livreur.niveau": "Niveau livreur", "livreur.archive": "Livreur archivé",
   "releve.emis": "Relevé de commission émis", "releve.regle": "Relevé de commission réglé", "releve.annule": "Relevé de commission annulé"
 };
 let comptes = [];
@@ -1311,6 +1344,7 @@ function resumeJournal(j) {
     case "commande.statut": return `${j.ressource_id} : ${av.statut} -> ${ap.statut}${ap.motif ? " (" + ap.motif + ")" : ""}`;
     case "stock.modifie": return `${j.ressource_id} : ${ap.disponible ? "remis en stock" : "mis en rupture"}`;
     case "produit.cree": case "produit.modifie": return `${ap.name || j.ressource_id}${av.price !== undefined && av.price !== ap.price ? " : prix " + av.price + " -> " + ap.price : ""}`;
+    case "produit.supprime": return av.name || j.ressource_id;
     case "parametres.modifie": return Object.keys(ap).join(", ");
     case "compte.cree": return `${ap.nom} (${ap.login}), ${ROLES[ap.role] || ap.role}${ap.boutique_id ? " · " + nomBoutique(ap.boutique_id) : ""}`;
     case "compte.pin": case "compte.active": case "compte.desactive": return ap.login || "";
@@ -1627,10 +1661,149 @@ async function sauverContenu(s, btn) {
   finally { btn.disabled = false; }
 }
 
+/* ===== LIVREURS : DOSSIERS ET VALIDATION ===== */
+let livDossiers = [], livAlertes = [], livNiveaux = {}, livFiltre = "tous", livOuvert = null, livEdition = null, livIdentifiants = null;
+const LIV_STATUT = { brouillon: ["att", "À compléter"], a_valider: ["att", "À valider"], valide: ["ok", "Validé"], refuse: ["ko", "Refusé"], suspendu: ["ko", "Suspendu"], archive: ["", "Archivé"] };
+const LIV_MODE = { moto: "Moto", velo: "Vélo", voiture: "Voiture", pied: "À pied" };
+const LIV_FILTRES = [["tous", "Tous"], ["brouillon", "À compléter"], ["a_valider", "À valider"], ["valide", "Validés"], ["suspendu", "Suspendus"]];
+async function chargerLivreurs(silencieux) {
+  try {
+    const r = await api("admin-livreurs");
+    livDossiers = r.dossiers; livNiveaux = r.niveaux; livAlertes = r.alertes || [];
+    renderLivreurs();
+    if (livOuvert && !silencieux) livOuvrir(livOuvert);
+  } catch (e) { if (!silencieux && e.message !== "session") $("livListe").textContent = "Chargement impossible"; }
+}
+function renderLivreurs() {
+  const aValider = peut("livreurs.valider") ? livDossiers.filter(d => d.statut === "a_valider").length : 0;
+  $("badgeLiv").textContent = aValider + livAlertes.length ? String(aValider + livAlertes.length) : "";
+  $("livFiltres").innerHTML = LIV_FILTRES.map(([k, l]) => `<button type="button" data-lf="${k}" class="${k === livFiltre ? "sel" : ""}">${l}</button>`).join("");
+  const liste = livDossiers.filter(d => (livFiltre === "tous" ? d.statut !== "archive" : d.statut === livFiltre));
+  $("livListe").innerHTML = liste.length ? liste.map(d => {
+    const [cl, lb] = LIV_STATUT[d.statut] || ["", d.statut], ok = d.controle.filter(x => x.ok).length;
+    return `<div class="dem" style="cursor:pointer" data-lv="ouvrir" data-id="${esc(d.id)}"><div class="row between"><b>${esc(d.nom)}</b><span class="st ${cl}">${lb}</span></div>
+      <small>${esc(LIV_MODE[d.mode_transport])}${d.zone ? " · " + esc(d.zone) : ""} · ${esc(d.telephone)} · dossier ${ok}/${d.controle.length}${d.statut === "valide" ? " · niveau " + d.niveau : ""}</small></div>`;
+  }).join("") : '<p style="color:var(--muted);margin:0">Aucun dossier dans cette catégorie.</p>';
+  $("livAlertes").classList.toggle("hidden", !livAlertes.length);
+  $("livAlertes").innerHTML = livAlertes.length ? `<h3 style="margin:0 0 6px"><i class="fa-solid fa-triangle-exclamation"></i> Pièces à renouveler</h3>` + livAlertes.map(a => `<div class="dem"><b>${esc(a.nom)}</b> : ${esc(a.libelle)}<small>${a.expire_le < new Date().toISOString().slice(0, 10) ? "Expirée le " : "Expire le "}${esc(a.expire_le)}</small></div>`).join("") : "";
+}
+function livFormOuvrir(d) {
+  livEdition = d ? d.id : null;
+  $("livFormTitre").innerHTML = d ? '<i class="fa-solid fa-pen"></i> Modifier la fiche' : '<i class="fa-solid fa-user-plus"></i> Nouveau livreur';
+  const v = d || { nom: "", telephone: "", mode_transport: "moto", zone: "", adresse_domicile: "", garant_nom: "", garant_telephone: "", garant_lien: "" };
+  $("lNom").value = v.nom; $("lTel").value = v.telephone; $("lMode").value = v.mode_transport; $("lZone").value = v.zone || ""; $("lAdresse").value = v.adresse_domicile || "";
+  $("lGarant").value = v.garant_nom || ""; $("lGarantTel").value = v.garant_telephone || ""; $("lLien").value = v.garant_lien || "";
+  $("livForm").classList.remove("hidden"); $("livForm").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function livFormEnvoyer() {
+  const c = { nom: $("lNom").value, telephone: $("lTel").value, mode_transport: $("lMode").value, zone: $("lZone").value, adresse_domicile: $("lAdresse").value, garant_nom: $("lGarant").value, garant_telephone: $("lGarantTel").value, garant_lien: $("lLien").value };
+  $("livFormOk").disabled = true;
+  try {
+    const r = await api("admin-livreurs", "POST", livEdition ? { action: "modifier", id: livEdition, ...c } : { action: "creer", ...c });
+    $("livForm").classList.add("hidden"); toast(livEdition ? "Fiche enregistrée" : "Dossier créé : ajoutez maintenant les pièces");
+    const id = livEdition || r.id; livEdition = null; livOuvert = id; await chargerLivreurs();
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+  finally { $("livFormOk").disabled = false; }
+}
+async function livOuvrir(id) {
+  livOuvert = id;
+  try { renderLivDetail(await api("admin-livreurs?id=" + encodeURIComponent(id))); }
+  catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+function renderLivDetail(d) {
+  const [cl, lb] = LIV_STATUT[d.statut] || ["", d.statut];
+  const edit = peut("livreurs.gerer") && !["valide", "archive"].includes(d.statut);
+  const valider = peut("livreurs.valider");
+  const pieceDe = t => d.pieces.find(p => p.type === t);
+  const pieces = d.controle.filter(c => !["garant", "adresse", "charte"].includes(c.code)).map(c => {
+    const p = pieceDe(c.code), avecDate = ["permis", "carte_grise"].includes(c.code);
+    return `<div class="dem"><div class="row between"><b>${esc(c.libelle)}</b><span class="st ${c.ok ? "ok" : (p && p.statut === "refuse") || c.detail === "Expirée" ? "ko" : "att"}">${esc(c.detail)}</span></div>
+      ${p && p.motif ? `<small>Motif : ${esc(p.motif)}</small>` : ""}${p && p.expire_le ? `<small>Valable jusqu'au ${esc(p.expire_le)}</small>` : ""}
+      <div class="row" style="margin-top:6px">
+        ${p && p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-eye"></i> Voir</a>` : ""}
+        ${edit && p && p.statut !== "valide" && d.pieces_visibles ? `<button class="btn primary" type="button" data-lp="valide" data-doc="${esc(p.id)}"><i class="fa-solid fa-check"></i> Conforme</button><button class="btn danger" type="button" data-lp="refuse" data-doc="${esc(p.id)}"><i class="fa-solid fa-xmark"></i> Refuser</button>` : ""}
+        ${edit ? `${avecDate ? `<input class="inp" type="date" data-ld="${c.code}" value="${p && p.expire_le ? esc(p.expire_le) : ""}" style="width:auto" aria-label="Fin de validité" />` : ""}
+          <label class="btn"><i class="fa-solid fa-camera"></i> ${p ? "Remplacer" : "Ajouter"}<input type="file" accept="image/*" ${c.code === "selfie" ? 'capture="user"' : ""} hidden data-lu="${c.code}" /></label>` : ""}
+      </div></div>`;
+  }).join("");
+  const reste = d.controle.filter(c => ["garant", "adresse", "charte"].includes(c.code)).map(c => `<li class="${c.ok ? "ok" : "ko"}">${esc(c.libelle)}</li>`).join("");
+  const idents = livIdentifiants && livIdentifiants.id === d.id ? `<div class="banner" style="margin-bottom:10px"><i class="fa-solid fa-key"></i> Compte livreur créé. Identifiant : <b>${esc(livIdentifiants.login)}</b>, PIN : <b>${esc(livIdentifiants.pin)}</b>. Transmettez-les en personne : le PIN ne sera plus affiché.</div>` : "";
+  $("livDetail").innerHTML = `${idents}<div class="row between"><h3 style="margin:0">${esc(d.nom)}</h3><span class="st ${cl}">${lb}</span></div>
+    <p style="margin:6px 0;font-size:.88rem;color:var(--muted)">${esc(LIV_MODE[d.mode_transport])} · ${esc(d.telephone)}${d.zone ? " · " + esc(d.zone) : ""}<br>Domicile : ${esc(d.adresse_domicile || "non renseigné")}<br>Garant : ${esc(d.garant_nom || "non renseigné")} ${esc(d.garant_telephone)} ${d.garant_lien ? "(" + esc(d.garant_lien) + ")" : ""}
+      <br>Créé par ${esc(d.cree_par || "?")}${d.valide_par ? " · validé par " + esc(d.valide_par) : ""}${d.motif ? "<br>Motif : " + esc(d.motif) : ""}</p>
+    ${!d.pieces_visibles ? '<p style="font-size:.82rem;color:var(--muted)"><i class="fa-solid fa-lock"></i> Les pièces d\'identité ne sont pas visibles avec votre rôle.</p>' : ""}
+    <div class="row">${edit ? '<button class="btn" type="button" data-lv="fiche"><i class="fa-solid fa-pen"></i> Modifier la fiche</button>' : ""}<button class="btn" type="button" data-lv="fermer"><i class="fa-solid fa-xmark"></i> Fermer</button></div>
+    <h4 style="margin:14px 0 4px">Pièces</h4>${pieces}
+    <h4 style="margin:14px 0 4px">Autres conditions</h4><ul class="ctl">${reste}</ul>
+    ${edit && !d.charte_signee_le ? '<button class="btn" type="button" data-lv="charte"><i class="fa-solid fa-file-signature"></i> La charte a été lue et signée en personne</button>' : ""}
+    <h4 style="margin:14px 0 4px">Caution</h4>
+    <div class="row"><input class="inp" id="livCaution" type="number" min="0" max="1000000" step="500" value="${d.caution_xof}" style="width:130px" ${edit || d.statut === "valide" ? "" : "disabled"} />
+      <select class="inp" id="livCautionSt" style="width:auto"><option value="aucune">Aucune</option><option value="versee">Versée</option><option value="rendue">Rendue</option><option value="retenue">Retenue</option></select>
+      ${peut("livreurs.gerer") ? '<button class="btn" type="button" data-lv="caution">Enregistrer</button>' : ""}</div>
+    <h4 style="margin:14px 0 4px">Niveau</h4>
+    <div class="row"><select class="inp" id="livNiveau" style="width:100%;min-width:0" ${valider ? "" : "disabled"}>${Object.entries(livNiveaux).map(([k, v]) => `<option value="${k}"${Number(k) === d.niveau ? " selected" : ""}>${esc(v.libelle)} (colis jusqu'à ${fcfa(v.plafond_xof)})</option>`).join("")}</select>
+      ${valider && d.statut === "valide" ? '<button class="btn" type="button" data-lv="niveau">Appliquer</button>' : ""}</div>
+    <div class="row" style="margin-top:16px">
+      ${edit && d.statut === "brouillon" ? '<button class="btn primary" type="button" data-lv="soumettre"><i class="fa-solid fa-paper-plane"></i> Envoyer pour validation</button>' : ""}
+      ${valider && ["a_valider", "brouillon", "suspendu"].includes(d.statut) ? `<button class="btn primary" type="button" data-lv="${d.statut === "suspendu" ? "reactiver" : "valider"}"${d.complet || d.statut === "suspendu" ? "" : " disabled"}><i class="fa-solid fa-user-check"></i> ${d.statut === "suspendu" ? "Réactiver" : "Valider le livreur"}</button>` : ""}
+      ${valider && ["a_valider", "brouillon"].includes(d.statut) ? '<button class="btn danger" type="button" data-lv="refuser"><i class="fa-solid fa-user-xmark"></i> Refuser</button>' : ""}
+      ${valider && d.statut === "valide" ? '<button class="btn danger" type="button" data-lv="suspendre"><i class="fa-solid fa-user-slash"></i> Suspendre</button>' : ""}
+      ${peut("livreurs.gerer") && d.statut !== "valide" && d.statut !== "archive" ? '<button class="btn" type="button" data-lv="archiver"><i class="fa-solid fa-box-archive"></i> Archiver</button>' : ""}
+    </div>${valider && ["a_valider", "brouillon"].includes(d.statut) && !d.complet ? '<p style="font-size:.82rem;color:var(--muted)">La validation est possible quand toute la liste est verte : pièces vérifiées, garant, adresse et charte.</p>' : ""}`;
+  $("livCautionSt").value = d.caution_statut;
+  $("livDetail").classList.remove("hidden"); $("livDetail").dataset.id = d.id; $("livDetail").dataset.nom = d.nom;
+  livDetailCourant = d;
+  $("livDetail").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+let livDetailCourant = null;
+async function livAction(a, extra = {}) {
+  const d = livDetailCourant; if (!d) return;
+  try {
+    const r = await api("admin-livreurs", "POST", { action: a, id: d.id, ...extra });
+    if (a === "valider" && r.login) livIdentifiants = { id: d.id, login: r.login, pin: extra.pin };
+    toast("Fait"); await chargerLivreurs(true); await livOuvrir(d.id);
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+async function livAgir(a) {
+  const d = livDetailCourant;
+  if (a === "fiche") return livFormOuvrir(d);
+  if (a === "fermer") { livOuvert = null; $("livDetail").classList.add("hidden"); return; }
+  if (a === "charte") { if (!confirm("Confirmer : le livreur a lu et signé la charte, en votre présence ?")) return; return livAction("charte"); }
+  if (a === "caution") return livAction("caution", { montant: Number($("livCaution").value || 0), statut: $("livCautionSt").value });
+  if (a === "niveau") return livAction("niveau", { niveau: Number($("livNiveau").value) });
+  if (a === "soumettre") return livAction("soumettre");
+  if (a === "reactiver") return livAction("reactiver");
+  if (a === "archiver") { if (!confirm(`Archiver le dossier de ${d.nom} ?`)) return; return livAction("archiver"); }
+  if (a === "valider") {
+    const extra = { niveau: Number($("livNiveau").value) };
+    if (!d.compte_id) {
+      const base = d.nom.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 24) || "livreur";
+      const login = prompt("Identifiant de connexion du livreur", base); if (login === null) return;
+      const pin = prompt("PIN du livreur (4 à 8 chiffres)", pinAleatoire()); if (pin === null) return;
+      Object.assign(extra, { login: login.trim(), pin: pin.trim() });
+    } else if (!confirm("Valider ce livreur ?")) return;
+    return livAction("valider", extra);
+  }
+  const motif = prompt(a === "refuser" ? "Motif du refus" : "Motif de la suspension", ""); if (motif === null) return;
+  return livAction(a, { motif: motif.trim() });
+}
+async function livEnvoyerPiece(type, fichier) {
+  const d = livDetailCourant; if (!d) return;
+  const champDate = document.querySelector(`[data-ld="${type}"]`);
+  const extra = {};
+  if (champDate) { if (!champDate.value) return toast("Indiquez d'abord la date de fin de validité", true); extra.expire_le = champDate.value; }
+  try {
+    toast("Préparation de l'image...");
+    const img = await SNMMedias.preparer(fichier, "document");
+    await api("admin-livreurs", "POST", { action: "document", id: d.id, type, data: img.base64, ...extra });
+    toast("Pièce enregistrée"); await chargerLivreurs(true); await livOuvrir(d.id);
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+
 /* ===== ROLES, EQUIPE ET DEMANDES D'ACCES ===== */
 let moi = null, membres = [];
 const peut = p => !moi || moi.permissions.includes(p);
-const ONGLET_PERM = { dash: "tableau.voir", cmd: "commandes.voir", cat: "catalogue.voir", btq: "boutiques.voir", com: "finance.voir", eq: "comptes.vendeurs", team: "equipe.gerer", ctn: "contenu.voir", set: "parametres.voir" };
+const ONGLET_PERM = { dash: "tableau.voir", cmd: "commandes.voir", cat: "catalogue.voir", liv: "livreurs.voir", btq: "boutiques.voir", com: "finance.voir", eq: "comptes.vendeurs", team: "equipe.gerer", ctn: "contenu.voir", set: "parametres.voir" };
 async function chargerMoi() {
   try { moi = await api("admin-equipe?moi=1"); } catch (e) { if (e.message === "session") throw e; moi = null; }
   appliquerPermissions();
@@ -1765,11 +1938,12 @@ async function actionMembre(a, id, valeur) {
 function onglet(t) {
   if (t === "eq" && API_ENABLED) chargerEquipe();
   if (t === "team" && API_ENABLED) chargerTeam();
+  if (t === "liv" && API_ENABLED) chargerLivreurs();
   if (t === "acc" && API_ENABLED) chargerAcces();
   if (t === "btq" && API_ENABLED) chargerBoutiques();
   if (t === "com" && API_ENABLED) chargerCommissions();
   if (t === "ctn" && API_ENABLED) chargerContenu();
-  ["dash", "cmd", "cat", "btq", "com", "eq", "team", "acc", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  ["dash", "cmd", "cat", "btq", "liv", "com", "eq", "team", "acc", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
@@ -1779,6 +1953,23 @@ document.addEventListener("DOMContentLoaded", () => {
   $("accesForm").addEventListener("submit", envoyerDemande);
   $("aFermer").addEventListener("click", () => $("accesModal").classList.remove("active"));
   $("mCreer").addEventListener("click", creerMembre);
+  $("livNouveau").addEventListener("click", () => livFormOuvrir(null));
+  $("livFormAnnuler").addEventListener("click", () => $("livForm").classList.add("hidden"));
+  $("livFormOk").addEventListener("click", livFormEnvoyer);
+  $("livFiltres").addEventListener("click", e => { const b = e.target.closest("button[data-lf]"); if (b) { livFiltre = b.dataset.lf; renderLivreurs(); } });
+  $("livListe").addEventListener("click", e => { const b = e.target.closest("[data-lv='ouvrir']"); if (b) livOuvrir(b.dataset.id); });
+  $("livDetail").addEventListener("click", e => {
+    const p = e.target.closest("button[data-lp]");
+    if (p) {
+      const motif = p.dataset.lp === "refuse" ? prompt("Motif du refus de cette pièce", "") : "";
+      if (motif === null) return;
+      return livAction("document_verifier", { doc_id: p.dataset.doc, decision: p.dataset.lp, motif: (motif || "").trim() });
+    }
+    const b = e.target.closest("button[data-lv]"); if (b) livAgir(b.dataset.lv);
+  });
+  $("livDetail").addEventListener("change", e => {
+    const f = e.target.closest("input[data-lu]"); if (f && f.files[0]) { const file = f.files[0]; f.value = ""; livEnvoyerPiece(f.dataset.lu, file); }
+  });
   $("mPinGen").addEventListener("click", () => { $("mPin").value = pinAleatoire(); });
   $("mRole").addEventListener("change", () => { const r = moi && moi.roles.find(x => x.code === $("mRole").value); $("mRoleInfo").textContent = r ? r.permissions.length + " permission(s) pour ce rôle." : ""; });
   $("membres").addEventListener("click", e => { const b = e.target.closest("button[data-ma]"); if (b) actionMembre(b.dataset.ma, b.dataset.id); });
