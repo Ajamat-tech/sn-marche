@@ -931,7 +931,7 @@ function ouvrirFicheClient(tel) {
       ${liste.slice(0, 12).map(c => `<div class="client-ord"><div><b>${esc(c.id)}</b><small>${new Date(c.date).toLocaleDateString("fr-FR")}${c.boutique ? ` · ${esc(c.boutique)}` : ""}</small></div><div class="client-ord-r"><span>${fcfa(c.total)}</span><span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div></div>`).join("")}
       ${liste.length > 12 ? `<p style="color:var(--muted);font-size:.8rem">12 commandes affichées sur ${liste.length}.</p>` : ""}
     </div>
-    <p style="color:var(--muted);font-size:.8rem;margin:10px 0 0">Synthèse calculée sur les ${commandes.length} commandes chargées par l'admin.</p>`;
+    <p style="color:var(--muted);font-size:.8rem;margin:10px 0 0">Synthèse calculée sur l'historique chargé${commandes.length === 1 ? " (1 commande)" : ` (${commandes.length} commandes)`}.</p>`;
   $("clWa").href = `https://wa.me/${cle}`;
   $("clientModal").classList.add("active");
 }
