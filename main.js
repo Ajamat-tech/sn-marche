@@ -13,6 +13,9 @@ let boutiqueSelectionneeId = null;
 const SHOP_STORAGE_KEY = "sn_boutique_slug";
 let boutiqueSlugDemandee = "";
 try { boutiqueSlugDemandee = new URLSearchParams(location.search).get("b") || ""; } catch (e) { /* ignoré */ }
+let produitDemande = "";
+try { produitDemande = new URLSearchParams(location.search).get("produit") || ""; } catch (e) { /* ignoré */ }
+let ficheDemandeeOuverte = false;
 let catalogueComplet = { produits: [], packs: [] };
 const SESSION_KEY = "client_session";
 let sessionClient = null;
@@ -548,6 +551,7 @@ function appliquerCatalogue(data) {
   };
   appliquerFiltreBoutique();
   rafraichirCatalogue();
+  ouvrirProduitDemande();
 }
 
 function rafraichirCatalogue() {
@@ -1226,6 +1230,19 @@ function ouvrirFicheProduit(nom) {
   }
   rendreFiche(p);
   modal.classList.add("active");
+}
+
+function ouvrirProduitDemande() {
+  if (!produitDemande || ficheDemandeeOuverte) return;
+  const fiche = produits.find(p => p.id === produitDemande || p.name === produitDemande);
+  if (!fiche) return;
+  ficheDemandeeOuverte = true;
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete("produit");
+    history.replaceState(null, "", url);
+  } catch (e) { /* ignoré */ }
+  ouvrirFicheProduit(fiche.name);
 }
 
 function rendreFiche(p) {

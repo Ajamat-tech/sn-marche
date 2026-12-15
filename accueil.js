@@ -224,6 +224,114 @@
     });
   }
 
+  // ===== Vitrine des produits partenaires =====
+  function fcfa(n) { return new Intl.NumberFormat("fr-FR").format(n) + " FCFA"; }
+  function imageVitrine(src) {
+    return typeof src === "string" && /^(https:\/\/[^\s<>"']+|[A-Za-z0-9_.\/-]+\.(png|webp|jpe?g|svg))$/i.test(src) && !/placeholder/i.test(src);
+  }
+  var vitrineMinuteur = null, vitrinePause = false, vitrineIndex = 0, vitrineCartes = [];
+  function afficherVitrine(produits, boutiques) {
+    var sec = document.getElementById("vitrineSection"), rail = document.getElementById("vitrine");
+    if (!sec || !rail) return;
+    var parBoutique = {};
+    (boutiques || []).forEach(function (b) { if (b && b.id) parBoutique[String(b.id)] = b; });
+    var vus = {};
+    var choix = [];
+    (produits || []).forEach(function (p) {
+      if (!p || p.kind === "pack" || p.disponible === false) return;
+      var offres = (Array.isArray(p.offres) ? p.offres : []).filter(function (o) { return o && o.est_disponible !== false; });
+      offres.sort(function (a, b) { return (b.mis_en_avant === true) - (a.mis_en_avant === true); });
+      var o = offres[0] || p;
+      var bq = parBoutique[String(p.boutique_id || o.boutique_id || "")];
+      if (!bq || !bq.slug || !imageVitrine(p.img)) return;
+      var cle = String(bq.id) + "|" + norm(p.name);
+      if (vus[cle]) return;
+      vus[cle] = true;
+      var prix = Number(o.prix ?? o.prix_xof ?? p.price);
+      var promo = Number(o.prix_promotionnel_xof ?? 0);
+      var variantes = Array.isArray(p.variantes) ? p.variantes.filter(function (v) { return v && v.epuise !== true && Number(v.prix) > 0; }) : [];
+      var aPartir = false;
+      if (variantes.length) {
+        var mini = Math.min.apply(null, variantes.map(function (v) { return Number(v.prix); }));
+        if (Number.isFinite(mini) && mini > 0) { prix = mini; promo = 0; aPartir = true; }
+      }
+      if (!Number.isFinite(prix) || prix <= 0) return;
+      choix.push({ produit: p, boutique: bq, offre: o, prix: prix, promo: promo > 0 && promo < prix ? promo : 0, aPartir: aPartir });
+    });
+    choix = choix.slice(0, 6);
+    if (!choix.length) { sec.classList.add("hidden"); return; }
+    rail.textContent = "";
+    vitrineCartes = choix.map(function (x) {
+      var a = el("a", "vitrine-carte");
+      a.href = PAGE_BOUTIQUE + "?b=" + encodeURIComponent(x.boutique.slug) + "&produit=" + encodeURIComponent(x.produit.id);
+      a.className += " vitrine-lien";
+      a.setAttribute("aria-label", "Voir " + x.produit.name + " chez " + x.boutique.nom_public);
+      var img = el("img", "vitrine-photo"); img.src = x.produit.img; img.alt = x.produit.name; img.loading = "lazy"; img.decoding = "async"; a.appendChild(img);
+      var corps = el("div", "vitrine-corps");
+      var marque = el("div", "vitrine-marque");
+      if (imageVitrine(x.boutique.logo_path)) {
+        var logo = el("img"); logo.src = x.boutique.logo_path; logo.alt = ""; logo.loading = "lazy"; marque.appendChild(logo);
+      } else marque.appendChild(icone("fa-solid fa-store"));
+      marque.appendChild(document.createTextNode(x.boutique.nom_public));
+      corps.appendChild(marque);
+      corps.appendChild(el("h3", "vitrine-nom", x.produit.name));
+      if (x.offre.mis_en_avant === true) corps.appendChild(el("span", "vitrine-badge", "Coup de cœur"));
+      else if (x.promo) corps.appendChild(el("span", "vitrine-badge", "Promo"));
+      var prix = el("p", "vitrine-prix");
+      if (x.aPartir) prix.appendChild(el("small", null, "À partir de"));
+      prix.appendChild(document.createTextNode(fcfa(x.promo || x.prix)));
+      if (x.promo) { var old = el("s"); old.textContent = fcfa(x.prix); prix.appendChild(old); }
+      corps.appendChild(prix);
+      var voir = el("span", "vitrine-voir", "Voir le produit "); voir.appendChild(icone("fa-solid fa-arrow-right")); corps.appendChild(voir);
+      a.appendChild(corps);
+      rail.appendChild(a);
+      return a;
+    });
+    sec.classList.remove("hidden");
+    var ctl = document.getElementById("vitrineCtl"), dots = document.getElementById("vitrineDots");
+    var pause = document.getElementById("vitrinePause");
+    if (dots) dots.textContent = "";
+    if (vitrineCartes.length < 2) { if (ctl) ctl.hidden = true; return; }
+    if (ctl) ctl.hidden = false;
+    if (pause) pause.hidden = REDUIT;
+    vitrineCartes.forEach(function (a, i) {
+      var b = el("button"); b.type = "button"; b.setAttribute("aria-label", "Produit " + (i + 1)); b.className = i === 0 ? "on" : "";
+      b.addEventListener("click", function () { allerVitrine(i, "smooth"); });
+      if (dots) dots.appendChild(b);
+    });
+    function marquerVitrine(i) { vitrineIndex = i; if (dots) Array.prototype.forEach.call(dots.children, function (d, k) { d.className = k === i ? "on" : ""; }); }
+    function allerVitrine(i, comportement) {
+      i = Math.max(0, Math.min(vitrineCartes.length - 1, i));
+      var c = vitrineCartes[i];
+      rail.scrollTo({ left: c.offsetLeft - rail.offsetLeft, behavior: comportement || "auto" });
+      marquerVitrine(i);
+    }
+    function relancerVitrine() {
+      clearInterval(vitrineMinuteur); vitrineMinuteur = null;
+      if (REDUIT || vitrinePause || vitrineCartes.length < 2) return;
+      vitrineMinuteur = setInterval(function () {
+        if (!document.hidden) allerVitrine((vitrineIndex + 1) % vitrineCartes.length, "smooth");
+      }, 6000);
+    }
+    rail.addEventListener("scroll", function () {
+      var pos = rail.scrollLeft + rail.clientWidth * .35, meilleur = 0, ecart = Infinity;
+      vitrineCartes.forEach(function (c, i) { var d = Math.abs(c.offsetLeft - rail.offsetLeft - rail.scrollLeft); if (d < ecart) { ecart = d; meilleur = i; } });
+      if (meilleur !== vitrineIndex) marquerVitrine(meilleur);
+    }, { passive: true });
+    var survol = false;
+    rail.addEventListener("pointerenter", function () { survol = true; clearInterval(vitrineMinuteur); vitrineMinuteur = null; });
+    rail.addEventListener("pointerleave", function () { survol = false; relancerVitrine(); });
+    rail.addEventListener("focusin", function () { clearInterval(vitrineMinuteur); vitrineMinuteur = null; });
+    rail.addEventListener("focusout", function () { relancerVitrine(); });
+    if (pause) pause.addEventListener("click", function () {
+      vitrinePause = !vitrinePause;
+      pause.setAttribute("aria-label", vitrinePause ? "Reprendre la vitrine" : "Mettre la vitrine en pause");
+      pause.firstChild.className = vitrinePause ? "fa-solid fa-play" : "fa-solid fa-pause";
+      if (vitrinePause) clearInterval(vitrineMinuteur); else relancerVitrine();
+    });
+    relancerVitrine();
+  }
+
   async function charger() {
     if (!API_ON) { liste = DEFAUT; return afficher(); }
     try {
@@ -232,6 +340,7 @@
       clearTimeout(t);
       if (!r.ok) throw new Error(r.status);
       var data = await r.json();
+      afficherVitrine(data.produits, data.boutiques);
       liste = (Array.isArray(data.boutiques) ? data.boutiques : [])
         .filter(function (b) { return b && b.statut === "active"; })
         .map(function (b) {
