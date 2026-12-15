@@ -434,6 +434,7 @@ function normaliserCatalogue(article) {
     offre_id: article.offre_id || null,
     boutique_id: article.boutique_id || null,
     offres: Array.isArray(article.offres) ? article.offres : [],
+    variantes: Array.isArray(article.variantes) ? article.variantes : [],
     public_cible: article.public_cible || null,
     description: article.description || "",
     cree_le: article.cree_le || null
@@ -449,7 +450,8 @@ function normaliserArticle(article, boutiqueId) {
     price: Number.isFinite(prix) ? prix : article.price,
     offre_id: offre?.offre_id || null,
     boutique_id: offre?.boutique_id || null,
-    offres: offre ? [offre] : article.offres
+    offres: offre ? [offre] : article.offres,
+    variantes: (article.variantes || []).filter(v => !boutiqueId || v.boutique_id === boutiqueId)
   };
 }
 
@@ -648,7 +650,7 @@ function viderPanier(silencieux = false) {
   if (!silencieux) showToast("Panier vidé", "info");
 }
 
-function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
+function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null, variante = null) {
   if (estIndisponible(nom)) {
     showToast(`${nom} est actuellement indisponible`, "warning");
     return;
@@ -663,13 +665,19 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
     return;
   }
   const fiche = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
-  const offre = offrePourArticle(fiche);
-  const index = panier.findIndex(p => offre ? p.offre_id === offre.offre_id : p.name === nom);
+  // Produit à variantes : l'article du panier est la variante choisie (sa propre offre, son prix, son stock).
+  if (fiche && Array.isArray(fiche.variantes) && fiche.variantes.length && !(variante && variante.offre_id)) {
+    ouvrirFicheProduit(fiche.name);
+    return;
+  }
+  const offre = variante && variante.offre_id ? { offre_id: variante.offre_id, boutique_id: variante.boutique_id } : offrePourArticle(fiche);
+  const nomPanier = variante && variante.label ? `${nom} (${variante.label})` : nom;
+  const index = panier.findIndex(p => offre ? p.offre_id === offre.offre_id : p.name === nomPanier);
   if (index !== -1) {
     panier[index].quantity += quantite;
   } else {
     panier.push({
-      name: nom,
+      name: nomPanier,
       price: prix,
       quantity: quantite,
       offre_id: offre?.offre_id || null,
@@ -679,7 +687,7 @@ function addToCart(nom, prix, quantite = 1, imgSrc = null, event = null) {
   }
   saveCartToStorage();
   updateCartDisplay();
-  showToast(`${nom} ajouté au panier !`);
+  showToast(`${nomPanier} ajouté au panier !`);
   
   // Animation de vol vers le panier
   if (imgSrc && event) {
@@ -1034,7 +1042,39 @@ function produitsFiltres() {
   );
 }
 
+function aVariantes(p) { return Boolean(p) && Array.isArray(p.variantes) && p.variantes.length > 0; }
+function toutEpuise(p) { return aVariantes(p) && p.variantes.every(v => v.epuise); }
+function couleursDe(p) {
+  const vues = new Map();
+  (p.variantes || []).forEach(v => {
+    if (!v.couleur) return;
+    const k = v.couleur.toLowerCase();
+    const c = vues.get(k) || { couleur: v.couleur, hex: v.couleur_hex || null, image: null, dispo: false };
+    if (!c.image && v.image) c.image = v.image;
+    if (!c.hex && v.couleur_hex) c.hex = v.couleur_hex;
+    if (!v.epuise) c.dispo = true;
+    vues.set(k, c);
+  });
+  return [...vues.values()];
+}
+function taillesDe(p) {
+  const vues = new Map();
+  (p.variantes || []).forEach(v => { if (v.taille && !vues.has(v.taille.toLowerCase())) vues.set(v.taille.toLowerCase(), v.taille); });
+  return [...vues.values()];
+}
+function prixVariante(v) {
+  const normal = Number(v.prix_xof), promo = v.prix_promotionnel_xof != null ? Number(v.prix_promotionnel_xof) : NaN;
+  if (Number.isFinite(promo) && promo > 0 && promo < normal) return { prix: promo, ancien: normal, remise: Math.round((1 - promo / normal) * 100) };
+  return { prix: Number(v.prix), ancien: null, remise: 0 };
+}
+
 function infosPrix(p) {
+  if (aVariantes(p)) {
+    const prix = p.variantes.filter(v => !v.epuise).map(v => Number(v.prix)).filter(Number.isFinite);
+    const tous = prix.length ? prix : p.variantes.map(v => Number(v.prix)).filter(Number.isFinite);
+    const mini = Math.min(...tous), maxi = Math.max(...tous);
+    if (Number.isFinite(mini)) return { prix: mini, ancien: null, remise: 0, aPartirDe: mini !== maxi };
+  }
   const o = offreProduit(p);
   const normal = o ? Number(o.prix_xof) : NaN;
   const promo = o && o.prix_promotionnel_xof != null ? Number(o.prix_promotionnel_xof) : NaN;
@@ -1062,7 +1102,7 @@ function renderProduits(list) {
   list.forEach(p => {
     const isFav = favoris.includes(p.name);
     const pr = infosPrix(p);
-    const out = p.disponible === false;
+    const out = p.disponible === false || toutEpuise(p);
     const div = document.createElement("article");
     div.className = "item carte-produit" + (out ? " out" : "");
     div.dataset.produit = p.name;
@@ -1083,8 +1123,9 @@ function renderProduits(list) {
       <div class="cp-body">
         <span class="cp-cat">${escapeHtml(capitaliser(p.category))}</span>
         <h3>${escapeHtml(p.name)}</h3>
+        ${couleursDe(p).length ? `<div class="cp-pastilles" aria-label="Couleurs disponibles">${couleursDe(p).slice(0, 5).map(c => `<span class="${c.dispo ? "" : "off"}" title="${escapeHtml(c.couleur)}" style="background:${escapeHtml(c.hex || "#ddd")}"></span>`).join("")}${couleursDe(p).length > 5 ? `<em>+${couleursDe(p).length - 5}</em>` : ""}</div>` : ""}
         <div class="cp-foot">
-          <p class="price">${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s>` : ""}</p>
+          <p class="price">${pr.aPartirDe ? '<small class="cp-apartir">À partir de</small>' : ""}${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s>` : ""}</p>
           ${out
             ? '<span class="cp-rupture">Indisponible</span>'
             : `<button type="button" class="cp-add" data-add="${escapeHtml(p.name)}" aria-label="Ajouter ${escapeHtml(p.name)} au panier"><i class="fa-solid fa-plus"></i></button>`}
@@ -1162,37 +1203,91 @@ function renderFilters(liste) {
 }
 
 let ficheQuantite = 1;
+let ficheChoix = { couleur: null, taille: null };
+
+function varianteChoisie(p) {
+  const c = couleursDe(p).length > 0, t = taillesDe(p).length > 0;
+  if ((c && !ficheChoix.couleur) || (t && !ficheChoix.taille)) return null;
+  return p.variantes.find(v => (v.couleur || null) === (c ? ficheChoix.couleur : null) && (v.taille || null) === (t ? ficheChoix.taille : null)) || null;
+}
+
 function ouvrirFicheProduit(nom) {
   const p = produits.find(x => x.name === nom);
   const modal = document.getElementById("produitModal");
-  const contenu = document.getElementById("produitModalContent");
-  if (!p || !modal || !contenu) return;
+  if (!p || !modal) return;
   ficheQuantite = 1;
-  const pr = infosPrix(p);
+  ficheChoix = { couleur: null, taille: null };
+  if (aVariantes(p)) {
+    // Présélection : la première couleur disponible ; la taille s'il n'y en a qu'une seule possible.
+    const cs = couleursDe(p);
+    if (cs.length) ficheChoix.couleur = (cs.find(c => c.dispo) || cs[0]).couleur;
+    const ts = taillesDe(p);
+    if (ts.length === 1) ficheChoix.taille = ts[0];
+  }
+  rendreFiche(p);
+  modal.classList.add("active");
+}
+
+function rendreFiche(p) {
+  const contenu = document.getElementById("produitModalContent");
+  if (!contenu) return;
+  const avec = aVariantes(p);
+  const cs = avec ? couleursDe(p) : [], ts = avec ? taillesDe(p) : [];
+  const v = avec ? varianteChoisie(p) : null;
   const o = offreProduit(p);
-  const out = p.disponible === false;
-  const stockFaible = o && o.gestion_stock === true && Number(o.stock_disponible) > 0 && Number(o.stock_disponible) <= 5;
-  const photo = p.img && !/placeholder\.png$/i.test(p.img)
-    ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" onerror="imageEchec(this)">`
+  const out = p.disponible === false || toutEpuise(p);
+  const pr = v ? prixVariante(v) : infosPrix(p);
+  const stock = v ? (v.stock_disponible != null ? Number(v.stock_disponible) : null) : (o && o.gestion_stock === true ? Number(o.stock_disponible) : null);
+  const stockFaible = stock != null && stock > 0 && stock <= 5;
+  const couleurSel = cs.find(c => c.couleur === ficheChoix.couleur);
+  const imageGrande = (v && v.image) || (couleurSel && couleurSel.image) || p.img;
+  const photo = imageGrande && !/placeholder\.png$/i.test(imageGrande)
+    ? `<img src="${escapeHtml(imageGrande)}" alt="${escapeHtml(p.name)}" onerror="imageEchec(this)">`
     : '<div class="cp-vide"><i class="fa-solid fa-image" aria-hidden="true"></i></div>';
   const etiquettes = [
     p.public_cible && LIBELLE_PUBLIC[p.public_cible] ? `<span>${escapeHtml(LIBELLE_PUBLIC[p.public_cible])}</span>` : "",
     `<span>${escapeHtml(capitaliser(p.category))}</span>`
   ].join("");
+  const blocCouleurs = cs.length ? `
+      <div class="fiche-choix">
+        <h4>Couleur${ficheChoix.couleur ? ` <span>${escapeHtml(ficheChoix.couleur)}</span>` : ""}</h4>
+        <div class="fiche-couleurs" role="radiogroup" aria-label="Couleur">
+          ${cs.map(c => `<button type="button" role="radio" aria-checked="${c.couleur === ficheChoix.couleur}" aria-label="${escapeHtml(c.couleur)}${c.dispo ? "" : " (épuisé)"}" class="fc${c.couleur === ficheChoix.couleur ? " sel" : ""}${c.dispo ? "" : " off"}" data-couleur="${escapeHtml(c.couleur)}" title="${escapeHtml(c.couleur)}${c.dispo ? "" : " (épuisé)"}">
+            ${c.image ? `<img src="${escapeHtml(c.image)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+            ${!c.image ? `<span class="pastille" style="background:${escapeHtml(c.hex || "#ddd")}"></span>` : ""}
+          </button>`).join("")}
+        </div>
+      </div>` : "";
+  const blocTailles = ts.length ? `
+      <div class="fiche-choix">
+        <h4>Taille${ficheChoix.taille ? ` <span>${escapeHtml(ficheChoix.taille)}</span>` : ""}</h4>
+        <div class="fiche-tailles" role="radiogroup" aria-label="Taille">
+          ${ts.map(t => {
+            const existe = p.variantes.some(x => (x.taille || "").toLowerCase() === t.toLowerCase() && (!cs.length || !ficheChoix.couleur || x.couleur === ficheChoix.couleur));
+            const dispo = p.variantes.some(x => (x.taille || "").toLowerCase() === t.toLowerCase() && (!cs.length || !ficheChoix.couleur || x.couleur === ficheChoix.couleur) && !x.epuise);
+            return `<button type="button" role="radio" aria-checked="${t === ficheChoix.taille}" class="ft${t === ficheChoix.taille ? " sel" : ""}${dispo ? "" : " off"}" data-taille="${escapeHtml(t)}"${existe ? "" : " disabled"}>${escapeHtml(t)}</button>`;
+          }).join("")}
+        </div>
+      </div>` : "";
+  let aide = "";
+  if (avec && !v) aide = cs.length && !ficheChoix.couleur ? "Choisissez une couleur" : "Choisissez une taille";
+  const indispo = out || (avec && v && v.epuise);
   contenu.innerHTML = `
     <button type="button" class="fiche-close" id="ficheFermer" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button>
     <div class="fiche-photo">${photo}</div>
     <div class="fiche-corps">
       <div class="fiche-etiquettes">${etiquettes}</div>
       <h2 id="produitModalTitre">${escapeHtml(p.name)}</h2>
-      <p class="fiche-prix">${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s> <span class="cp-badge promo">-${pr.remise} %</span>` : ""}</p>
-      ${p.description ? `<p class="fiche-desc">${escapeHtml(p.description)}</p>` : ""}
-      ${stockFaible ? `<p class="fiche-stock"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Plus que ${Number(o.stock_disponible)} en stock</p>` : ""}
+      <p class="fiche-prix">${!v && pr.aPartirDe ? '<small class="cp-apartir">À partir de</small> ' : ""}${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s> <span class="cp-badge promo">-${pr.remise} %</span>` : ""}</p>
+      ${p.description ? `<h4 class="fiche-titre-desc">Description</h4><p class="fiche-desc">${escapeHtml(p.description)}</p>` : ""}
+      ${blocCouleurs}${blocTailles}
+      ${stockFaible ? `<p class="fiche-stock"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Plus que ${stock} en stock</p>` : ""}
+      ${avec && v && v.epuise ? '<p class="fiche-stock"><i class="fa-solid fa-ban" aria-hidden="true"></i> Cette combinaison est épuisée</p>' : ""}
       <div class="fiche-actions">
         ${out
           ? '<button type="button" class="fiche-ajouter" disabled><i class="fa-solid fa-ban"></i> Indisponible</button>'
-          : `<div class="fiche-qte"><button type="button" id="ficheMoins" aria-label="Diminuer"><i class="fa-solid fa-minus"></i></button><span id="ficheQte">1</span><button type="button" id="fichePlus" aria-label="Augmenter"><i class="fa-solid fa-plus"></i></button></div>
-             <button type="button" class="fiche-ajouter" id="ficheAjouter"><i class="fa-solid fa-cart-plus"></i> Ajouter au panier</button>`}
+          : `<div class="fiche-qte"><button type="button" id="ficheMoins" aria-label="Diminuer"><i class="fa-solid fa-minus"></i></button><span id="ficheQte">${ficheQuantite}</span><button type="button" id="fichePlus" aria-label="Augmenter"><i class="fa-solid fa-plus"></i></button></div>
+             <button type="button" class="fiche-ajouter" id="ficheAjouter"${aide || indispo ? " disabled" : ""}><i class="fa-solid fa-cart-plus"></i> ${aide || (indispo ? "Épuisé" : "Ajouter au panier")}</button>`}
       </div>
     </div>`;
   const maj = () => { const q = document.getElementById("ficheQte"); if (q) q.textContent = String(ficheQuantite); };
@@ -1200,8 +1295,25 @@ function ouvrirFicheProduit(nom) {
   on("ficheFermer", fermerFicheProduit);
   on("ficheMoins", () => { ficheQuantite = Math.max(1, ficheQuantite - 1); maj(); });
   on("fichePlus", () => { ficheQuantite = Math.min(20, ficheQuantite + 1); maj(); });
-  on("ficheAjouter", (e) => { addToCart(p.name, p.price, ficheQuantite, null, null); fermerFicheProduit(); });
-  modal.classList.add("active");
+  contenu.querySelectorAll("[data-couleur]").forEach(el => el.addEventListener("click", () => {
+    ficheChoix.couleur = el.dataset.couleur;
+    // Si la taille choisie n'existe pas ou est épuisée dans cette couleur, on la retire.
+    const ok = p.variantes.some(x => x.couleur === ficheChoix.couleur && (x.taille || null) === (ficheChoix.taille || null) && !x.epuise);
+    if (ficheChoix.taille && !ok && ts.length > 1) ficheChoix.taille = null;
+    rendreFiche(p);
+  }));
+  contenu.querySelectorAll("[data-taille]").forEach(el => el.addEventListener("click", () => { ficheChoix.taille = el.dataset.taille; rendreFiche(p); }));
+  on("ficheAjouter", () => {
+    if (avec) {
+      const choisie = varianteChoisie(p);
+      if (!choisie || choisie.epuise) return;
+      const label = [choisie.couleur, choisie.taille].filter(Boolean).join(", ");
+      addToCart(p.name, Number(choisie.prix), ficheQuantite, null, null, { offre_id: choisie.offre_id, boutique_id: choisie.boutique_id, label });
+    } else {
+      addToCart(p.name, p.price, ficheQuantite, null, null);
+    }
+    fermerFicheProduit();
+  });
 }
 
 function fermerFicheProduit() {
@@ -2126,11 +2238,11 @@ async function envoyerCommande(commande) {
 
 function retirerArticlesIndisponibles() {
   const avant = panier.length;
-  const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => p.offres || []);
+  const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => [...(p.offres || []), ...(p.variantes || [])]);
   panier = panier.filter(item => {
     if (!item.offre_id) return !estIndisponible(item.name);
     const offre = offres.find(o => o && o.offre_id === item.offre_id);
-    return Boolean(offre) && offre.est_disponible !== false;
+    return Boolean(offre) && offre.est_disponible !== false && offre.epuise !== true;
   });
   // Aligner les prix du panier sur les offres à jour, sans mélanger les boutiques.
   panier.forEach(item => {
@@ -2405,7 +2517,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (add) {
       const nom = add.dataset.add;
       const item = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
-      if (item) addToCart(item.name, item.price, 1, item.img, e);
+      if (item && aVariantes(item)) ouvrirFicheProduit(item.name);
+      else if (item) addToCart(item.name, item.price, 1, item.img, e);
       return;
     }
     const pk = e.target.closest("button[data-pack]");

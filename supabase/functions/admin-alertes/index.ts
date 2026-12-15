@@ -23,10 +23,10 @@ Deno.serve(async (req) => {
     else if (String(e.ip).startsWith("admin:")) connexions.admin++;
   }
   const { data: offres } = await db.from("offres_boutique")
-    .select("id,produit_id,boutique_id,est_disponible,gestion_stock,stock_disponible,updated_at,statut")
+    .select("id,produit_id,boutique_id,est_disponible,gestion_stock,stock_disponible,updated_at,statut,couleur,taille")
     .eq("statut", "active");
   // deno-lint-ignore no-explicit-any
-  const enRupture = ((offres ?? []) as any[]).filter((o) =>
+  const enRupture = ((offres ?? []) as any[]).filter((o) => !o.couleur && !o.taille).filter((o) =>
     o.est_disponible === false || (o.gestion_stock === true && Number(o.stock_disponible ?? 0) <= 0));
   const ids = [...new Set(enRupture.map((o) => o.produit_id))];
   const { data: prods } = ids.length

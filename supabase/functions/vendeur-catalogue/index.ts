@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
         .or(`boutique_proprietaire_id.is.null,boutique_proprietaire_id.eq.${boutiqueId}`)
         .order("sort", { ascending: true }),
       db.from("offres_boutique")
-        .select("id,produit_id,sku_boutique,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant,updated_at")
+        .select("id,produit_id,sku_boutique,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant,updated_at,couleur,couleur_hex,taille,image_variante")
         .eq("boutique_id", boutiqueId),
     ]);
     const erreur = eProduits ?? eOffres;
@@ -69,7 +69,14 @@ Deno.serve(async (req) => {
 
     // deno-lint-ignore no-explicit-any
     const parProduit = new Map<string, any>();
+    // deno-lint-ignore no-explicit-any
+    const variantes = new Map<string, any[]>();
     for (const o of offres ?? []) {
+      if (o.couleur || o.taille) {
+        if (o.statut === "archivee") continue;
+        const l = variantes.get(o.produit_id) ?? []; l.push({ ...o, offre_id: o.id }); variantes.set(o.produit_id, l);
+        continue;
+      }
       if (!parProduit.has(o.produit_id)) parProduit.set(o.produit_id, { ...o, offre_id: o.id });
     }
 
@@ -85,7 +92,7 @@ Deno.serve(async (req) => {
       boutique: { id: boutique.id, nom_public: boutique.nom_public, statut: boutique.statut },
       // deno-lint-ignore no-explicit-any
       produits: produitsCatalogue.map((p: any) => ({
-        ...p, mien: p.boutique_proprietaire_id === boutiqueId, boutique_proprietaire_id: undefined, offre: parProduit.get(p.id) ?? null,
+        ...p, mien: p.boutique_proprietaire_id === boutiqueId, boutique_proprietaire_id: undefined, offre: parProduit.get(p.id) ?? null, variantes: variantes.get(p.id) ?? [],
       })),
     });
   }
@@ -110,7 +117,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: existantes, error: eExistante } = await db.from("offres_boutique")
-    .select("*").eq("boutique_id", boutiqueId).eq("produit_id", produitId).limit(1);
+    .select("*").eq("boutique_id", boutiqueId).eq("produit_id", produitId).is("couleur", null).is("taille", null).limit(1);
   if (eExistante) { console.error("Catalogue vendeur :", eExistante.message); return json({ error: "Erreur serveur" }, 500); }
   const existante = existantes?.[0] ?? null;
 
@@ -168,6 +175,18 @@ Deno.serve(async (req) => {
       .update(row).eq("id", existante.id).select("id");
     if (error) { console.error("Catalogue vendeur :", error.message); return json({ error: "Erreur serveur" }, 500); }
     if (!data?.[0]) return json({ error: "Offre introuvable" }, 404);
+    // Les variantes qui suivaient l'ancien prix suivent le nouveau (celles qui ont un prix propre ne bougent pas).
+    if (existante.prix_xof !== prix || (existante.prix_promotionnel_xof ?? null) !== promo) {
+      const { data: vs } = await db.from("offres_boutique").select("id,prix_xof,prix_promotionnel_xof,couleur,taille")
+        .eq("boutique_id", boutiqueId).eq("produit_id", produitId);
+      // deno-lint-ignore no-explicit-any
+      for (const x of (vs ?? []) as any[]) {
+        if (!(x.couleur || x.taille)) continue;
+        if (x.prix_xof === existante.prix_xof && (x.prix_promotionnel_xof ?? null) === (existante.prix_promotionnel_xof ?? null)) {
+          await db.from("offres_boutique").update({ prix_xof: prix, prix_promotionnel_xof: promo, updated_at: new Date().toISOString() }).eq("id", x.id);
+        }
+      }
+    }
   } else {
     const { data, error } = await db.from("offres_boutique").insert(row).select("id");
     if (error) {
