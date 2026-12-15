@@ -1,0 +1,27 @@
+{
+  "id": "./vendeur.html",
+  "name": "SN Market Vendeur",
+  "short_name": "SN Vendeur",
+  "description": "Espace vendeur SN Market",
+  "start_url": "./vendeur.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDF2D4",
+  "theme_color": "#FF7800",
+  "orientation": "portrait-primary",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
