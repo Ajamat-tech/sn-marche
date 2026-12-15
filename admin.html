@@ -494,11 +494,14 @@
         </div>
 
         <div class="card">
-          <h3><i class="fa-brands fa-whatsapp"></i> Contact partenaires</h3>
+          <h3><i class="fa-brands fa-whatsapp"></i> Contact du site</h3>
           <label class="f" for="ctnWa">WhatsApp pour devenir partenaire (avec l'indicatif, chiffres uniquement)</label>
           <input class="inp" id="ctnWa" maxlength="25" inputmode="numeric" placeholder="221762063629" />
-          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">Ce numéro alimente les boutons « Devenir partenaire » et « Ouvrir ma boutique » de l'accueil.</p>
-          <input type="hidden" id="ctnTel" /><input type="hidden" id="ctnMail" />
+          <p style="font-size:.78rem;color:var(--muted);margin:6px 0 8px">Ce numéro alimente les boutons « Devenir partenaire » et « Ouvrir ma boutique » de l'accueil.</p>
+          <label class="f" for="ctnTel">Téléphone affiché sur les pages d'information</label>
+          <input class="inp" id="ctnTel" maxlength="25" placeholder="+221 78 103 37 96" />
+          <label class="f" for="ctnMail">E-mail affiché sur les pages d'information</label>
+          <input class="inp" id="ctnMail" type="email" maxlength="120" placeholder="ajamatholding@gmail.com" autocomplete="email" />
           <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="contact"><i class="fa-solid fa-floppy-disk"></i> Enregistrer le contact</button><span class="ctn-maj" id="ctnMaj-contact"></span></p>
         </div>
 
@@ -1653,7 +1656,6 @@ const VIS_LISTS = [
   { cle: "portraits", type: "portrait", format: "portrait_accueil", titre: "Bannières d'accueil — téléphone", note: "Format 4/5.", max: 8 },
   { cle: "affiches", type: "affiche", format: "affiche_accueil", titre: "Affiches « À la une »", note: "Format 4/5. Lien : boutiques, vendre, cat:mode ou shop:diza-shop.", max: 12 },
 ];
-const VIS_LIEN = /^(boutiques|vendre|cat:[a-z0-9-]{1,30}|shop:[a-z0-9-]{1,60})$/;
 
 function renderVisuels() {
   if (!ctnVisuels) return;
