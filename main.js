@@ -1301,6 +1301,7 @@ function rendreFiche(p) {
       ${p.description ? `<h4 class="fiche-titre-desc">Description</h4><p class="fiche-desc">${escapeHtml(p.description)}</p>` : ""}
       ${blocCouleurs}${blocTailles}
       ${stockFaible ? `<p class="fiche-stock"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Plus que ${stock} en stock</p>` : ""}
+      ${stock != null && stock > 5 ? `<p class="fiche-stock"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Stock disponible : ${stock}</p>` : ""}
       ${avec && v && v.epuise ? '<p class="fiche-stock"><i class="fa-solid fa-ban" aria-hidden="true"></i> Cette combinaison est épuisée</p>' : ""}
       <div class="fiche-actions">
         ${out
