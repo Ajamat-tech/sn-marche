@@ -133,6 +133,19 @@
     .o-actions button, .o-actions a { flex: 1 1 auto; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: .9rem; }
     .o-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
     .o-actions .danger { color: var(--red); }
+    .lien-client { border: 0; background: none; color: var(--orange-d); font: inherit; font-size: .82rem; font-weight: 600; padding: 0 0 0 6px; cursor: pointer; text-decoration: underline; }
+    #clientModal .box { max-width: 560px; }
+    .client-ident { font-size: .95rem; line-height: 1.6; }
+    .client-ident small { display: block; color: var(--muted); }
+    .client-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+    .client-stat { background: #faf6f0; border-radius: 10px; padding: 10px 12px; font-size: .82rem; color: var(--muted); }
+    .client-stat b { display: block; color: var(--ink); font-size: 1.05rem; margin-top: 2px; }
+    .client-history h3 { margin: 14px 0 6px; font-size: .95rem; }
+    .client-ord { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .client-ord > div:first-child { min-width: 0; }
+    .client-ord small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+    .client-ord-r { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .client-ord-r > span:first-child { font-weight: 600; font-size: .88rem; }
     .crs-card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--orange); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
     .crs-card.a_affecter { border-left-color: var(--red); }
     .crs-card.en_cours { border-left-color: var(--blue); }
@@ -687,6 +700,16 @@
       </div>
     </form>
   </div>
+  <div class="modal" id="clientModal" role="dialog" aria-modal="true" aria-labelledby="clTitle">
+    <div class="box">
+      <h2 id="clTitle"><i class="fa-solid fa-user"></i> Fiche client</h2>
+      <div id="clBody"></div>
+      <div class="row between" style="margin-top:16px">
+        <button class="btn" type="button" id="clClose">Fermer</button>
+        <a class="btn primary" id="clWa" href="#" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+      </div>
+    </div>
+  </div>
   <div class="modal" id="comModal" role="dialog" aria-modal="true" aria-labelledby="comTitle">
     <div class="box">
       <h2 id="comTitle"><i class="fa-solid fa-file-invoice-dollar"></i> Relevé</h2>
@@ -877,6 +900,41 @@ function livraisonTexteCmd(c) {
   const heureTxt = !heure ? "" : heure === "dès que possible" ? heure : `à ${heure}`;
   return `Livraison souhaitée${jour ? ` le ${jour}` : ""}${heureTxt ? ` ${heureTxt}` : ""}`;
 }
+function telNormalise(v) {
+  let d = String(v || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  return d.length === 9 && d.startsWith("7") ? `221${d}` : d;
+}
+function ouvrirFicheClient(tel) {
+  const cle = telNormalise(tel);
+  if (!cle) return toast("Téléphone du client absent", true);
+  const liste = commandes.filter(c => telNormalise(c.tel) === cle)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (!liste.length) return toast("Client introuvable", true);
+  const nom = liste.find(c => c.nom)?.nom || "Client";
+  const valides = liste.filter(c => c.statut !== "annulee");
+  const ca = valides.reduce((s, c) => s + (Number(c.total) || 0), 0);
+  const livrees = liste.filter(c => c.statut === "livree").length;
+  const annulees = liste.filter(c => c.statut === "annulee").length;
+  const affiche = String(tel || liste[0].tel || "");
+  const derniere = new Date(liste[0].date);
+  $("clBody").innerHTML = `<div class="client-ident"><b>${esc(nom)}</b>
+      <div><i class="fa-solid fa-phone"></i> ${esc(affiche)}</div>
+      <small>Dernière commande : ${derniere.toLocaleDateString("fr-FR")} ${derniere.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</small></div>
+    <div class="client-stats">
+      <div class="client-stat">Commandes<b>${liste.length}</b></div>
+      <div class="client-stat">Livrées<b>${livrees}</b></div>
+      <div class="client-stat">Annulées<b>${annulees}</b></div>
+      <div class="client-stat">Total hors annulées<b>${fcfa(ca)}</b></div>
+    </div>
+    <div class="client-history"><h3>Commandes récentes</h3>
+      ${liste.slice(0, 12).map(c => `<div class="client-ord"><div><b>${esc(c.id)}</b><small>${new Date(c.date).toLocaleDateString("fr-FR")}${c.boutique ? ` · ${esc(c.boutique)}` : ""}</small></div><div class="client-ord-r"><span>${fcfa(c.total)}</span><span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div></div>`).join("")}
+      ${liste.length > 12 ? `<p style="color:var(--muted);font-size:.8rem">12 commandes affichées sur ${liste.length}.</p>` : ""}
+    </div>
+    <p style="color:var(--muted);font-size:.8rem;margin:10px 0 0">Synthèse calculée sur les ${commandes.length} commandes chargées par l'admin.</p>`;
+  $("clWa").href = `https://wa.me/${cle}`;
+  $("clientModal").classList.add("active");
+}
 function carteCmd(c) {
   const d = new Date(c.date), tel = String(c.tel || "").replace(/[^\d+]/g, "");
   const wa = tel.replace(/^\+/, "").replace(/^(7\d{8})$/, "221$1");
@@ -885,7 +943,7 @@ function carteCmd(c) {
   return `<article class="order ${esc(c.statut)}">
     <div class="o-head"><div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${esc(livraisonTexteCmd(c))}${c.boutique ? ` · ${esc(c.boutique)}` : ""}</div></div>
       <span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div>
-    <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b><br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
+    <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b>${tel ? ` <button class="lien-client" type="button" data-client="${esc(c.tel)}">Fiche client</button>` : ""}<br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
     ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Wave déclaré (non vérifié), réf. <b>${esc(c.paiement.ref)}</b></div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré</div>`}
     ${c.statut === "annulee" && c.motif ? `<div class="o-motif"><i class="fa-solid fa-ban"></i> Motif : ${esc(c.motif)}</div>` : ""}
     <div class="o-items">${(c.panier || []).map(p => `<div><span>${esc(p.name)} x ${esc(p.quantity)}</span><span>${fcfa(p.price * p.quantity)}</span></div>`).join("")}
@@ -2356,17 +2414,20 @@ document.addEventListener("DOMContentLoaded", () => {
   $("cmdRefresh").addEventListener("click", () => chargerCommandes());
   $("cmdFilters").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cs; if (f) { filtreCmd = f; $("cmdSearch").value = ""; renderCmd(); } });
   $("cmdList").addEventListener("click", e => {
+    const fiche = e.target.closest("button[data-client]");
+    if (fiche) { ouvrirFicheClient(fiche.dataset.client); return; }
     const b = e.target.closest("button[data-oa]"); if (!b) return;
     if (b.dataset.oa === "annuler") ouvrirAnnulation(b.dataset.id); else changerStatut(b.dataset.id, b.dataset.oa);
   });
   $("cancelForm").addEventListener("submit", confirmerAnnulation);
   $("cBack").addEventListener("click", () => $("cancelModal").classList.remove("active"));
+  $("clClose").addEventListener("click", () => $("clientModal").classList.remove("active"));
   $("alerts").addEventListener("click", e => {
     const li = e.target.closest("li[data-i]"); if (!li) return;
     const it = JSON.parse($("alerts").dataset.items || "[]")[Number(li.dataset.i)]; if (!it) return;
     if (it.cible) { filtreCmd = it.cible; $("cmdSearch").value = ""; renderCmd(); onglet("cmd"); } else if (it.onglet) onglet(it.onglet);
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("accesModal").classList.remove("active"); $("cancelModal").classList.remove("active"); $("comModal").classList.remove("active"); fermerBoutiqueForm(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { $("modal").classList.remove("active"); $("accesModal").classList.remove("active"); $("cancelModal").classList.remove("active"); $("clientModal").classList.remove("active"); $("comModal").classList.remove("active"); fermerBoutiqueForm(); } });
   const t = store.get("admintoken");
   if (t && API_ENABLED) { token = t; ouvrir(); }
 });
