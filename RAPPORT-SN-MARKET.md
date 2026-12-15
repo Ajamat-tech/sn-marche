@@ -18,7 +18,7 @@ Le rebranding est **testé localement** : tests backend et marketplace `TOUT PAS
 ## 2. Positionnement et acteurs
 
 - **Groupe** : Ajamat Business Group.
-- **Filiale opératrice** : Ajamat Tech.
+- **Filiale opératrice** : Ajamat Digitale.
 - **Produit** : SN MARKET, anciennement Maison Casa, SN Marché puis Sen Marché.
 - **Signature** : « Votre marché, toutes vos envies. »
 - **Boutique historique** : `maison-casa`, conservée comme identifiant technique.
