@@ -37,7 +37,7 @@ Développeur : Ajamat Digitale (travaille en français). Déploiement : GitHub P
 | `config.js` | **Configuration unique** : `API_URL` (Supabase) et numéro WhatsApp, lue par toutes les pages |
 | `suivi.html` | Suivi de commande client (numéro + 4 derniers chiffres du téléphone, frise de statut, actualisation 20 s) |
 | `a-propos.html`, `mentions-legales.html`, `conditions.html`, `confidentialite.html` | Pages d'information autonomes (styles `accueil.css`), liens de pied de page |
-| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), boutiques (création/statut/contacts/logo/bannière), livreurs, courses, frais, équipe, export CSV |
+| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), boutiques (création/statut/contacts/logo/bannière), livreurs, courses, frais, équipe, fiche client, export CSV |
 | `livreur.html` | Espace livreur autonome : identifiant + PIN, missions assignées, accepter/récupérer/en route/livrer/échec, filtres et actualisation 30 s |
 | `sw.js` | Service worker (cache `sn-marche-cache-vN`, **incrémenter N à chaque déploiement**) |
 | `offline.html`, `manifest.json`, `icons/`, `images/` | PWA et médias |
@@ -167,9 +167,11 @@ Backend live sur le projet Supabase `sxnljgluhkldmztgyopk` (projet renommé `sn-
 
 - **Contact public et marque unique (2026-12-15, déployé)** : les champs téléphone et e-mail du contenu sont maintenant visibles dans **Admin > Contenu du site > Contact du site** et appliqués aux pages d'information (`a-propos.html`, `confidentialite.html`, `mentions-legales.html`) via `data-contact` ; le WhatsApp partenaire met aussi à jour le lien affiché. `visuels-site.js` applique ces coordonnées et le nom de l'éditeur (`data-editeur`) depuis le cache puis `/contenu-site`, sans écraser les valeurs par défaut si un champ est vide. Décision utilisateur : **Ajamat Digitale** devient la mention unique ; `livreur.html`, `CONTEXT.md` et `RAPPORT-SN-MARKET.md` sont alignés. Commit `ec075b1` (contact) puis `db92ea5` (marque) ; CI `49485343881`/Pages `49485343935` puis CI `49485670136`/Pages `49485670151` réussis, cache SW v56. Vérifications locales : coordonnées et éditeur personnalisés appliqués sur À propos et Confidentialité ; live : `visuels-site.js` 200, `livreur.html` affiche Ajamat Digitale, cache v56. Aucune migration.
 
+- **Fiche client par téléphone (2026-12-15, déployé)** : un bouton **Fiche client** sur chaque commande admin regroupe les commandes du même numéro (normalisation `+221`, `00` et 9 chiffres commençant par 7). La modale affiche le nom, le téléphone, la dernière commande, le nombre de commandes, les livrées, les annulées, le total hors annulées, les 12 dernières commandes et un lien WhatsApp. La synthèse est calculée sur les commandes déjà chargées par l'admin ; aucun appel backend ni migration. Commits `2803f1d` puis `cb9675c` ; CI `49489082039`/Pages `49489081911` puis CI `49489331252`/Pages `49489331388` réussis, cache SW v58. Vérifié en navigateur local et live : regroupement de `+221 77 123 45 67` et `77 123 45 67`, total hors annulées, lien WhatsApp, fermeture et affichage `1 commande`.
+
 - **Données production à trancher (2026-12-15)** : 77 lignes produit (73 produits distincts) sont `actif=false` alors que 71 offres restent `active`, dont 68 pour Maison Casa (72 produits) et 3 pour Élite, ce qui vide le catalogue public de Maison Casa. Le journal montre une désactivation manuelle par l'administrateur les 12 et 14 décembre (produits historiques), pas une régression de code. Décision en attente : réactiver les produits, archiver les offres orphelines ou laisser en l'état. La vitrine d'accueil n'affiche pour l'instant que 4 produits éligibles.
 
 Fonctionnalités restantes (par effort) :
-- Petit : fiche client par téléphone ; renommer les images sans accents (et la colonne `img`).
+- Petit : renommer les images sans accents (et la colonne `img`).
 - Moyen : rapports avancés ; codes promo ; quantités au poids (kg).
 - Gros : comptes Partner/Delivery ; message WhatsApp automatique ; notifications push ; paiement Wave automatique (clé d'API).
