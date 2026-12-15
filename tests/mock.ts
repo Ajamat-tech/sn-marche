@@ -73,6 +73,7 @@ const initial = (produits: any[] = []) => ({
   sous_commandes: [],
   sous_commande_lignes: [],
   sous_commande_evenements: [],
+  evaluations: [],
   paiements: [],
   commissions: [],
   commissions_eligibles: [],
@@ -101,7 +102,7 @@ export const reset = (seed: any[]) => {
 
 const pk: Record<string, string> = {
   organisations: "id", boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
-  commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id",
+  commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id", evaluations: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", contenu_site: "cle", acces: "role", login_attempts: "id",
   comptes: "id", journal: "id", commissions: "id", releves_commission: "id", livreurs_dossiers: "id", livreurs_documents: "id", missions_logistiques: "id", demandes_acces: "id",

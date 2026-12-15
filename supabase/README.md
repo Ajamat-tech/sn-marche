@@ -39,7 +39,7 @@ supabase secrets set VENDEUR_PIN_SALT=... VENDEUR_PIN_HASH=... ADMIN_PIN_SALT=..
 ```
 `ALLOWED_ORIGIN` = adresse exacte du site, sans slash final. Elle est obligatoire : sans elle, les navigateurs bloquent tous les appels (aucun site n'est autorisé).
 
-Déployer les 36 fonctions :
+Déployer les 37 fonctions :
 ```
 supabase functions deploy catalogue --no-verify-jwt
 supabase functions deploy boutiques --no-verify-jwt
@@ -50,6 +50,7 @@ supabase functions deploy commande --no-verify-jwt
 supabase functions deploy commande-marketplace --no-verify-jwt
 supabase functions deploy client-compte --no-verify-jwt
 supabase functions deploy client-commandes --no-verify-jwt
+supabase functions deploy client-avis --no-verify-jwt
 supabase functions deploy paiement-verifier --no-verify-jwt
 supabase functions deploy vendeur-login --no-verify-jwt
 supabase functions deploy vendeur-commandes --no-verify-jwt
@@ -93,7 +94,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 4. Après une commande, le client voit son numéro et `suivi.html` affiche l'avancement ; le vendeur entend une alerte à chaque nouvelle commande (touchez l'écran une fois pour activer le son).
 5. Dans `admin.html` (PIN admin) : ajouter un produit, changer un prix, modifier les frais, exporter le CSV, annuler une commande avec motif (le client le voit sur `suivi.html`), fermer la boutique (bandeau rouge sur le site et commandes refusées), régler les horaires de livraison.
 
-**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, en terminant par `20261214120000_missions_livreur_compte.sql`, puis redéployer les fonctions concernées. Les fonctions `livreur-login`, `livreur-missions` et `admin-missions` complètent le lot Livreurs autonome et sont déployées en production depuis le 2026-12-14 (36/36 fonctions ACTIVE), avec la migration appliquée et historisée. Le frontend `livreur.html` et l'onglet admin **Courses** sont publiés (commit `ddd8e47`, cache SW v48). Les lots Boutique et Équipe sont déployés en production depuis le 2026-12-14, avec les migrations appliquées et historisées. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
+**Mise à jour d'une installation existante** : appliquer les migrations de `supabase/migrations/` dans l'ordre, en terminant par `20261214120000_missions_livreur_compte.sql`, puis redéployer les fonctions concernées. Les fonctions `livreur-login`, `livreur-missions` et `admin-missions` complètent le lot Livreurs autonome et sont déployées en production depuis le 2026-12-14 (36/36 fonctions ACTIVE en production ; `client-avis` est ajoutée dans le dépôt et reste à déployer), avec la migration appliquée et historisée. Le frontend `livreur.html` et l'onglet admin **Courses** sont publiés (commit `ddd8e47`, cache SW v48). Les lots Boutique et Équipe sont déployés en production depuis le 2026-12-14, avec les migrations appliquées et historisées. Le projet live est déjà en v9 : ne pas réappliquer la RPC `creer_commande_marketplace`.
 
 ## 6. Schéma de référence
 - `supabase/schema.sql` est la baseline complète de l'état cible des lots Boutique, Équipe et Livreurs : 39 tables, 6 vues, 16 fonctions, 69 clés étrangères, 112 index et 10 triggers. Les migrations restent l'historique ; la baseline décrit l'état final. La migration `20261209220000_annulation_marketplace.sql` ajoute la RPC `annuler_sous_commande_marketplace` ; `20261209230000_commissions_marketplace.sql` ajoute le trigger de commissions ; `20261210160000_date_heure_livraison.sql` ajoute le jour et l'heure de livraison ; `20261210213000_releves_commission.sql` ajoute les relevés et règlements ; `20261211150000_contenu_site.sql` ajoute `contenu_site` ; `20261212120000_boutiques_logo_banniere.sql` ajoute `boutiques.banniere_path` et le bucket `boutiques-images` ; `20261212100000_boutique_medias_suppression.sql` ajoute `boutique_bannieres`, le backfill, la vue `boutiques_compteurs` et la fonction `supprimer_boutique_vide` ; `20261213100000_equipe_roles_acces.sql` ajoute `comptes.equipe_role` et `demandes_acces` ; `20261214100000_livreurs_dossiers.sql` ajoute `livreurs_dossiers`, `livreurs_documents`, leurs index et le bucket privé `livreurs-documents` ; `20261214120000_missions_livreur_compte.sql` rattache `missions_logistiques` aux comptes livreurs (`livreur_compte_id`, FK et index).
@@ -104,15 +105,16 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 ## Ce que fait chaque fonction
 | Fonction | Accès | Rôle |
 |---|---|---|
-| `catalogue` | public (lecture) | produits actifs, offres par boutique, stock, frais de livraison |
-| `boutiques` | public (lecture) | boutiques actives, identifiant public = slug, sans UUID |
+| `catalogue` | public (lecture) | produits actifs, offres par boutique, stock, frais de livraison et note moyenne/nombre d'avis publiés par boutique |
+| `boutiques` | public (lecture) | boutiques actives, identifiant public = slug, sans UUID ; note moyenne et nombre d'avis publiés |
 | `boutique-image` | admin ou staff (sa boutique) | ancienne route de téléversement logo/bannière unique, conservée pour compatibilité ; le front utilise `boutique-media` |
 | `boutique-media` | admin ou staff (sa boutique) | téléverse le logo et jusqu'à 3 bannières (900 Ko, WebP/JPEG/PNG) dans `boutiques-medias`, les enregistre dans `boutique_bannieres` et journalise `media.logo` / `media.banniere` |
 | `boutique-bannieres` | public (lecture) | liste les bannières d'une boutique active pour la vitrine, avec CORS contrôlé |
 | `commande` | public | enregistre une commande historique après vérification, avec jour et heure de livraison demandés |
 | `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré, jour et heure enregistrés sur la commande principale |
-| `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`) |
+| `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`, avec identifiant de sous-commande et note boutique éventuelle) |
 | `client-commandes` | client connecté | historique des 20 dernières commandes du client, sans données d’un autre client |
+| `client-avis` | client connecté | note une boutique de 1 à 5 après une sous-commande livrée, une seule fois par sous-commande, sans commentaire ; limite 20 refus par IP et 10 minutes |
 | `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
 | `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres du catalogue de la boutique ; admin avec `toutes=1` : toutes les boutiques, avec leur nom |

@@ -1,4 +1,5 @@
 // GET /catalogue : produits, packs et frais de livraison (public, lecture seule).
+import { notesBoutiques } from "../_shared/avis.ts";
 import { json, preflight } from "../_shared/auth.ts";
 import { boutiqueOuverte, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
 import { boutiqueOuverteMaintenant, creneauJour, planningBoutique } from "../_shared/horaires.ts";
@@ -49,6 +50,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const offresVisibles = ((offres.data ?? []) as any[]).filter((o) => idsVisibles.has(String(o.boutique_id).toLowerCase()));
 
+  const notes = await notesBoutiques(db);
   const par = await lireParametres(db);
   const frais = { A: par.frais_zone_a, B: par.frais_zone_b };
   const boutique = {
@@ -119,6 +121,7 @@ Deno.serve(async (req) => {
     boutiques: boutiquesVisibles.map((b: any) => {
       const planning = planningBoutique(b);
       const jour = creneauJour(planning, new Date().getUTCDay());
+      const note = notes.get(String(b.id).toLowerCase());
       return {
         id: b.id,
         slug: b.slug,
@@ -142,6 +145,8 @@ Deno.serve(async (req) => {
         jours_fermes: planning.filter((h) => h.ferme).map((h) => h.jour),
         modes_livraison: b.modes_livraison,
         frais: { A: b.frais_zone_a, B: b.frais_zone_b },
+        note_moyenne: note?.moyenne ?? null,
+        nb_avis: note?.nb_avis ?? 0,
       };
     }),
     produits: produitsVisibles.map((p: any) => {
