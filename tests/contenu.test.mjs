@@ -3,7 +3,7 @@ import { validerSection, fusionner, DEFAUTS, lienSur } from "../supabase/functio
 const v = (c, x) => validerSection(c, x);
 
 // Les valeurs par defaut passent toutes la validation (sinon l'admin ne pourrait pas les enregistrer).
-for (const c of ["annonce", "accueil", "categories", "contact"]) assert.ok(v(c, DEFAUTS[c]).ok, c);
+for (const c of ["annonce", "accueil", "categories", "contact", "visuels"]) assert.ok(v(c, DEFAUTS[c]).ok, c);
 assert.ok(v("legal", DEFAUTS.legal).ok);
 
 // Annonce
@@ -36,11 +36,21 @@ acc.garanties.pop(); assert.ok(!v("accueil", acc).ok);
 const acc2 = structuredClone(DEFAUTS.accueil); acc2.messages = []; assert.ok(!v("accueil", acc2).ok);
 const acc3 = structuredClone(DEFAUTS.accueil); acc3.garanties[0].icone = "fa-solid fa-x onclick=1"; assert.ok(!v("accueil", acc3).ok);
 
+// Visuels
+const vis = (o) => ({ logo: "", logo_sombre: "", bannieres: [], portraits: [], affiches: [], ...o });
+assert.ok(v("visuels", vis({ logo: "images/brand/logo.svg", bannieres: [{ url: "https://x.supabase.co/storage/v1/object/public/boutiques-medias/_plateforme/banniere-1.webp", alt: "Bannière" }] })).ok);
+assert.ok(!v("visuels", vis({ logo: "javascript:alert(1)" })).ok);
+assert.ok(!v("visuels", vis({ bannieres: [{ url: "https://x.test/a.webp", alt: "<b>x" }] })).ok);
+assert.ok(!v("visuels", vis({ affiches: [{ url: "https://x.test/a.webp", alt: "A", action: "javascript:alert(1)" }] })).ok);
+assert.ok(v("visuels", vis({ affiches: [{ url: "https://x.test/a.webp", alt: "A", action: "cat:mode" }] })).ok);
+assert.ok(!v("visuels", vis({ bannieres: Array.from({ length: 9 }, (_, i) => ({ url: `https://x.test/${i}.webp`, alt: "B" })) })).ok);
+
 // Fusion : lignes invalides ignorees, defauts conserves
 const f = fusionner([{ cle: "legal", valeur: { forme_juridique: "SARL", ninea: "123", rccm: "" } }, { cle: "contact", valeur: { whatsapp_partenaires: "x" } }, { cle: "inconnue", valeur: 1 }]);
 assert.equal(f.legal.forme_juridique, "SARL");
 assert.equal(f.contact.whatsapp_partenaires, "221762063629");
 assert.equal(f.categories.length, 5);
+assert.deepEqual(f.visuels.bannieres, []);
 assert.ok(!v("legal", { forme_juridique: "<script>", ninea: "", rccm: "" }).ok);
 console.log("contenu.test.mjs OK");
 

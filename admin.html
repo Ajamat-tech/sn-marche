@@ -167,6 +167,14 @@
     .vignette { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .vignette img { border-radius: 10px; background: #FFF7E8; border: 1px solid var(--line); object-fit: contain; }
     .vignette img.ban { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; object-fit: cover; }
+    .vignette img.logo-visuel { width: 100%; max-width: 200px; height: auto; min-height: 55px; object-fit: contain; }
+    .two > div { min-width: 0; }
+    .vlist { display: grid; gap: 8px; margin: 10px 0; }
+    .vitem { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px; align-items: end; border-top: 1px solid var(--line); padding: 10px 0; }
+    .vitem img { width: 110px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+    .vitem .vfields { display: grid; gap: 5px; min-width: 0; }
+    .vitem .vbtns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 560px) { .vitem { grid-template-columns: 80px minmax(0, 1fr); } .vitem img { width: 80px; height: 60px; } .vitem .vbtns { grid-column: 1 / -1; justify-content: flex-start; } }
     .ctl { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: .82rem; }
     .ctl li { display: flex; gap: 8px; align-items: flex-start; }
     .ctl .ok { color: #1f7a3d; } .ctl .ko { color: var(--red); } .ctl .opt { color: var(--muted); }
@@ -459,6 +467,23 @@
           <label class="f" for="ctnVendreTexte">Texte (240 caractères)</label>
           <textarea class="inp" id="ctnVendreTexte" rows="3" maxlength="240"></textarea>
           <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="accueil"><i class="fa-solid fa-floppy-disk"></i> Enregistrer l'accueil</button><span class="ctn-maj" id="ctnMaj-accueil"></span></p>
+        </div>
+
+        <div class="card">
+          <h3><i class="fa-solid fa-images"></i> Logo et visuels de la plateforme</h3>
+          <p style="font-size:.84rem;color:var(--muted);margin:0 0 10px">Le logo et les visuels sont redimensionnés et compressés automatiquement. Sans visuel personnalisé, les images d'origine restent affichées. L'ordre ci-dessous est l'ordre de départ ; l'accueil mélange ensuite les bannières et les affiches.</p>
+          <div class="two">
+            <div>
+              <label class="f" for="ctnVisLogoFile">Logo sur fond clair</label>
+              <div class="vignette"><img id="ctnVisLogo" alt="" width="200" height="75" class="logo-visuel" /><input type="file" id="ctnVisLogoFile" accept="image/*" /><button class="btn danger" type="button" id="ctnVisLogoRetirer"><i class="fa-solid fa-trash"></i> Retirer</button></div>
+            </div>
+            <div>
+              <label class="f" for="ctnVisLogoSombreFile">Logo sur fond sombre</label>
+              <div class="vignette"><img id="ctnVisLogoSombre" alt="" width="200" height="75" class="logo-visuel" style="background:#4A1700" /><input type="file" id="ctnVisLogoSombreFile" accept="image/*" /><button class="btn danger" type="button" id="ctnVisLogoSombreRetirer"><i class="fa-solid fa-trash"></i> Retirer</button></div>
+            </div>
+          </div>
+          <div id="ctnVisListes"></div>
+          <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn primary" type="button" data-ctn="visuels"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les visuels</button><span class="ctn-maj" id="ctnMaj-visuels"></span></p>
         </div>
 
         <div class="card">
@@ -1583,7 +1608,7 @@ async function asCreerBoutique() {
   finally { asOccupe = false; $("asCreer").disabled = false; }
 }
 async function televerserImage(fichier, format) {
-  try { return format === "logo" || format === "banniere" ? await SNMMedias.ajuster(fichier, format) : await SNMMedias.preparer(fichier, format); } catch (e) { toast(e.message, true); return null; }
+  try { return await SNMMedias.ajuster(fichier, format); } catch (e) { toast(e.message, true); return null; }
 }
 
 async function chargerMedias(id) {
@@ -1622,6 +1647,97 @@ const optIcones = sel => (ICONES.some(i => i[0] === sel) ? ICONES : [[sel, sel]]
 const codeDepuis = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
 const lignes = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
 
+let ctnVisuels = null;
+const VIS_LISTS = [
+  { cle: "bannieres", type: "banniere", format: "banniere_accueil", titre: "Bannières d'accueil — ordinateur", note: "Format 16/9.", max: 8 },
+  { cle: "portraits", type: "portrait", format: "portrait_accueil", titre: "Bannières d'accueil — téléphone", note: "Format 4/5.", max: 8 },
+  { cle: "affiches", type: "affiche", format: "affiche_accueil", titre: "Affiches « À la une »", note: "Format 4/5. Lien : boutiques, vendre, cat:mode ou shop:diza-shop.", max: 12 },
+];
+const VIS_LIEN = /^(boutiques|vendre|cat:[a-z0-9-]{1,30}|shop:[a-z0-9-]{1,60})$/;
+
+function renderVisuels() {
+  if (!ctnVisuels) return;
+  const logo = urlImageSure(ctnVisuels.logo), logoSombre = urlImageSure(ctnVisuels.logo_sombre);
+  $("ctnVisLogo").src = logo || "images/brand/sn-market-logo.svg";
+  $("ctnVisLogoSombre").src = logoSombre || "images/brand/sn-market-logo-sombre.svg";
+  $("ctnVisLogoRetirer").disabled = !logo;
+  $("ctnVisLogoSombreRetirer").disabled = !logoSombre;
+  $("ctnVisListes").innerHTML = VIS_LISTS.map(sec => {
+    const items = ctnVisuels[sec.cle] || [];
+    const lignes = items.length ? `<div class="vlist">${items.map((x, i) => `<div class="vitem" data-vt="${sec.cle}" data-i="${i}">
+        <img src="${esc(urlImageSure(x.url))}" alt="" />
+        <div class="vfields">
+          <input class="inp" data-vfld="alt" data-vt="${sec.cle}" data-i="${i}" maxlength="120" value="${esc(x.alt || "")}" aria-label="Description du visuel ${i + 1}" placeholder="Description pour l'accessibilité" />
+          ${sec.cle === "affiches" ? `<input class="inp" data-vfld="action" data-vt="${sec.cle}" data-i="${i}" maxlength="80" value="${esc(x.action || "boutiques")}" aria-label="Lien de l'affiche ${i + 1}" placeholder="boutiques, vendre, cat:mode, shop:slug" />` : ""}
+        </div>
+        <div class="vbtns">
+          <button class="btn" type="button" data-vb="haut" data-vt="${sec.cle}" data-i="${i}" aria-label="Monter"${i === 0 ? " disabled" : ""}><i class="fa-solid fa-arrow-up"></i></button>
+          <button class="btn" type="button" data-vb="bas" data-vt="${sec.cle}" data-i="${i}" aria-label="Descendre"${i === items.length - 1 ? " disabled" : ""}><i class="fa-solid fa-arrow-down"></i></button>
+          <button class="btn danger" type="button" data-vb="suppr" data-vt="${sec.cle}" data-i="${i}" aria-label="Retirer"><i class="fa-solid fa-trash"></i></button>
+        </div></div>`).join("")}</div>`
+      : '<p style="margin:8px 0;font-size:.82rem;color:var(--muted)">Aucun visuel personnalisé : les images d\'origine restent affichées.</p>';
+    return `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+      <h4 style="margin:0 0 2px;font-size:.95rem">${esc(sec.titre)}</h4>
+      <p style="margin:0;font-size:.78rem;color:var(--muted)">${esc(sec.note)} ${items.length}/${sec.max}.</p>
+      ${lignes}
+      <label class="f" for="ctnVisFile-${sec.cle}">Ajouter ${sec.cle === "affiches" ? "une affiche" : "une bannière"}</label>
+      <input class="inp" type="file" id="ctnVisFile-${sec.cle}" data-vfile="${sec.cle}" accept="image/*"${items.length >= sec.max ? " disabled" : ""} />
+    </div>`;
+  }).join("");
+}
+
+function ctnActionVisuel(action, cle, i) {
+  const items = ctnVisuels[cle]; if (!items || !items[i]) return;
+  if (action === "suppr") {
+    const [retire] = items.splice(i, 1);
+    ctnOublierFichier(retire.url);
+  } else {
+    const j = action === "haut" ? i - 1 : i + 1;
+    if (j < 0 || j >= items.length) return;
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  renderVisuels();
+  sauverVisuelsAuto();
+}
+
+async function ctnOublierFichier(url) {
+  if (!/\/storage\/v1\/object\/public\/boutiques-medias\/_plateforme\//.test(url || "")) return;
+  try { await api("admin-visuels", "POST", { action: "supprimer", url }); } catch { /* fichier orphelin inoffensif */ }
+}
+
+async function ctnRetirerLogo(cle) {
+  const ancien = ctnVisuels[cle]; ctnVisuels[cle] = ""; renderVisuels();
+  await ctnOublierFichier(ancien); await sauverVisuelsAuto();
+}
+
+async function ctnEnvoyerVisuel(cle, fichier) {
+  if (!fichier || !ctnVisuels) return;
+  if (cle === "logo" || cle === "logo_sombre") {
+    const img = await televerserImage(fichier, "logo_plateforme"); if (!img) return;
+    const r = await api("admin-visuels", "POST", { action: "image", type: cle, data: img.base64 }).catch(e => { toast(e.message, true); return null; });
+    if (!r) return;
+    const ancien = ctnVisuels[cle]; ctnVisuels[cle] = r.url; await ctnOublierFichier(ancien);
+  } else {
+    const sec = VIS_LISTS.find(x => x.cle === cle), items = ctnVisuels[cle];
+    if (!sec || !items) return;
+    if (items.length >= sec.max) return toast(`${sec.max} visuels maximum`, true);
+    const img = await televerserImage(fichier, sec.format); if (!img) return;
+    const r = await api("admin-visuels", "POST", { action: "image", type: sec.type, data: img.base64 }).catch(e => { toast(e.message, true); return null; });
+    if (!r) return;
+    items.push({ url: r.url, alt: fichier.name.replace(/\.[^.]+$/, "").slice(0, 120), ...(cle === "affiches" ? { action: "boutiques" } : {}) });
+  }
+  renderVisuels();
+  await sauverVisuelsAuto();
+}
+
+async function sauverVisuelsAuto() {
+  try {
+    const r = await api("admin-contenu", "POST", { section: "visuels", valeur: ctnVisuels });
+    ctn.contenu.visuels = r.valeur || ctnVisuels; ctn.maj = ctn.maj || {}; ctn.maj.visuels = { le: new Date().toISOString(), par: "" };
+    renderVisuels(); majTexte("visuels"); toast("Visuels enregistrés");
+  } catch (e) { if (e.message !== "session") toast(e.message, true); }
+}
+
 async function chargerContenu() {
   try { ctn = await api("admin-contenu"); renderContenu(); }
   catch (e) { if (e.message !== "session") toast("Contenu du site : chargement impossible", true); }
@@ -1646,12 +1762,14 @@ function renderSection(s) {
     ctnCats = c.categories.map(k => ({ ...k })); renderCtnCats();
   } else if (s === "contact") {
     $("ctnWa").value = c.contact.whatsapp_partenaires; $("ctnTel").value = c.contact.telephone; $("ctnMail").value = c.contact.email;
+  } else if (s === "visuels") {
+    ctnVisuels = structuredClone(c.visuels); renderVisuels();
   } else {
     $("ctnEditeur").value = c.legal.editeur || ""; $("ctnForme").value = c.legal.forme_juridique; $("ctnNinea").value = c.legal.ninea; $("ctnRccm").value = c.legal.rccm;
   }
   majTexte(s);
 }
-function renderContenu() { ["annonce", "accueil", "categories", "contact", "legal"].forEach(renderSection); }
+function renderContenu() { ["annonce", "accueil", "categories", "contact", "legal", "visuels"].forEach(renderSection); }
 function renderCtnCats() {
   $("ctnCats").innerHTML = ctnCats.map((k, i) => `<div style="padding:10px 0;border-top:1px solid var(--line)">
     <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">
@@ -1692,6 +1810,7 @@ function valeurSection(s) {
   };
   if (s === "categories") return ctnCats.map(({ code, libelle, icone, actif }) => ({ code, libelle, icone, actif }));
   if (s === "contact") return { whatsapp_partenaires: $("ctnWa").value, telephone: $("ctnTel").value, email: $("ctnMail").value };
+  if (s === "visuels") return structuredClone(ctnVisuels);
   return { editeur: $("ctnEditeur").value, forme_juridique: $("ctnForme").value, ninea: $("ctnNinea").value, rccm: $("ctnRccm").value };
 }
 async function sauverContenu(s, btn) {
@@ -2131,9 +2250,20 @@ document.addEventListener("DOMContentLoaded", () => {
   $("t-ctn").addEventListener("click", e => {
     const s = e.target.closest("[data-ctn]"); if (s) return sauverContenu(s.dataset.ctn, s);
     if (e.target.closest("#ctnCatAjout")) return ctnAjouterCategorie();
-    const c = e.target.closest("[data-cc]"); if (c) ctnActionCat(c.dataset.cc, Number(c.dataset.i));
+    const c = e.target.closest("[data-cc]"); if (c) return ctnActionCat(c.dataset.cc, Number(c.dataset.i));
+    const v = e.target.closest("[data-vb]"); if (v) return ctnActionVisuel(v.dataset.vb, v.dataset.vt, Number(v.dataset.i));
+    if (e.target.closest("#ctnVisLogoRetirer")) return ctnRetirerLogo("logo");
+    if (e.target.closest("#ctnVisLogoSombreRetirer")) return ctnRetirerLogo("logo_sombre");
   });
   $("t-ctn").addEventListener("change", e => {
+    if (e.target.id === "ctnVisLogoFile" || e.target.id === "ctnVisLogoSombreFile") {
+      const f = e.target.files[0], cle = e.target.id === "ctnVisLogoFile" ? "logo" : "logo_sombre";
+      e.target.value = ""; if (f) ctnEnvoyerVisuel(cle, f); return;
+    }
+    const vfile = e.target.dataset.vfile;
+    if (vfile) { const f = e.target.files[0]; e.target.value = ""; if (f) ctnEnvoyerVisuel(vfile, f); return; }
+    const vfld = e.target.dataset.vfld;
+    if (vfld) { const it = (ctnVisuels[e.target.dataset.vt] || [])[Number(e.target.dataset.i)]; if (it) it[vfld] = e.target.value.trim(); return; }
     const f = e.target.dataset.cf; if (!f) return;
     const k = ctnCats[Number(e.target.dataset.i)]; if (!k) return;
     k[f] = f === "actif" ? e.target.checked : e.target.value;

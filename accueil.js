@@ -89,7 +89,14 @@
 
   // ===== Animations et interactions =====
   var REDUIT = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var AFFICHES = (window.SNM_AFFICHES || []).filter(function (p) { return p && p.src; });
+  var IMAGE_OK = /^(https:\/\/[^\s<>"']+|images\/[A-Za-z0-9_.\/-]+\.(png|webp|jpe?g|svg))$/i;
+  function listePhotos(l, action) {
+    return (Array.isArray(l) ? l : []).filter(function (p) { return p && IMAGE_OK.test(String(p.url || p.src || "")); })
+      .map(function (p) { return { src: String(p.url || p.src), alt: String(p.alt || ""), action: action ? String(p.action || "boutiques") : "" }; });
+  }
+  var BANNIERES_DEFAUT = listePhotos(window.SNM_BANNIERES), PORTRAITS_DEFAUT = listePhotos(window.SNM_PORTRAITS);
+  var AFFICHES_DEFAUT = listePhotos(window.SNM_AFFICHES, true), AFFICHES = AFFICHES_DEFAUT.slice();
+  var affichesLiees = false;
   var mq = window.matchMedia ? window.matchMedia("(max-width: 700px)") : { matches: false };
   function jeuBannieres() { var l = mq.matches ? window.SNM_PORTRAITS : window.SNM_BANNIERES; return (l || []).filter(function (p) { return p && p.src; }); }
   var MOTS = window.SNM_MOTS || [];
@@ -167,8 +174,8 @@
   // Affiches "À la une" : ordre aléatoire, chaque affiche mène quelque part
   function affiches() {
     var sec = document.getElementById("uneSection"), zone = document.getElementById("une");
-    if (!sec || !AFFICHES.length) return;
-    sec.classList.remove("hidden");
+    if (!sec || !AFFICHES.length) { if (sec) sec.classList.add("hidden"); return; }
+    sec.classList.remove("hidden"); zone.textContent = "";
     melanger(AFFICHES).forEach(function (p, i) {
       var a = el("a", "affiche rev"); a.style.setProperty("--i", i % 6);
       var act = p.action || "boutiques";
@@ -178,9 +185,24 @@
       var img = el("img"); img.src = p.src; img.alt = p.alt || ""; img.loading = "lazy"; a.appendChild(img); zone.appendChild(a);
     });
     reveler(zone.querySelectorAll(".rev"));
-    function defiler(s) { zone.scrollBy({ left: s * Math.max(260, zone.clientWidth * .8), behavior: REDUIT ? "auto" : "smooth" }); }
-    document.getElementById("uneG").addEventListener("click", function () { defiler(-1); });
-    document.getElementById("uneD").addEventListener("click", function () { defiler(1); });
+    if (!affichesLiees) {
+      affichesLiees = true;
+      function defiler(s) { zone.scrollBy({ left: s * Math.max(260, zone.clientWidth * .8), behavior: REDUIT ? "auto" : "smooth" }); }
+      document.getElementById("uneG").addEventListener("click", function () { defiler(-1); });
+      document.getElementById("uneD").addEventListener("click", function () { defiler(1); });
+    }
+  }
+
+  function appliquerVisuels(v) {
+    if (!v) return;
+    var b = listePhotos(v.bannieres), p = listePhotos(v.portraits), a = listePhotos(v.affiches, true);
+    var cibleB = b.length ? b : BANNIERES_DEFAUT, cibleP = p.length ? p : PORTRAITS_DEFAUT, cibleA = a.length ? a : AFFICHES_DEFAUT;
+    var change = JSON.stringify(window.SNM_BANNIERES || []) !== JSON.stringify(cibleB)
+      || JSON.stringify(window.SNM_PORTRAITS || []) !== JSON.stringify(cibleP)
+      || JSON.stringify(AFFICHES) !== JSON.stringify(cibleA);
+    if (!change) return;
+    window.SNM_BANNIERES = cibleB; window.SNM_PORTRAITS = cibleP; AFFICHES = cibleA.slice();
+    diaporama(); affiches();
   }
 
   // Bandeau défilant
@@ -427,6 +449,7 @@
         if (ac.vendre_titre) { var vt = document.getElementById("vendreTitle"); if (vt) vt.textContent = ac.vendre_titre; }
         if (ac.vendre_texte) { var vx = document.getElementById("vendreTexte"); if (vx) vx.textContent = ac.vendre_texte; }
       }
+      appliquerVisuels(c.visuels);
       if (c.contact && /^\d{8,15}$/.test(c.contact.whatsapp_partenaires || "")) { WHATSAPP = c.contact.whatsapp_partenaires; majLienVendre(); }
       if (Array.isArray(c.categories) && c.categories.length) {
         c.categories.forEach(function (k) { CATEGORIES[k.code] = k.libelle; });
