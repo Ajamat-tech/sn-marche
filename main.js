@@ -1107,11 +1107,13 @@ function renderProduits(list) {
     const isFav = favoris.includes(p.name);
     const pr = infosPrix(p);
     const out = p.disponible === false || toutEpuise(p);
+    const couleurs = couleursDe(p);
+    const imageCarte = (couleurs.find(c => c.image) || {}).image || p.img;
     const div = document.createElement("article");
     div.className = "item carte-produit" + (out ? " out" : "");
     div.dataset.produit = p.name;
-    const photo = p.img && !/placeholder\.png$/i.test(p.img)
-      ? `<img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="imageEchec(this)">`
+    const photo = imageCarte && !/placeholder\.png$/i.test(imageCarte)
+      ? `<img src="${escapeHtml(imageCarte)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="imageEchec(this)">`
       : '<div class="cp-vide"><i class="fa-solid fa-image" aria-hidden="true"></i></div>';
     const badges = [
       pr.remise ? `<span class="cp-badge promo">-${pr.remise} %</span>` : "",
@@ -1127,7 +1129,7 @@ function renderProduits(list) {
       <div class="cp-body">
         <span class="cp-cat">${escapeHtml(capitaliser(p.category))}</span>
         <h3>${escapeHtml(p.name)}</h3>
-        ${couleursDe(p).length ? `<div class="cp-pastilles" aria-label="Couleurs disponibles">${couleursDe(p).slice(0, 5).map(c => `<span class="${c.dispo ? "" : "off"}" title="${escapeHtml(c.couleur)}" style="background:${escapeHtml(c.hex || "#ddd")}"></span>`).join("")}${couleursDe(p).length > 5 ? `<em>+${couleursDe(p).length - 5}</em>` : ""}</div>` : ""}
+        ${couleurs.length ? `<div class="cp-pastilles" aria-label="Couleurs disponibles">${couleurs.slice(0, 5).map(c => `<span class="${c.dispo ? "" : "off"}${c.image ? " photo" : ""}" title="${escapeHtml(c.couleur)}" style="${c.image ? `background-image:url('${escapeHtml(c.image)}')` : `background:${escapeHtml(c.hex || "#ddd")}`}"></span>`).join("")}${couleurs.length > 5 ? `<em>+${couleurs.length - 5}</em>` : ""}</div>` : ""}
         <div class="cp-foot">
           <p class="price">${pr.aPartirDe ? '<small class="cp-apartir">À partir de</small>' : ""}${formaterFcfa(pr.prix)}${pr.ancien ? ` <s>${formaterFcfa(pr.ancien)}</s>` : ""}</p>
           ${out

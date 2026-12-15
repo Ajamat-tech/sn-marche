@@ -147,9 +147,8 @@
     .check-line input { width: 18px; height: 18px; accent-color: var(--orange); }
     .var-h { margin: 14px 0 6px; font-size: .95rem; }
     .var-ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .var-ligne input[type=color] { width: 40px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; flex: 0 0 40px; }
     .var-ligne input[type=text] { flex: 1; min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
-    .var-ligne .var-photo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; border: 1px dashed var(--line); background: #f6f1ea center/cover no-repeat; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .var-ligne .var-photo { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; border: 1px dashed var(--line); background: #f6f1ea center/cover no-repeat; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .var-ligne .var-x { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px; color: var(--red); }
     .var-ajout { border: 1px dashed var(--orange); color: var(--orange-d); background: #fff; border-radius: 10px; padding: 9px 12px; font-weight: 600; font-size: .85rem; }
     .var-combi { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .86rem; }
@@ -336,9 +335,10 @@
     <form class="modal-card" id="varForm" style="max-width:520px">
       <h2 id="varTitle">Couleurs et tailles</h2>
       <p class="sub" id="varProduit"></p>
-      <h3 class="var-h">Couleurs</h3>
+      <h3 class="var-h">Photos des couleurs</h3>
+      <p class="hint" style="margin:0 0 8px;color:var(--muted);font-size:.8rem">Ajoutez une photo par couleur. Le nom de la couleur est facultatif.</p>
       <div id="varCouleurs"></div>
-      <button type="button" class="var-ajout" id="varAjoutCouleur"><i class="fa-solid fa-plus"></i> Ajouter une couleur</button>
+      <button type="button" class="var-ajout" id="varAjoutCouleur"><i class="fa-solid fa-plus"></i> Ajouter une photo de couleur</button>
       <label class="field" style="margin-top:14px">Tailles
         <input id="varTailles" type="text" maxlength="300" placeholder="ex : 38, 39, 40, 41 ou S, M, L, XL" />
         <span class="hint">Séparez par des virgules. Laissez vide si le produit n'a pas de taille.</span>
@@ -666,47 +666,61 @@ async function chargerStock() {
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
     const boutiqueId = store.get("boutiqueId", "");
-    produitsStock = (data.produits || []).map(p => {
+    produitsStock = (data.produits || []).flatMap(p => {
+      const variantes = (p.variantes || []).filter(v => !boutiqueId || v.boutique_id === boutiqueId);
+      if (variantes.length) {
+        return variantes.map(v => ({
+          ...p,
+          key: `${p.id}|${v.offre_id}`,
+          libelle: [v.couleur, v.taille].filter(Boolean).join(" · "),
+          prix_vente: Number(v.prix),
+          stock_offre: v.gestion_stock ? Number(v.stock_disponible ?? 0) : null,
+          disponible: v.est_disponible !== false,
+          offre_id: v.offre_id
+        }));
+      }
       const offres = p.offres_toutes || p.offres || [];
       const offre = boutiqueId ? offres.find(o => o.boutique_id === boutiqueId) : (p.offres?.[0] || offres[0]);
-      if (boutiqueId && !offre) return null;
-      return {
+      if (boutiqueId && !offre) return [];
+      return [{
         ...p,
+        key: `${p.id}|${offre?.offre_id || "base"}`,
+        libelle: "",
         prix_vente: offre ? Number(offre.prix ?? offre.prix_promotionnel_xof ?? offre.prix_xof) : Number(p.price),
         stock_offre: offre && offre.gestion_stock ? Number(offre.stock_disponible ?? 0) : null,
         disponible: offre ? offre.est_disponible !== false : p.disponible,
         offre_id: offre?.offre_id || p.offre_id || null
-      };
-    }).filter(Boolean);
+      }];
+    });
     renderStock();
   } catch { toast("Impossible de charger le catalogue"); }
 }
 function renderStock() {
   const q = $("stockSearch").value.toLowerCase().trim();
-  const liste = produitsStock.filter(p => (filtreStock === "all" || !p.disponible) && (!q || p.name.toLowerCase().includes(q)));
+  const liste = produitsStock.filter(p => (filtreStock === "all" || !p.disponible) && (!q || p.name.toLowerCase().includes(q) || String(p.libelle || "").toLowerCase().includes(q)));
   const nb = produitsStock.filter(p => !p.disponible).length;
   $("stockTabs").querySelector('[data-sf="rupture"]').innerHTML = `En rupture<span class="n">${nb}</span>`;
   if (!liste.length) { $("stockList").innerHTML = '<div class="empty">Aucun produit.</div>'; return; }
   let html = "", cat = null;
   for (const p of liste) {
     if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
-    const details = `${p.offre_id ? "Ma vente " : ""}${fcfa(p.prix_vente ?? p.price)}${p.stock_offre != null ? ` · Stock ${p.stock_offre}` : ""}`;
+    const details = `${fcfa(p.prix_vente ?? p.price)}${p.stock_offre != null ? ` · Stock ${p.stock_offre}` : " · Stock non géré"}${p.disponible ? "" : " · Indisponible"}`;
     html += `<div class="stock-row ${p.disponible ? "" : "off"}">
-      <div class="nm"><b>${esc(p.name)}</b><span>${details}</span></div>
-      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-id="${esc(p.id)}" data-offre="${esc(p.offre_id || "")}" role="switch" aria-checked="${p.disponible}">
+      <div class="nm"><b>${esc(p.name)}${p.libelle ? ` · ${esc(p.libelle)}` : ""}</b><span>${details}</span></div>
+      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-key="${esc(p.key)}" role="switch" aria-checked="${p.disponible}">
         <i class="fa-solid ${p.disponible ? "fa-circle-check" : "fa-ban"}"></i> ${p.disponible ? "Disponible" : "En rupture"}
       </button></div>`;
   }
   $("stockList").innerHTML = html;
 }
-async function basculerStock(id, offreId) {
-  const p = produitsStock.find(x => x.id === id); if (!p) return;
+async function basculerStock(key) {
+  const p = produitsStock.find(x => x.key === key); if (!p) return;
   const nouveau = !p.disponible; p.disponible = nouveau; renderStock();
   try {
-    const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id, disponible: nouveau, offre_id: offreId || p.offre_id || "" }) });
+    const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id: p.id, disponible: nouveau, offre_id: p.offre_id || "" }) });
     if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || r.status); }
-    toast(nouveau ? `${p.name} : disponible` : `${p.name} : en rupture`);
+    toast(nouveau ? `${p.name}${p.libelle ? ` · ${p.libelle}` : ""} : disponible` : `${p.name}${p.libelle ? ` · ${p.libelle}` : ""} : en rupture`);
   } catch (e) { p.disponible = !nouveau; renderStock(); toast(/^\d+$/.test(e.message) ? "Échec de la mise à jour" : e.message); }
 }
 /* ---------- Catalogue et offres ---------- */
@@ -744,8 +758,13 @@ function renderCatalogue() {
     if (p.category !== cat) { cat = p.category; html += `<div class="stock-cat">${esc(cat)}</div>`; }
     const o = p.offre;
     const prixVente = o ? Number(o.prix_promotionnel_xof ?? o.prix_xof) : null;
+    const vars = p.variantes || [];
+    const gerees = vars.filter(v => v.gestion_stock);
+    const stockTotal = gerees.length ? gerees.reduce((s, v) => s + Number(v.stock_disponible ?? 0), 0) : null;
     const details = o
-      ? `Ma vente ${fcfa(prixVente)} · ${o.gestion_stock ? `Stock ${Number(o.stock_disponible ?? 0)}` : "Stock non géré"}${o.est_disponible === false ? " · Indisponible" : ""}`
+      ? vars.length
+        ? `${vars.length} variante${vars.length > 1 ? "s" : ""} · ${new Set(vars.map(v => v.couleur).filter(Boolean)).size} couleur(s) · ${new Set(vars.map(v => v.taille).filter(Boolean)).size} taille(s) · ${stockTotal != null ? `Stock ${stockTotal}` : "Stock non géré"}`
+        : `Ma vente ${fcfa(prixVente)} · ${o.gestion_stock ? `Stock ${Number(o.stock_disponible ?? 0)}` : "Stock non géré"}${o.est_disponible === false ? " · Indisponible" : ""}`
       : `Prix produit ${fcfa(p.price)} · Aucune offre`;
     html += `<div class="stock-row offer-row ${o ? "has-offer" : "no-offer"}">
       <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
@@ -762,6 +781,7 @@ function renderCatalogue() {
 let varProduit = null, varCouleurs = [], varEtat = new Map();   // couleurs {nom, hex, image, b64, apercu} ; état par combinaison {stock, dispo}
 const cleCombi = (c, t) => `${(c || "").toLowerCase()}|${(t || "").toLowerCase()}`;
 const tailleListe = () => [...new Map($("varTailles").value.split(",").map(x => x.trim()).filter(Boolean).map(x => [x.toLowerCase(), x.slice(0, 20)])).values()];
+const nomCouleur = (c, i) => (c.nom || "").trim() || `Couleur ${i + 1}`;
 
 function ouvrirVariantes(produitId) {
   const p = produitsCatalogue.find(x => x.id === produitId);
@@ -791,12 +811,11 @@ function memoriserMatrice() {
 function renderVariantes() {
   $("varCouleurs").innerHTML = varCouleurs.map((c, i) => `
     <div class="var-ligne" data-i="${i}">
-      <input type="color" value="${esc(c.hex)}" data-f="hex" aria-label="Teinte" />
-      <input type="text" value="${esc(c.nom)}" maxlength="30" data-f="nom" placeholder="Nom (ex : Noir)" aria-label="Nom de la couleur" />
       <label class="var-photo" style="${c.apercu ? `background-image:url('${esc(c.apercu)}')` : ""}" title="Photo de cette couleur"><i class="fa-solid fa-camera"${c.apercu ? ' style="display:none"' : ""}></i><input type="file" accept="image/*" class="hidden" data-f="photo" /></label>
+      <input type="text" value="${esc(c.nom)}" maxlength="30" data-f="nom" placeholder="Nom facultatif (ex : Noir)" aria-label="Nom de la couleur" />
       <button type="button" class="var-x" data-f="suppr" aria-label="Retirer cette couleur"><i class="fa-solid fa-trash"></i></button>
     </div>`).join("");
-  const couleurs = varCouleurs.map(c => c.nom.trim()).filter(Boolean), tailles = tailleListe();
+  const couleurs = varCouleurs.map((c, i) => nomCouleur(c, i)), tailles = tailleListe();
   const combis = [];
   if (couleurs.length && tailles.length) couleurs.forEach(c => tailles.forEach(t => combis.push([c, t])));
   else if (couleurs.length) couleurs.forEach(c => combis.push([c, null]));
@@ -804,15 +823,15 @@ function renderVariantes() {
   $("varMatrice").innerHTML = combis.length ? combis.map(([c, t]) => {
     const k = cleCombi(c, t), e = varEtat.get(k) || { stock: "", dispo: true };
     return `<div class="var-combi" data-k="${esc(k)}" data-c="${esc(c || "")}" data-t="${esc(t || "")}"><span class="lib">${esc([c, t].filter(Boolean).join(" · "))}</span><input type="number" min="0" max="100000" step="1" value="${esc(e.stock)}" placeholder="Stock" aria-label="Stock ${esc([c, t].filter(Boolean).join(" "))}" /><label><input type="checkbox"${e.dispo ? " checked" : ""} /> Dispo</label></div>`;
-  }).join("") : '<p class="hint" style="color:var(--muted);font-size:.82rem">Ajoutez des couleurs et/ou des tailles.</p>';
+  }).join("") : '<p class="hint" style="color:var(--muted);font-size:.82rem">Ajoutez une photo de couleur et/ou des tailles.</p>';
 }
 
 async function enregistrerVariantes(event) {
   event.preventDefault();
   if (!varProduit) return;
   memoriserMatrice();
-  const noms = varCouleurs.map(c => c.nom.trim().toLowerCase());
-  if (varCouleurs.some(c => !c.nom.trim())) { toast("Donnez un nom à chaque couleur"); return; }
+  if (varCouleurs.some(c => !c.nom.trim() && !c.apercu)) { toast("Ajoutez une photo ou un nom pour chaque couleur"); return; }
+  const noms = varCouleurs.map((c, i) => nomCouleur(c, i).toLowerCase());
   if (new Set(noms).size !== noms.length) { toast("Deux couleurs portent le même nom"); return; }
   const lignes = [...document.querySelectorAll("#varMatrice .var-combi")];
   if (!lignes.length && (varProduit.variantes || []).length && !confirm("Retirer toutes les couleurs et tailles de ce produit ?")) return;
@@ -821,11 +840,11 @@ async function enregistrerVariantes(event) {
     for (const c of varCouleurs) {
       if (c.b64) { c.image = (await appelProduit("vendeur-image", { data: c.b64 })).url; c.b64 = ""; }
     }
-    const parNom = new Map(varCouleurs.map(c => [c.nom.trim().toLowerCase(), c]));
+    const parNom = new Map(varCouleurs.map((c, i) => [nomCouleur(c, i).toLowerCase(), c]));
     const variantes = lignes.map(l => {
       const couleur = l.dataset.c || null, taille = l.dataset.t || null, c = couleur ? parNom.get(couleur.toLowerCase()) : null;
       const stockBrut = l.querySelector("input[type=number]").value.trim();
-      return { couleur, couleur_hex: c ? c.hex : null, taille, image: c && c.image ? c.image : null,
+      return { couleur, couleur_hex: c && c.hex ? c.hex : null, taille, image: c && c.image ? c.image : null,
         gestion_stock: stockBrut !== "", stock_disponible: stockBrut !== "" ? Number.parseInt(stockBrut, 10) : null,
         est_disponible: l.querySelector("input[type=checkbox]").checked };
     });
@@ -1085,7 +1104,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("views").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.view; if (v) changerVue(v); });
   $("stockSearch").addEventListener("input", renderStock);
   $("stockTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.sf; if (!f) return; filtreStock = f; $("stockTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.sf === f)); renderStock(); });
-  $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) basculerStock(b.dataset.id, b.dataset.offre); });
+  $("stockList").addEventListener("click", e => { const b = e.target.closest("button[data-key]"); if (b) basculerStock(b.dataset.key); });
   $("catalogueSearch").addEventListener("input", renderCatalogue);
   $("catalogueTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cf; if (!f) return; filtreCatalogue = f; $("catalogueTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.cf === f)); renderCatalogue(); });
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-offer-product]"); if (b) ouvrirOffre(b.dataset.offerProduct); });
@@ -1094,22 +1113,19 @@ document.addEventListener("DOMContentLoaded", () => {
   $("varForm").addEventListener("submit", enregistrerVariantes);
   $("varCancel").addEventListener("click", fermerVariantes);
   $("varModal").addEventListener("click", e => { if (e.target === $("varModal")) fermerVariantes(); });
-  $("varAjoutCouleur").addEventListener("click", () => { memoriserMatrice(); varCouleurs.push({ nom: "", hex: "#222222", image: "", b64: "", apercu: "" }); renderVariantes(); });
+  $("varAjoutCouleur").addEventListener("click", () => { memoriserMatrice(); varCouleurs.push({ nom: "", image: "", b64: "", apercu: "" }); renderVariantes(); });
   $("varTailles").addEventListener("input", () => { memoriserMatrice(); renderVariantes(); });
-  $("varCouleurs").addEventListener("input", e => {
-    const l = e.target.closest(".var-ligne"); if (!l) return; const c = varCouleurs[Number(l.dataset.i)];
-    if (e.target.dataset.f === "hex") c.hex = e.target.value;
-  });
   $("varCouleurs").addEventListener("change", async e => {
-    const l = e.target.closest(".var-ligne"); if (!l) return; const c = varCouleurs[Number(l.dataset.i)];
+    const l = e.target.closest(".var-ligne"); if (!l) return; const i = Number(l.dataset.i), c = varCouleurs[i];
     if (e.target.dataset.f === "nom") {
       memoriserMatrice();
-      const ancien = c.nom.trim().toLowerCase();
+      const ancien = nomCouleur(c, i).toLowerCase();
       c.nom = e.target.value;
-      if (ancien) {
+      const nouveau = nomCouleur(c, i).toLowerCase();
+      if (ancien !== nouveau) {
         varEtat = new Map([...varEtat].map(([k, val]) => {
           const [kc, kt] = k.split("|");
-          return [kc === ancien ? cleCombi(c.nom, kt) : k, val];
+          return [kc === ancien ? cleCombi(nouveau, kt) : k, val];
         }));
       }
       renderVariantes(); return;
@@ -1121,7 +1137,18 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("varCouleurs").addEventListener("click", e => {
     const b = e.target.closest("[data-f=suppr]"); if (!b) return;
-    memoriserMatrice(); varCouleurs.splice(Number(b.closest(".var-ligne").dataset.i), 1); renderVariantes();
+    memoriserMatrice();
+    const i = Number(b.closest(".var-ligne").dataset.i);
+    const avant = varCouleurs.map((c, j) => nomCouleur(c, j).toLowerCase());
+    varCouleurs.splice(i, 1);
+    const apres = varCouleurs.map((c, j) => nomCouleur(c, j).toLowerCase());
+    varEtat = new Map([...varEtat].map(([k, val]) => {
+      const [kc, kt] = k.split("|");
+      const j = avant.indexOf(kc);
+      if (j < 0 || j === i) return null;
+      return [cleCombi(apres[j > i ? j - 1 : j], kt), val];
+    }).filter(Boolean));
+    renderVariantes();
   });
   $("newProductBtn").addEventListener("click", () => ouvrirProduit(null));
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-prod]"); if (b) ouvrirProduit(b.dataset.prod); });
