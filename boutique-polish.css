@@ -101,8 +101,9 @@
 .shop-info img { object-fit: contain; }
 .shop-info .si-nom { display: inline; font-size: 0.95em; }
 .shop-info .si-badge { display: none; }
-.shop-info .si-texte { flex-direction: row; align-items: center; gap: 0.4em; }
+.shop-info .si-texte { flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4em; }
 .shop-info .si-meta { font-size: 1em; color: #7A5A44; }
+.shop-info .si-note { margin-top: 0; font-size: 1em; }
 
 /* Bannière de la boutique : elle remplace l'image d'accueil quand elle existe. */
 .hero.has-banner {

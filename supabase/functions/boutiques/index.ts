@@ -2,6 +2,7 @@
 // L'identifiant public est le slug : aucun UUID n'est exposé sur cette surface.
 import { json, preflight } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
+import { notesBoutiques } from "../_shared/avis.ts";
 import { boutiqueOuverteMaintenant, creneauJour, planningBoutique } from "../_shared/horaires.ts";
 
 Deno.serve(async (req) => {
@@ -19,10 +20,13 @@ Deno.serve(async (req) => {
     return json({ error: "Erreur serveur" }, 500);
   }
 
+  const notes = await notesBoutiques(db);
+
   // deno-lint-ignore no-explicit-any
   return json((data ?? []).map((b: any) => {
     const planning = planningBoutique(b);
     const jour = creneauJour(planning, new Date().getUTCDay());
+    const note = notes.get(String(b.id).toLowerCase());
     return {
       id: b.slug,
       slug: b.slug,
@@ -50,6 +54,8 @@ Deno.serve(async (req) => {
       jours_fermes: planning.filter((h) => h.ferme).map((h) => h.jour),
       modes_livraison: Array.isArray(b.modes_livraison) ? b.modes_livraison : [],
       frais: { A: b.frais_zone_a, B: b.frais_zone_b },
+      note_moyenne: note?.moyenne ?? null,
+      nb_avis: note?.nb_avis ?? 0,
       ordre: b.ordre,
     };
   }));

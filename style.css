@@ -186,6 +186,29 @@ header {
   color: #7A5A44;
 }
 
+.shop-info .si-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  margin-top: 1px;
+  font-size: 0.78em;
+  color: #7A5A44;
+  white-space: nowrap;
+}
+
+.shop-info .si-note i {
+  color: #f5a623;
+  font-size: 0.9em;
+}
+
+.shop-info .si-note strong {
+  color: #4A1700;
+}
+
+.shop-info .si-note span {
+  color: #7A5A44;
+}
+
 .shop-info .si-badge {
   margin-left: auto;
   flex: 0 0 auto;
@@ -887,6 +910,105 @@ form textarea:focus {
   margin-top: 0.25em;
   font-size: 0.78em;
   color: #8a5a00;
+}
+
+.account-rate-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 0.4em;
+  padding: 0.2em 0;
+}
+
+.account-rate-open[hidden],
+.account-rate-box[hidden],
+.account-rate-msg[hidden] {
+  display: none;
+}
+
+.account-rate-box {
+  margin-top: 0.5em;
+  padding: 0.55em 0.65em;
+  border: 1px solid #f0e6d8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.account-rate-stars {
+  display: flex;
+  gap: 0.15em;
+}
+
+.account-star {
+  border: 0;
+  background: transparent;
+  padding: 0.05em;
+  line-height: 1;
+  font-size: 1.3em;
+  color: #b9a998;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.account-star:hover {
+  color: #f5a623;
+}
+
+.account-star .fa-solid {
+  color: #f5a623;
+}
+
+.account-star:focus-visible {
+  outline: 2px solid #FF7800;
+  outline-offset: 1px;
+}
+
+.account-rate-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.35em;
+}
+
+.account-rate-submit {
+  border: 0;
+  border-radius: 8px;
+  background: #E65600;
+  color: #fff;
+  font: inherit;
+  font-size: 0.8em;
+  font-weight: 700;
+  padding: 0.4em 0.75em;
+  cursor: pointer;
+}
+
+.account-rate-submit:hover {
+  background: #c94800;
+}
+
+.account-rate-submit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.account-rate-msg {
+  margin: 0.35em 0 0;
+  color: #b71c1c;
+  font-size: 0.8em;
+}
+
+.account-rated {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 0.4em;
+  color: #2e7d32;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.account-rated i {
+  color: #f5a623;
 }
 
 .account-order-link {

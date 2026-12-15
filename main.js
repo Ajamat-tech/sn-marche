@@ -99,11 +99,18 @@ function renderShopInfo() {
   const infos = [];
   if (bq.quartier) infos.push(bq.quartier);
   if (bq.horaire_debut && bq.horaire_fin) infos.push(`${bq.horaire_debut} – ${bq.horaire_fin}`);
+  const moyenne = bq.note_moyenne == null ? NaN : Number(bq.note_moyenne);
+  const nbAvis = Number(bq.nb_avis) || 0;
+  const moyenneTexte = Number.isFinite(moyenne) ? moyenne.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "";
+  const noteHtml = nbAvis > 0 && moyenneTexte
+    ? `<span class="si-note" aria-label="Note moyenne : ${moyenneTexte} sur 5 pour ${nbAvis} avis"><i class="fa-solid fa-star" aria-hidden="true"></i><strong>${moyenneTexte}/5</strong><span>(${nbAvis} avis)</span></span>`
+    : "";
   el.innerHTML = (logo
     ? `<img src="${escapeHtml(logo)}" alt="">`
     : '<i class="fa-solid fa-store" aria-hidden="true"></i>') +
     `<div class="si-texte"><span class="si-nom">${escapeHtml(nom)}</span>` +
     (infos.length ? `<span class="si-meta">${escapeHtml(infos.join(" · "))}</span>` : "") +
+    noteHtml +
     `</div><span class="si-badge${ouvert ? "" : " ferme"}">${ouvert ? "Ouvert" : "Fermé"}</span>`;
   el.hidden = false;
 }
@@ -1615,6 +1622,25 @@ async function appelClientCompte(body = null, jeton = null, methode = "POST", re
   }
 }
 
+async function appelClientAvis(sousCommandeId, note, jeton) {
+  if (!API_ENABLED) return { ok: false, status: 0, data: { error: "Service indisponible" } };
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    const r = await fetch(`${API_URL}/client-avis`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ sous_commande_id: sousCommandeId, note }),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { error: "Connexion impossible. Vérifiez votre réseau." } };
+  }
+}
+
 async function connexionClient(tel, motDePasse) {
   const res = await appelClientCompte({ action: "connexion", tel, mot_de_passe: motDePasse });
   if (!res.ok || !res.data.access_token) {
@@ -1722,11 +1748,32 @@ function renderAccountOrders(commandes) {
         `<li><span>${escapeHtml(a.nom)}</span><span>x${escapeHtml(a.quantite)}</span></li>`
       ).join("");
       const paiement = libellePaiement(sc.paiement_statut);
-      return `<div class="account-suborder">
+      const noteBoutique = Number(sc.avis_boutique);
+      let avis = "";
+      if (sc.statut === "livree" && sc.id) {
+        if (noteBoutique >= 1 && noteBoutique <= 5) {
+          avis = `<span class="account-rated"><i class="fa-solid fa-star" aria-hidden="true"></i> Votre note : ${noteBoutique}/5</span>`;
+        } else {
+          const etoiles = [1, 2, 3, 4, 5].map(n =>
+            `<button type="button" class="account-star" data-rate-star="${n}" aria-label="${n} étoile${n > 1 ? "s" : ""} sur 5" aria-pressed="false"><i class="fa-regular fa-star" aria-hidden="true"></i></button>`
+          ).join("");
+          avis = `<button type="button" class="account-link-btn account-rate-open" data-rate-open aria-expanded="false" aria-controls="accountRateBox-${escapeHtml(sc.id)}"><i class="fa-regular fa-star" aria-hidden="true"></i> Noter la boutique</button>
+          <div class="account-rate-box" id="accountRateBox-${escapeHtml(sc.id)}" data-rate-box hidden>
+            <div class="account-rate-stars" role="group" aria-label="Choisissez une note de 1 à 5 étoiles">${etoiles}</div>
+            <div class="account-rate-actions">
+              <button type="button" class="account-rate-submit" data-rate-submit disabled>Envoyer</button>
+              <button type="button" class="account-link-btn" data-rate-cancel>Annuler</button>
+            </div>
+            <p class="account-rate-msg" data-rate-msg role="alert" hidden></p>
+          </div>`;
+        }
+      }
+      return `<div class="account-suborder" data-suborder-id="${escapeHtml(sc.id || "")}">
         <div><strong>${escapeHtml(sc.boutique || "Boutique")}</strong> <span class="account-status ${escapeHtml(sc.statut)}">${libelleStatut(sc.statut)}</span></div>
         <ul>${articles}</ul>
         <p class="account-subtotal">${formaterFcfa(sc.total)}</p>
         ${paiement ? `<span class="account-payment"><i class="fa-solid fa-clock"></i> ${paiement}</span>` : ""}
+        ${avis}
       </div>`;
     }).join("");
     return `<article class="account-order">
@@ -1736,6 +1783,99 @@ function renderAccountOrders(commandes) {
       <a class="account-order-link" href="suivi.html?id=${encodeURIComponent(c.reference)}">Suivre cette commande <i class="fa-solid fa-arrow-right"></i></a>
     </article>`;
   }).join("");
+}
+
+function fermerBlocAvis(box) {
+  if (!box) return;
+  box.hidden = true;
+  box.dataset.note = "0";
+  box.dataset.envoi = "";
+  box.querySelectorAll("[data-rate-star]").forEach(b => {
+    b.setAttribute("aria-pressed", "false");
+    const icone = b.querySelector("i");
+    if (icone) icone.className = "fa-regular fa-star";
+  });
+  const submit = box.querySelector("[data-rate-submit]");
+  if (submit) { submit.disabled = true; submit.textContent = "Envoyer"; }
+  const msg = box.querySelector("[data-rate-msg]");
+  if (msg) { msg.hidden = true; msg.textContent = ""; }
+  const open = box.closest("[data-suborder-id]")?.querySelector("[data-rate-open]");
+  if (open) { open.hidden = false; open.setAttribute("aria-expanded", "false"); }
+}
+
+async function soumettreAvisBoutique(box) {
+  const sub = box.closest("[data-suborder-id]");
+  const sousCommandeId = sub?.dataset.suborderId || "";
+  const note = Number(box.dataset.note);
+  if (!sousCommandeId || !Number.isInteger(note) || note < 1 || note > 5 || box.dataset.envoi === "1") return;
+  const submit = box.querySelector("[data-rate-submit]");
+  const msg = box.querySelector("[data-rate-msg]");
+  const jeton = await obtenirJetonClient();
+  if (!jeton) {
+    if (msg) { msg.textContent = "Session expirée. Reconnectez-vous."; msg.hidden = false; }
+    return;
+  }
+  box.dataset.envoi = "1";
+  if (submit) { submit.disabled = true; submit.textContent = "Envoi…"; }
+  if (msg) { msg.hidden = true; msg.textContent = ""; }
+  const res = await appelClientAvis(sousCommandeId, note, jeton);
+  if (res.ok) {
+    showToast("Merci, votre note a été envoyée");
+    await chargerEspaceClient(true);
+    return;
+  }
+  if (res.status === 401) {
+    deconnecterClient(true);
+    fermerCompte();
+    showToast("Session expirée. Reconnectez-vous.", "error");
+    return;
+  }
+  box.dataset.envoi = "";
+  if (submit) { submit.disabled = false; submit.textContent = "Envoyer"; }
+  if (msg) {
+    msg.textContent = res.data?.error || "Envoi impossible. Réessayez.";
+    msg.hidden = false;
+  }
+  if (res.status === 409) await chargerEspaceClient(true);
+}
+
+async function gererClicAvisClient(e) {
+  const cible = e.target instanceof Element ? e.target : null;
+  if (!cible) return;
+  const open = cible.closest("[data-rate-open]");
+  if (open) {
+    const sub = open.closest("[data-suborder-id]");
+    const box = sub?.querySelector("[data-rate-box]");
+    if (!box) return;
+    sub.querySelectorAll("[data-rate-box]").forEach(other => { if (other !== box) fermerBlocAvis(other); });
+    fermerBlocAvis(box);
+    box.hidden = false;
+    open.hidden = true;
+    open.setAttribute("aria-expanded", "true");
+    box.querySelector('[data-rate-star="5"]')?.focus();
+    return;
+  }
+  const box = cible.closest("[data-rate-box]");
+  if (!box) return;
+  if (cible.closest("[data-rate-cancel]")) {
+    fermerBlocAvis(box);
+    return;
+  }
+  const star = cible.closest("[data-rate-star]");
+  if (star && !box.hidden && !box.dataset.envoi) {
+    const note = Number(star.dataset.rateStar);
+    box.dataset.note = String(note);
+    box.querySelectorAll("[data-rate-star]").forEach(b => {
+      const actif = Number(b.dataset.rateStar) <= note;
+      b.setAttribute("aria-pressed", actif ? "true" : "false");
+      const icone = b.querySelector("i");
+      if (icone) icone.className = actif ? "fa-solid fa-star" : "fa-regular fa-star";
+    });
+    const submit = box.querySelector("[data-rate-submit]");
+    if (submit) submit.disabled = false;
+    return;
+  }
+  if (cible.closest("[data-rate-submit]") && !box.dataset.envoi) await soumettreAvisBoutique(box);
 }
 
 function renderAccountAddresses(adresses) {
@@ -2465,6 +2605,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const accountOrdersRefresh = document.getElementById("accountOrdersRefresh");
   if (accountOrdersRefresh) accountOrdersRefresh.addEventListener("click", () => chargerEspaceClient(true));
+  const accountOrders = document.getElementById("accountOrders");
+  if (accountOrders) accountOrders.addEventListener("click", (e) => { gererClicAvisClient(e); });
 
   const accountAddressAdd = document.getElementById("accountAddressAdd");
   if (accountAddressAdd) accountAddressAdd.addEventListener("click", () => {

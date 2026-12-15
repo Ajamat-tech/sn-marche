@@ -104,7 +104,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; }
 .pied { text-align: center; padding: 32px 20px 40px; background: var(--brun); color: var(--creme); }
 .pied img { height: 52px; width: auto; border-radius: 10px; }
 .pied p { margin: 8px 0 0; font-size: .9rem; }
-.pied-liens a { color: #FFC873; }
+.pied .pied-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px auto 0; max-width: 640px; }
+.pied .pied-liens a { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 14px; border: 1px solid rgba(255, 200, 115, .35); border-radius: 999px; background: rgba(255, 255, 255, .055); color: #FFD08A; font-size: .82rem; font-weight: 700; line-height: 1.2; text-decoration: none; transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease; }
+.pied .pied-liens a:hover { background: #FFC873; border-color: #FFC873; color: var(--brun); }
+.pied .pied-liens a:active { transform: translateY(1px); }
+.pied .pied-liens a:focus-visible { outline: 2px solid #FFF1D6; outline-offset: 3px; }
 .pied .pied-legal { font-size: .75rem; opacity: .7; max-width: 560px; margin: 12px auto 0; }
 
 @media (max-width: 860px) {
