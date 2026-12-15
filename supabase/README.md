@@ -75,6 +75,7 @@ supabase functions deploy admin-alertes --no-verify-jwt
 supabase functions deploy admin-commissions --no-verify-jwt
 supabase functions deploy contenu-site --no-verify-jwt
 supabase functions deploy admin-contenu --no-verify-jwt
+supabase functions deploy admin-visuels --no-verify-jwt
 ```
 
 ## 4. Brancher le site
@@ -128,8 +129,9 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `admin-missions` | admin avec `livreurs.voir` / `livreurs.gerer` | courses à affecter, missions actives, historique, affectation/réaffectation et annulation |
 | `admin-journal` | admin | journal d'activité (qui a fait quoi, avant et après) |
 | `admin-commissions` | admin | relevés de commission par boutique, message WhatsApp, règlement et annulation |
-| `contenu-site` | public (lecture) | annonce, textes d'accueil, catégories, contact et mentions légales modifiables ; cache 60 s |
+| `contenu-site` | public (lecture) | annonce, textes d'accueil, catégories, contact, mentions légales et visuels modifiables ; cache 60 s |
 | `admin-contenu` | admin | lecture et enregistrement d'une section de contenu, avec journal `contenu.modifie` |
+| `admin-visuels` | admin | téléverse le logo de la plateforme et les bannières/affiches d'accueil (900 Ko, WebP/JPEG/PNG) dans `boutiques-medias/_plateforme`, puis journalise `visuel.ajoute` / `visuel.supprime` |
 | `suivi` | public (numéro + 4 derniers chiffres du téléphone) | statut d'une commande, jour/heure demandés, sans nom ni adresse ; 30 recherches max par IP et par 10 min |
 
 > Le vendeur ne voit que les produits de son catalogue : ses produits privés et les produits plateforme déjà associés à une offre de sa boutique. Il ne peut pas ajouter un produit plateforme qui n'y figure pas ; l'admin conserve la base plateforme complète.
@@ -152,7 +154,7 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 - Audit reproductible : exécuter `supabase/scripts/audit-securite.sql` dans le SQL Editor.
 
 ## Limites connues
-- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique). Les logos et bannières de boutique utilisent le bucket public `boutiques-medias`, alimenté par `boutique-media` (WebP/JPEG/PNG, 900 Ko maximum côté serveur, 3 bannières maximum ; compression navigateur 480 px pour le logo et 1200 × 400 px pour la bannière). L’ancien bucket `boutiques-images` et `boutique-image` restent en lecture pour la compatibilité.
+- Les images du catalogue plateforme restent des chemins (`images/mangue.jpg`) : pour une nouvelle image, il faut d'abord l'ajouter au dossier `images/` du site. Les produits créés par un vendeur utilisent le bucket public `produits-images`, alimenté uniquement par `vendeur-image` (WebP/JPEG/PNG, 700 Ko maximum, 400 images par boutique). Les logos et bannières de boutique utilisent le bucket public `boutiques-medias`, alimenté par `boutique-media` (WebP/JPEG/PNG, 900 Ko maximum côté serveur, 3 bannières maximum ; compression navigateur 480 px pour le logo et 1200 × 400 px pour la bannière). Le logo de la plateforme et les visuels d'accueil utilisent le même bucket via `admin-visuels` (compression navigateur 960 × 360 pour le logo, 16/9 pour les bannières d'ordinateur et 4/5 pour les portraits et affiches). L’ancien bucket `boutiques-images` et `boutique-image` restent en lecture pour la compatibilité.
 - Le jour et l'heure de livraison sont des souhaits du client : aucun créneau n'est garanti, aucune capacité par jour n'est contrôlée et le vendeur peut les ajuster lors de la préparation.
 - Un PIN de 4 chiffres reste faible face à un attaquant déterminé qui change d'adresse IP : préférer 6 chiffres ou plus pour l'admin.
 - Les fonctions sont testées sur le projet live et avec une base simulée : `bash tests/prepare.sh`, puis `cd tests && npx tsx run2.ts ../main.js` et `npx tsx marketplace.ts ../main.js`. La suite marketplace couvre aussi l'historique client et les adresses. `node --experimental-strip-types tests/produits.test.mjs` couvre les aides produits (slug, détection d'image, URL autorisée) ; `tests/releves.test.mjs` couvre le message de relevé. La CI exécute les suites.

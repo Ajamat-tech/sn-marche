@@ -3,8 +3,12 @@
 (function () {
   "use strict";
   var FORMATS = {
-    logo: { largeur: 480, hauteur: 480, mode: "contain" },      // carré, sans rognage
-    banniere: { largeur: 1200, hauteur: 400, mode: "cover" },   // paysage 3:1, recadrée
+    logo: { largeur: 480, hauteur: 480, mode: "contain", ajuster: true, libelle: "le logo", aide: "Cadrez le logo dans le carré. Le fond transparent est conservé." },      // carré, sans rognage
+    banniere: { largeur: 1200, hauteur: 400, mode: "cover", ajuster: true, libelle: "la bannière", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en format paysage." },   // paysage 3:1, recadrée
+    logo_plateforme: { largeur: 960, hauteur: 360, mode: "contain", fixe: true, ajuster: true, libelle: "le logo de la plateforme", aide: "Cadrez le logo dans le bandeau. Le fond transparent est conservé." },
+    banniere_accueil: { largeur: 1600, hauteur: 900, mode: "cover", ajuster: true, libelle: "la bannière d’accueil", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 16/9." },
+    portrait_accueil: { largeur: 960, hauteur: 1200, mode: "cover", ajuster: true, libelle: "la bannière portrait", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 4/5 pour le téléphone." },
+    affiche_accueil: { largeur: 960, hauteur: 1200, mode: "cover", ajuster: true, libelle: "l’affiche", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 4/5." },
     document: { largeur: 1600, hauteur: 1600, mode: "contain", max: 1400 * 1024, qualites: [0.86, 0.78, 0.7, 0.62] }   // pièce d'identité lisible
   };
   var MAX_SORTIE = 850 * 1024;
@@ -56,7 +60,7 @@
     var src;
     try { src = await ouvrirImage(fichier); } catch (e) { throw new Error("Image illisible : essayez un fichier JPEG, PNG ou WebP"); }
     var c = document.createElement("canvas");
-    if (f.mode === "cover" || nomFormat === "logo") {
+    if (f.mode === "cover" || f.fixe) {
       c.width = f.largeur; c.height = f.hauteur;
     } else {
       var echelle = Math.min(f.largeur / src.width, f.hauteur / src.height, 1);
@@ -116,10 +120,10 @@
       overlay.setAttribute("aria-labelledby", "snmAjustTitre");
       var ratio = f.hauteur / f.largeur;
       overlay.innerHTML = '<div class="snm-ajust-carte">' +
-        '<div class="snm-ajust-tete"><h3 id="snmAjustTitre">Ajuster ' + (nom === "logo" ? "le logo" : "la bannière") + '</h3><button type="button" class="snm-ajust-x" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button></div>' +
-        '<p class="snm-ajust-aide">' + (nom === "logo" ? "Cadrez le logo dans le carré. Le fond transparent est conservé." : "Déplacez l’image pour choisir la partie visible. Le cadre est en format paysage.") + '</p>' +
+        '<div class="snm-ajust-tete"><h3 id="snmAjustTitre">Ajuster ' + (f.libelle || "l’image") + '</h3><button type="button" class="snm-ajust-x" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button></div>' +
+        '<p class="snm-ajust-aide">' + (f.aide || "Déplacez l’image pour choisir la partie visible.") + '</p>' +
         '<div class="snm-ajust-apercu"><canvas' + (nom === "logo" ? ' class="snm-ajust-logo"' : '') + ' width="600" height="' + Math.round(600 * ratio) + '" aria-label="Aperçu à ajuster"></canvas></div>' +
-        '<label class="snm-ajust-reglage">Zoom<input type="range" min="' + (nom === "logo" ? 80 : 100) + '" max="250" step="1" value="100" data-r="zoom" /><output>100 %</output></label>' +
+        '<label class="snm-ajust-reglage">Zoom<input type="range" min="' + (f.mode === "contain" ? 80 : 100) + '" max="250" step="1" value="100" data-r="zoom" /><output>100 %</output></label>' +
         '<label class="snm-ajust-reglage">Horizontal<input type="range" min="-100" max="100" step="1" value="0" data-r="x" /><output>0</output></label>' +
         '<label class="snm-ajust-reglage">Vertical<input type="range" min="-100" max="100" step="1" value="0" data-r="y" /><output>0</output></label>' +
         '<p class="snm-ajust-err" role="status"></p>' +
@@ -207,7 +211,7 @@
     var f = FORMATS[nomFormat];
     if (!f) return Promise.reject(new Error("Format inconnu"));
     try { verifierFichier(fichier); } catch (e) { return Promise.reject(e); }
-    if (nomFormat !== "logo" && nomFormat !== "banniere") return preparer(fichier, nomFormat);
+    if (!f.ajuster) return preparer(fichier, nomFormat);
     return ouvrirAjusteur(fichier, nomFormat, f);
   }
 

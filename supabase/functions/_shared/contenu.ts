@@ -2,8 +2,10 @@
 
 export type Garantie = { icone: string; titre: string; texte: string };
 export type Categorie = { code: string; libelle: string; icone: string; actif: boolean };
+export type Visuel = { url: string; alt: string };
+export type Affiche = Visuel & { action: string };
 
-export const SECTIONS = ["annonce", "accueil", "categories", "contact", "legal"] as const;
+export const SECTIONS = ["annonce", "accueil", "categories", "contact", "legal", "visuels"] as const;
 export type Section = typeof SECTIONS[number];
 
 export const DEFAUTS = {
@@ -36,10 +38,13 @@ export const DEFAUTS = {
   ] as Categorie[],
   contact: { whatsapp_partenaires: "221762063629", telephone: "", email: "" },
   legal: { editeur: "", forme_juridique: "", ninea: "", rccm: "" },
+  visuels: { logo: "", logo_sombre: "", bannieres: [] as Visuel[], portraits: [] as Visuel[], affiches: [] as Affiche[] },
 };
 
 const ICONE = /^fa-[a-z0-9]+(-[a-z0-9]+)*$/;
 const CODE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const IMAGE = /^(https:\/\/[^\s<>"']+|images\/[A-Za-z0-9_.\/-]+\.(png|webp|jpe?g|svg))$/i;
+const ACTION = /^(boutiques|vendre|cat:[a-z0-9-]{1,30}|shop:[a-z0-9-]{1,60})$/;
 const CHIFFRES = /^\d{8,15}$/;
 const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
 const TEL = /^[0-9 +().-]{6,25}$/;
@@ -64,6 +69,39 @@ export function lienSur(v: string): boolean {
   if (!v) return true;
   if (/^https:\/\/[^\s<>"']+$/.test(v)) return true;
   return /^[A-Za-z0-9_.\/#?=&-]+$/.test(v) && !v.startsWith("//") && !/^[a-z]+:/i.test(v);
+}
+
+function imageUrl(v: unknown): string | null {
+  if (v === undefined || v === null) return "";
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  if (!t) return "";
+  if (t.length > 400 || t.includes("..") || !IMAGE.test(t)) return null;
+  return t;
+}
+
+function listeVisuels(v: unknown, min: number, max: number, nom: string): Visuel[] | string {
+  if (!Array.isArray(v)) return `${nom} : liste attendue`;
+  if (v.length < min) return `${nom} : au moins ${min} visuel(s)`;
+  if (v.length > max) return `${nom} : ${max} visuels maximum`;
+  const out: Visuel[] = [];
+  for (const x of v) {
+    const url = imageUrl(x?.url), alt = texte(x?.alt, 120);
+    if (url === null || !url || alt === null) return `${nom} : adresse d'image et description obligatoires`;
+    out.push({ url, alt });
+  }
+  return out;
+}
+
+function listeAffiches(v: unknown): Affiche[] | string {
+  const l = listeVisuels(v, 0, 12, "Affiches"); if (typeof l === "string") return l;
+  const out: Affiche[] = [];
+  for (let i = 0; i < l.length; i++) {
+    const action = texte(v[i]?.action, 80, true);
+    if (action === null || !ACTION.test(action)) return "Affiches : lien invalide (boutiques, vendre, cat:code ou shop:slug)";
+    out.push({ ...l[i], action });
+  }
+  return out;
 }
 
 function liste(v: unknown, min: number, max: number, maxLen: number, nom: string): string[] | string {
@@ -134,6 +172,15 @@ export function validerSection(cle: string, v: unknown): Res {
       const f = texte(b.forme_juridique, 80), n = texte(b.ninea, 40), r = texte(b.rccm, 40);
       if (e === null || f === null || n === null || r === null) return ko("Mentions legales : texte invalide ou trop long");
       return ok({ editeur: e, forme_juridique: f, ninea: n, rccm: r });
+    }
+    case "visuels": {
+      if (!b || typeof b !== "object" || Array.isArray(b)) return ko("Visuels : donnees invalides");
+      const logo = imageUrl(b.logo), logo_sombre = imageUrl(b.logo_sombre);
+      if (logo === null || logo_sombre === null) return ko("Logo : adresse d'image invalide");
+      const bannieres = listeVisuels(b.bannieres, 0, 8, "Bannieres"); if (typeof bannieres === "string") return ko(bannieres);
+      const portraits = listeVisuels(b.portraits, 0, 8, "Portraits"); if (typeof portraits === "string") return ko(portraits);
+      const affiches = listeAffiches(b.affiches); if (typeof affiches === "string") return ko(affiches);
+      return ok({ logo, logo_sombre, bannieres, portraits, affiches });
     }
     default: return ko("Section inconnue");
   }
