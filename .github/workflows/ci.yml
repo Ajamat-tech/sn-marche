@@ -54,6 +54,7 @@ jobs:
           npx --yes tsx@4.23.15 commandes-admin.test.mjs
           npx --yes tsx@4.23.15 missions.test.mjs
           npx --yes tsx@4.23.15 catalogue-admin.test.mjs
+          npx --yes tsx@4.23.15 variantes.test.mjs
           npx --yes tsx@4.23.15 suivi.test.mjs
 
       - name: Migrations
@@ -131,6 +132,7 @@ jobs:
           for passage in 1 2; do
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_boutique_medias_suppression.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261213100000_equipe_roles_acces.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214090000_variantes_produit.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_livreurs_dossiers.sql
           done
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "39"

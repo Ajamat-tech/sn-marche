@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       .select("id,slug,nom_public,logo_path,banniere_path,categories,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
       .eq("statut", "active").order("ordre", { ascending: true }),
     db.from("offres_boutique")
-      .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant")
+      .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant,couleur,couleur_hex,taille,image_variante")
       .eq("statut", "active"),
     db.from("ventes_produits_30j").select("boutique_id,produit_id,quantite"),
   ]);
@@ -65,7 +65,23 @@ Deno.serve(async (req) => {
   const offresParProduit = new Map<string, any[]>();
   // deno-lint-ignore no-explicit-any
   const toutesParProduit = new Map<string, any[]>();
+  // Variantes (couleur / taille) : offres portant une couleur ou une taille. Elles ne sont jamais mêlées aux offres de base.
+  // deno-lint-ignore no-explicit-any
+  const variantesParProduit = new Map<string, any[]>();
   for (const o of offresVisibles) {
+    if (o.couleur || o.taille) {
+      const stock = o.gestion_stock === true ? Number(o.stock_disponible ?? 0) : null;
+      const liste = variantesParProduit.get(o.produit_id) ?? [];
+      liste.push({
+        boutique_id: o.boutique_id, offre_id: o.id,
+        couleur: o.couleur ?? null, couleur_hex: o.couleur_hex ?? null, taille: o.taille ?? null, image: o.image_variante ?? null,
+        prix: Number(o.prix_promotionnel_xof ?? o.prix_xof), prix_xof: o.prix_xof, prix_promotionnel_xof: o.prix_promotionnel_xof,
+        gestion_stock: o.gestion_stock, stock_disponible: stock, est_disponible: o.est_disponible,
+        epuise: o.est_disponible !== true || (stock !== null && stock <= 0),
+      });
+      variantesParProduit.set(o.produit_id, liste);
+      continue;
+    }
     const offre = {
       boutique_id: o.boutique_id,
       offre_id: o.id,
@@ -138,6 +154,7 @@ Deno.serve(async (req) => {
         boutique_id: liste[0]?.boutique_id ?? null,
         offres: liste,
         offres_toutes: toutesParProduit.get(p.id) ?? [],
+        variantes: variantesParProduit.get(p.id) ?? [],
       };
     }),
   }, 200, "public, max-age=15, stale-while-revalidate=60");

@@ -299,3 +299,26 @@ body.cart-open .cart-toggle {
 .fiche-ajouter:disabled { background: #cbb9ad; cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) { .modal-fiche.active .fiche { animation: fiche-monte .28s ease; } }
 @keyframes fiche-monte { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ===== Fiche produit : couleurs, tailles ===== */
+.cp-apartir { display: block; font-size: .68rem; font-weight: 600; color: #9a7a62; text-transform: none; }
+.fiche-prix .cp-apartir { display: inline; font-size: .8rem; }
+.cp-pastilles { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.cp-pastilles span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); display: inline-block; }
+.cp-pastilles span.off { opacity: .35; }
+.cp-pastilles em { font-style: normal; font-size: .7rem; color: #9a7a62; }
+.fiche-titre-desc, .fiche-choix h4 { margin: 14px 0 6px; font-size: .85rem; color: #4A1700; font-weight: 800; }
+.fiche-choix h4 span { font-weight: 500; color: #7a5a44; margin-left: 4px; }
+.fiche-couleurs, .fiche-tailles { display: flex; flex-wrap: wrap; gap: 8px; }
+.fiche-couleurs .fc { width: 62px; height: 62px; padding: 3px; border-radius: 12px; border: 2px solid #EAD9B8; background: #FFF7E8; cursor: pointer; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.fiche-couleurs .fc img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+.fiche-couleurs .fc .pastille { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); display: block; }
+.fiche-couleurs .fc.sel { border-color: #4A1700; box-shadow: 0 0 0 2px rgba(74, 23, 0, .15); }
+.fiche-couleurs .fc.off { opacity: .45; }
+.fiche-couleurs .fc.off::after { content: ""; position: absolute; left: -10%; right: -10%; top: 50%; border-top: 2px solid #b33; transform: rotate(-35deg); }
+.fiche-tailles .ft { min-width: 46px; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #EAD9B8; background: #fff; color: #4A1700; font-weight: 700; cursor: pointer; }
+.fiche-tailles .ft.sel { background: #4A1700; color: #fff; border-color: #4A1700; }
+.fiche-tailles .ft.off { color: #b8a898; text-decoration: line-through; background: #f6f0e6; }
+.fiche-tailles .ft:disabled { opacity: .35; cursor: not-allowed; }
+.fiche-couleurs .fc:focus-visible, .fiche-tailles .ft:focus-visible { outline: 3px solid #FF7800; outline-offset: 2px; }
+.fiche-choix + .fiche-stock, .fiche-choix ~ .fiche-stock { margin-top: 12px; }

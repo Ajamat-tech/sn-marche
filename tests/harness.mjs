@@ -9,6 +9,8 @@ class Q {
   select(c, o) { if (o?.count && o?.head) this.cnt = true; return this; }
   eq(k, v) { this.f.push((r) => r[k] === v); return this; }
   lt(k, v) { this.f.push((r) => r[k] != null && r[k] < v); return this; }
+  is(k, v) { this.f.push((r) => (r[k] ?? null) === v); return this; }
+  or(expr) { const conds = expr.split(",").map((c) => { const [k, op, ...v] = c.split("."); const val = v.join("."); return (r) => op === "is" ? (r[k] ?? null) === null : r[k] === val; }); this.f.push((r) => conds.some((c) => c(r))); return this; }
   upsert(p, o) { this.op = "upsert"; this.pay = p; this.key = o?.onConflict ?? "id"; return this; }
   limit() { return this; }
   gte(k, v) { this.f.push((r) => r[k] >= v); return this; }

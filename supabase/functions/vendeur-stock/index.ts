@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   let requete = db.from("offres_boutique")
     .select("id,boutique_id,produit_id,est_disponible")
     .eq("produit_id", id).eq("statut", "active");
-  requete = offreId ? requete.eq("id", offreId) : requete.eq("boutique_id", boutiqueId);
+  requete = offreId ? requete.eq("id", offreId) : requete.eq("boutique_id", boutiqueId).is("couleur", null).is("taille", null);
   const { data: offres, error: eOffre } = await requete.limit(1);
   if (eOffre) { console.error("Stock :", eOffre.message); return json({ error: "Erreur serveur" }, 500); }
   const offre = offres?.[0];

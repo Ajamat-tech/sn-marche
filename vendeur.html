@@ -145,6 +145,17 @@
     .field .hint { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; margin-top: 3px; }
     .check-line { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .88rem; font-weight: 600; }
     .check-line input { width: 18px; height: 18px; accent-color: var(--orange); }
+    .var-h { margin: 14px 0 6px; font-size: .95rem; }
+    .var-ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .var-ligne input[type=color] { width: 40px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: #fff; flex: 0 0 40px; }
+    .var-ligne input[type=text] { flex: 1; min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+    .var-ligne .var-photo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; border: 1px dashed var(--line); background: #f6f1ea center/cover no-repeat; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .var-ligne .var-x { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px; color: var(--red); }
+    .var-ajout { border: 1px dashed var(--orange); color: var(--orange-d); background: #fff; border-radius: 10px; padding: 9px 12px; font-weight: 600; font-size: .85rem; }
+    .var-combi { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .86rem; }
+    .var-combi .lib { flex: 1; min-width: 0; font-weight: 600; }
+    .var-combi input[type=number] { width: 84px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+    .var-combi label { display: flex; align-items: center; gap: 4px; font-size: .78rem; color: var(--muted); }
     .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     .modal-actions button { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-weight: 600; }
     .modal-actions .primary { background: var(--orange); border-color: var(--orange); color: #fff; }
@@ -317,6 +328,27 @@
       <div class="modal-actions">
         <button type="button" id="offerCancel">Annuler</button>
         <button type="submit" class="primary" id="offerSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+  <!-- ===== COULEURS ET TAILLES ===== -->
+  <div id="varModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="varTitle">
+    <form class="modal-card" id="varForm" style="max-width:520px">
+      <h2 id="varTitle">Couleurs et tailles</h2>
+      <p class="sub" id="varProduit"></p>
+      <h3 class="var-h">Couleurs</h3>
+      <div id="varCouleurs"></div>
+      <button type="button" class="var-ajout" id="varAjoutCouleur"><i class="fa-solid fa-plus"></i> Ajouter une couleur</button>
+      <label class="field" style="margin-top:14px">Tailles
+        <input id="varTailles" type="text" maxlength="300" placeholder="ex : 38, 39, 40, 41 ou S, M, L, XL" />
+        <span class="hint">Séparez par des virgules. Laissez vide si le produit n'a pas de taille.</span>
+      </label>
+      <h3 class="var-h">Stock par combinaison</h3>
+      <div id="varMatrice"></div>
+      <p class="hint" id="varAide" style="color:var(--muted);font-size:.78rem">Prix : celui de votre offre. Stock vide = non géré.</p>
+      <div class="modal-actions">
+        <button type="button" id="varCancel">Annuler</button>
+        <button type="submit" class="primary" id="varSave">Enregistrer</button>
       </div>
     </form>
   </div>
@@ -719,10 +751,88 @@ function renderCatalogue() {
       <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
         <span>${details}</span></div>
       ${p.mien ? `<button type="button" class="prod-action" data-prod="${esc(p.id)}" aria-label="Modifier le produit"><i class="fa-solid fa-pen"></i></button>` : ""}
+      ${o ? `<button type="button" class="prod-action" data-var="${esc(p.id)}" aria-label="Couleurs et tailles" title="Couleurs et tailles"><i class="fa-solid fa-palette"></i>${(p.variantes || []).length ? ` ${(p.variantes || []).length}` : ""}</button>` : ""}
       <button type="button" class="offer-action" data-offer-product="${esc(p.id)}">${o ? "Modifier" : "Créer l'offre"}</button>
     </div>`;
   }
   $("catalogueList").innerHTML = html;
+}
+
+/* ---------- Couleurs et tailles ---------- */
+let varProduit = null, varCouleurs = [], varEtat = new Map();   // couleurs {nom, hex, image, b64, apercu} ; état par combinaison {stock, dispo}
+const cleCombi = (c, t) => `${(c || "").toLowerCase()}|${(t || "").toLowerCase()}`;
+const tailleListe = () => [...new Map($("varTailles").value.split(",").map(x => x.trim()).filter(Boolean).map(x => [x.toLowerCase(), x.slice(0, 20)])).values()];
+
+function ouvrirVariantes(produitId) {
+  const p = produitsCatalogue.find(x => x.id === produitId);
+  if (!p || !p.offre) return;
+  varProduit = p; varCouleurs = []; varEtat = new Map();
+  const vues = new Map(), tailles = new Map();
+  for (const v of p.variantes || []) {
+    if (v.couleur && !vues.has(v.couleur.toLowerCase())) vues.set(v.couleur.toLowerCase(), { nom: v.couleur, hex: v.couleur_hex || "#888888", image: v.image_variante || "", b64: "", apercu: v.image_variante || "" });
+    else if (v.couleur && !vues.get(v.couleur.toLowerCase()).image && v.image_variante) { const c = vues.get(v.couleur.toLowerCase()); c.image = c.apercu = v.image_variante; }
+    if (v.taille) tailles.set(v.taille.toLowerCase(), v.taille);
+    varEtat.set(cleCombi(v.couleur, v.taille), { stock: v.gestion_stock ? String(v.stock_disponible ?? 0) : "", dispo: v.est_disponible !== false });
+  }
+  varCouleurs = [...vues.values()];
+  $("varTitle").textContent = "Couleurs et tailles";
+  $("varProduit").textContent = p.name;
+  $("varTailles").value = [...tailles.values()].join(", ");
+  renderVariantes();
+  $("varModal").classList.remove("hidden");
+}
+function fermerVariantes() { $("varModal").classList.add("hidden"); varProduit = null; }
+
+function memoriserMatrice() {
+  document.querySelectorAll("#varMatrice .var-combi").forEach(l => {
+    varEtat.set(l.dataset.k, { stock: l.querySelector("input[type=number]").value, dispo: l.querySelector("input[type=checkbox]").checked });
+  });
+}
+function renderVariantes() {
+  $("varCouleurs").innerHTML = varCouleurs.map((c, i) => `
+    <div class="var-ligne" data-i="${i}">
+      <input type="color" value="${esc(c.hex)}" data-f="hex" aria-label="Teinte" />
+      <input type="text" value="${esc(c.nom)}" maxlength="30" data-f="nom" placeholder="Nom (ex : Noir)" aria-label="Nom de la couleur" />
+      <label class="var-photo" style="${c.apercu ? `background-image:url('${esc(c.apercu)}')` : ""}" title="Photo de cette couleur"><i class="fa-solid fa-camera"${c.apercu ? ' style="display:none"' : ""}></i><input type="file" accept="image/*" class="hidden" data-f="photo" /></label>
+      <button type="button" class="var-x" data-f="suppr" aria-label="Retirer cette couleur"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join("");
+  const couleurs = varCouleurs.map(c => c.nom.trim()).filter(Boolean), tailles = tailleListe();
+  const combis = [];
+  if (couleurs.length && tailles.length) couleurs.forEach(c => tailles.forEach(t => combis.push([c, t])));
+  else if (couleurs.length) couleurs.forEach(c => combis.push([c, null]));
+  else tailles.forEach(t => combis.push([null, t]));
+  $("varMatrice").innerHTML = combis.length ? combis.map(([c, t]) => {
+    const k = cleCombi(c, t), e = varEtat.get(k) || { stock: "", dispo: true };
+    return `<div class="var-combi" data-k="${esc(k)}" data-c="${esc(c || "")}" data-t="${esc(t || "")}"><span class="lib">${esc([c, t].filter(Boolean).join(" · "))}</span><input type="number" min="0" max="100000" step="1" value="${esc(e.stock)}" placeholder="Stock" aria-label="Stock ${esc([c, t].filter(Boolean).join(" "))}" /><label><input type="checkbox"${e.dispo ? " checked" : ""} /> Dispo</label></div>`;
+  }).join("") : '<p class="hint" style="color:var(--muted);font-size:.82rem">Ajoutez des couleurs et/ou des tailles.</p>';
+}
+
+async function enregistrerVariantes(event) {
+  event.preventDefault();
+  if (!varProduit) return;
+  memoriserMatrice();
+  const noms = varCouleurs.map(c => c.nom.trim().toLowerCase());
+  if (varCouleurs.some(c => !c.nom.trim())) { toast("Donnez un nom à chaque couleur"); return; }
+  if (new Set(noms).size !== noms.length) { toast("Deux couleurs portent le même nom"); return; }
+  const lignes = [...document.querySelectorAll("#varMatrice .var-combi")];
+  if (!lignes.length && (varProduit.variantes || []).length && !confirm("Retirer toutes les couleurs et tailles de ce produit ?")) return;
+  const bouton = $("varSave"); bouton.disabled = true; bouton.textContent = "Enregistrement…";
+  try {
+    for (const c of varCouleurs) {
+      if (c.b64) { c.image = (await appelProduit("vendeur-image", { data: c.b64 })).url; c.b64 = ""; }
+    }
+    const parNom = new Map(varCouleurs.map(c => [c.nom.trim().toLowerCase(), c]));
+    const variantes = lignes.map(l => {
+      const couleur = l.dataset.c || null, taille = l.dataset.t || null, c = couleur ? parNom.get(couleur.toLowerCase()) : null;
+      const stockBrut = l.querySelector("input[type=number]").value.trim();
+      return { couleur, couleur_hex: c ? c.hex : null, taille, image: c && c.image ? c.image : null,
+        gestion_stock: stockBrut !== "", stock_disponible: stockBrut !== "" ? Number.parseInt(stockBrut, 10) : null,
+        est_disponible: l.querySelector("input[type=checkbox]").checked };
+    });
+    await appelProduit("vendeur-variantes", { produit_id: varProduit.id, variantes });
+    fermerVariantes(); await chargerCatalogue(); toast("Couleurs et tailles enregistrées");
+  } catch (e) { if (e.message !== "session") toast(e.message || "Échec de l'enregistrement"); }
+  finally { bouton.disabled = false; bouton.textContent = "Enregistrer"; }
 }
 
 function majChampStock() {
@@ -980,6 +1090,39 @@ document.addEventListener("DOMContentLoaded", () => {
   $("catalogueTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cf; if (!f) return; filtreCatalogue = f; $("catalogueTabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.cf === f)); renderCatalogue(); });
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-offer-product]"); if (b) ouvrirOffre(b.dataset.offerProduct); });
   $("offerForm").addEventListener("submit", enregistrerOffre);
+  $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-var]"); if (b) ouvrirVariantes(b.dataset.var); });
+  $("varForm").addEventListener("submit", enregistrerVariantes);
+  $("varCancel").addEventListener("click", fermerVariantes);
+  $("varModal").addEventListener("click", e => { if (e.target === $("varModal")) fermerVariantes(); });
+  $("varAjoutCouleur").addEventListener("click", () => { memoriserMatrice(); varCouleurs.push({ nom: "", hex: "#222222", image: "", b64: "", apercu: "" }); renderVariantes(); });
+  $("varTailles").addEventListener("input", () => { memoriserMatrice(); renderVariantes(); });
+  $("varCouleurs").addEventListener("input", e => {
+    const l = e.target.closest(".var-ligne"); if (!l) return; const c = varCouleurs[Number(l.dataset.i)];
+    if (e.target.dataset.f === "hex") c.hex = e.target.value;
+  });
+  $("varCouleurs").addEventListener("change", async e => {
+    const l = e.target.closest(".var-ligne"); if (!l) return; const c = varCouleurs[Number(l.dataset.i)];
+    if (e.target.dataset.f === "nom") {
+      memoriserMatrice();
+      const ancien = c.nom.trim().toLowerCase();
+      c.nom = e.target.value;
+      if (ancien) {
+        varEtat = new Map([...varEtat].map(([k, val]) => {
+          const [kc, kt] = k.split("|");
+          return [kc === ancien ? cleCombi(c.nom, kt) : k, val];
+        }));
+      }
+      renderVariantes(); return;
+    }
+    if (e.target.dataset.f === "photo" && e.target.files[0]) {
+      try { const r = await reduireImage(e.target.files[0]); c.b64 = r.b64; c.apercu = r.apercu; renderVariantes(); }
+      catch (err) { toast(err.message || "Image illisible"); }
+    }
+  });
+  $("varCouleurs").addEventListener("click", e => {
+    const b = e.target.closest("[data-f=suppr]"); if (!b) return;
+    memoriserMatrice(); varCouleurs.splice(Number(b.closest(".var-ligne").dataset.i), 1); renderVariantes();
+  });
   $("newProductBtn").addEventListener("click", () => ouvrirProduit(null));
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-prod]"); if (b) ouvrirProduit(b.dataset.prod); });
   $("prodForm").addEventListener("submit", enregistrerProduit);
