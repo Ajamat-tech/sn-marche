@@ -305,6 +305,7 @@ body.cart-open .cart-toggle {
 .fiche-prix .cp-apartir { display: inline; font-size: .8rem; }
 .cp-pastilles { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .cp-pastilles span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); display: inline-block; }
+.cp-pastilles span.photo { width: 20px; height: 20px; background-size: cover; background-position: center; }
 .cp-pastilles span.off { opacity: .35; }
 .cp-pastilles em { font-style: normal; font-size: .7rem; color: #9a7a62; }
 .fiche-titre-desc, .fiche-choix h4 { margin: 14px 0 6px; font-size: .85rem; color: #4A1700; font-weight: 800; }
