@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#4A1700" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
   <title>Administration – SN MARKET</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,6 +46,15 @@
     header { background: var(--ink); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
     header strong { font-size: 1.05rem; }
     header button { background: rgba(255,255,255,.15); border: 0; color: #fff; padding: 8px 12px; border-radius: 10px; }
+    header .actions { display: flex; gap: 8px; align-items: center; }
+    @media (max-width: 520px) {
+      header { padding: 10px; gap: 6px; }
+      header .actions { gap: 5px; }
+      header .actions button { padding: 8px 9px; }
+      .logout-label { display: none; }
+    }
+    header button.actif { background: rgba(255,255,255,.38); }
+    #soundBtn, #notifBtn { min-width: 40px; }
     main { max-width: 900px; margin: 0 auto; padding: 14px; }
     nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
     nav.tabs button { flex: 1 1 0; min-width: 0; white-space: normal; font-size: .88rem; padding: 10px 6px; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-weight: 600; }
@@ -227,7 +239,11 @@
   <div id="app" class="hidden">
     <header>
       <strong><i class="fa-solid fa-user-shield"></i> Administration<span id="who" style="font-size:.8rem;opacity:.85;font-weight:500"></span></strong>
-      <button id="logoutBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Quitter</button>
+      <div class="actions">
+        <button id="notifBtn" type="button" aria-label="Activer ou désactiver les notifications" title="Notifications sur cet appareil"><i class="fa-solid fa-bell-slash"></i></button>
+        <button id="soundBtn" type="button" aria-label="Activer ou couper le son des alertes" title="Son des alertes"><i class="fa-solid fa-volume-high"></i></button>
+        <button id="logoutBtn" type="button" aria-label="Quitter"><i class="fa-solid fa-right-from-bracket"></i> <span class="logout-label">Quitter</span></button>
+      </div>
     </header>
     <main>
       <div id="noApi" class="banner hidden"><i class="fa-solid fa-circle-info"></i> L'administration nécessite le serveur : renseignez <code>API_URL</code> dans <code>config.js</code>.</div>
@@ -737,6 +753,7 @@
 
 <script src="config.js"></script>
 <script src="medias-boutique.js"></script>
+<script src="alertes.js"></script>
 <script>
 /* ===== CONFIGURATION ===== */
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
@@ -753,6 +770,7 @@ const store = {
 };
 let token = null, commandes = [], produits = [], periode = 7, filtreCat = "actifs", editId = null;
 let parametres = null, alertesServeur = null, filtreCmd = "nouvelle", annulationId = null, pollTimer = null;
+let vusCmdAdmin = null, vusCoursesAdmin = null;
 let boutiques = [], slugManuel = false;
 const SEUIL = { nouvelle: 10, preparation: 90, livraison: 120, ruptureJours: 3, echecsConnexion: 3 };   // minutes / jours / tentatives
 const STATUTS = [
@@ -811,13 +829,15 @@ async function connecter(e) {
   }
 }
 function logout() {
-  token = null; store.del("admintoken"); store.del("adminnom"); clearInterval(pollTimer);
+  window.SNMAlerte?.deconnecter();
+  token = null; store.del("admintoken"); store.del("adminnom"); clearInterval(pollTimer); vusCmdAdmin = null; vusCoursesAdmin = null;
   $("app").classList.add("hidden"); $("login").classList.remove("hidden");
 }
 function ouvrir() {
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   $("who").textContent = store.get("adminnom", "") ? " - " + store.get("adminnom", "") : "";
   $("noApi").classList.toggle("hidden", API_ENABLED);
+  window.SNMAlerte?.configurer({ token, espace: "admin", onMessage: toast });
   chargerTout();
 }
 async function chargerTout() {
@@ -830,8 +850,19 @@ async function chargerTout() {
 
 /* ===== TABLEAU DE BORD ===== */
 async function chargerCommandes(silencieux) {
-  try { commandes = await api("vendeur-commandes?limit=2000&toutes=1"); renderDash(); renderCmd(); renderAlertes(); }
+  try { commandes = await api("vendeur-commandes?limit=2000&toutes=1"); detecterAlertesAdmin(); renderDash(); renderCmd(); renderAlertes(); }
   catch (e) { if (!silencieux && e.message !== "session") toast("Impossible de charger les commandes", true); }
+}
+function detecterAlertesAdmin() {
+  const ids = new Set(commandes.map(c => c.id));
+  const nouvelles = commandes.filter(c => c.statut === "nouvelle");
+  if (vusCmdAdmin === null) { vusCmdAdmin = ids; return; }
+  const fraiches = nouvelles.filter(c => !vusCmdAdmin.has(c.id));
+  ids.forEach(id => vusCmdAdmin.add(id));
+  if (fraiches.length) {
+    window.SNMAlerte?.sonner();
+    toast(fraiches.length === 1 ? "Nouvelle commande reçue" : `${fraiches.length} nouvelles commandes reçues`);
+  }
 }
 async function chargerAlertes() {
   try { alertesServeur = await api("admin-alertes"); renderAlertes(); } catch {}
@@ -2100,12 +2131,24 @@ async function chargerCourses(silencieux) {
   if (!API_ENABLED) return;
   try {
     crsData = await api("admin-missions");
+    detecterCoursesAdmin();
     renderCourses(); renderCrsCouriers();
   } catch (e) {
     if (!silencieux && e.message !== "session") {
       $("crsListe").innerHTML = '<p style="color:var(--red);margin:0">Chargement impossible.</p>';
       toast(e.message || "Chargement des courses impossible", true);
     }
+  }
+}
+function detecterCoursesAdmin() {
+  const courses = crsData?.courses || [];
+  const ids = new Set(courses.map(c => c.id));
+  if (vusCoursesAdmin === null) { vusCoursesAdmin = ids; return; }
+  const fraiches = courses.filter(c => !c.mission && c.statut === "a_affecter" && !vusCoursesAdmin.has(c.id));
+  ids.forEach(id => vusCoursesAdmin.add(id));
+  if (fraiches.length) {
+    window.SNMAlerte?.sonner();
+    toast(fraiches.length === 1 ? "Nouvelle course à affecter" : `${fraiches.length} nouvelles courses à affecter`);
   }
 }
 async function crsAction(action, id, missionId) {

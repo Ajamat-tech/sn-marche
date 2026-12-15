@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#FF7800" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
   <title>Espace vendeur – SN MARKET</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,6 +47,12 @@
     header { background: var(--orange); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
     header strong { font-size: 1.05rem; }
     header .right { display: flex; gap: 8px; align-items: center; }
+    @media (max-width: 520px) {
+      header { padding: 10px; gap: 6px; }
+      header .right { gap: 5px; }
+      header .right button { padding: 8px 9px; }
+      .logout-label { display: none; }
+    }
     header button { background: rgba(255,255,255,.22); border: 0; color: #fff; padding: 8px 12px; border-radius: 10px; }
     main { max-width: 760px; margin: 0 auto; padding: 14px; }
 
@@ -59,7 +68,8 @@
     .search-wrap input { padding-left: 38px; }
     button > i, a > i, strong > i { margin-right: .4em; }
     .keypad button > i, header .right button > i:only-child { margin: 0; }
-    #soundBtn { min-width: 40px; }
+    #soundBtn, #notifBtn { min-width: 40px; }
+    header button.actif { background: rgba(255,255,255,.42); }
     .login-card .lock { font-size: 1.8rem; color: var(--orange); }
     .views { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
     .views::-webkit-scrollbar { display: none; }
@@ -184,9 +194,10 @@
     <header>
       <strong><i class="fa-solid fa-basket-shopping"></i> Commandes<span id="userName"></span></strong>
       <div class="right">
+        <button id="notifBtn" type="button" aria-label="Activer ou désactiver les notifications" title="Notifications sur cet appareil"><i class="fa-solid fa-bell-slash"></i></button>
         <button id="soundBtn" type="button" aria-label="Activer ou couper le son des alertes" title="Son des alertes"><i class="fa-solid fa-volume-high"></i></button>
         <button id="refreshBtn" type="button" aria-label="Actualiser"><i class="fa-solid fa-rotate"></i></button>
-        <button id="logoutBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Quitter</button>
+        <button id="logoutBtn" type="button" aria-label="Quitter"><i class="fa-solid fa-right-from-bracket"></i> <span class="logout-label">Quitter</span></button>
       </div>
     </header>
     <main>
@@ -357,6 +368,7 @@
 
 <script src="config.js"></script>
 <script src="medias-boutique.js"></script>
+<script src="alertes.js"></script>
 <script>
 /* =====================================================================
    CONFIGURATION
@@ -466,41 +478,15 @@ async function submitPin() {
   openApp();
 }
 function logout() {
+  window.SNMAlerte?.deconnecter();
   token = null; store.del("token"); store.del("nom"); store.del("boutiqueId"); store.del("role"); clearInterval(timer); clearInterval(rappelTimer); vus = null;
   document.title = "Espace vendeur – SN MARKET";
   $("app").classList.add("hidden"); $("login").classList.remove("hidden"); pin = ""; drawDots();
 }
 
 /* ---------- Alertes nouvelles commandes ---------- */
-let audioCtx = null, vus = null, rappelTimer = null;
-let sonActif = true;
-try { sonActif = localStorage.getItem("vendeurSon") !== "off"; } catch {}
-
-function deverrouillerAudio() {           // les navigateurs exigent un geste de l'utilisateur
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-  } catch {}
-}
-function majBoutonSon() {
-  $("soundBtn").innerHTML = `<i class="fa-solid ${sonActif ? "fa-volume-high" : "fa-volume-xmark"}"></i>`;
-  $("soundBtn").setAttribute("aria-pressed", String(sonActif));
-}
-function sonner() {
-  if (!sonActif) return;
-  try { navigator.vibrate?.([200, 100, 200]); } catch {}
-  if (!audioCtx || audioCtx.state !== "running") return;
-  [880, 880, 1175].forEach((freq, i) => {            // trois notes : do-do-sol aigu
-    const t = audioCtx.currentTime + i * 0.24;
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = "sine"; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t); o.stop(t + 0.24);
-  });
-}
+let vus = null, rappelTimer = null;
+function sonner() { window.SNMAlerte?.sonner(); }
 function detecterNouvelles() {
   const attente = commandes.filter(c => c.statut === "nouvelle").length;
   document.title = attente ? `(${attente}) Nouvelles commandes – Vendeur` : "Espace vendeur – SN MARKET";
@@ -1067,6 +1053,7 @@ function changerVue(v) {
 function openApp() {
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   { const n = store.get("nom", ""); $("userName").textContent = n ? " - " + n : ""; }
+  window.SNMAlerte?.configurer({ token, espace: "vendeur", onMessage: toast });
   const b = $("modeBanner");
   if (!API_ENABLED) {
     b.innerHTML = "Mode <b>local</b> : seules les commandes passées depuis ce navigateur apparaissent. Renseignez <code>API_URL</code> dans <code>config.js</code> pour recevoir toutes les commandes.";
@@ -1172,13 +1159,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("offerModal").classList.contains("hidden")) fermerOffre(); });
   $("refreshBtn").addEventListener("click", () => chargerCommandes());
   $("logoutBtn").addEventListener("click", logout);
-  majBoutonSon();
-  ["click", "touchstart", "keydown"].forEach(ev => document.addEventListener(ev, deverrouillerAudio, { passive: true }));
-  $("soundBtn").addEventListener("click", () => {
-    sonActif = !sonActif; majBoutonSon();
-    try { localStorage.setItem("vendeurSon", sonActif ? "on" : "off"); } catch {}
-    if (sonActif) { deverrouillerAudio(); setTimeout(sonner, 50); toast("Son des alertes activé"); } else toast("Son des alertes coupé");
-  });
   const t = store.get("token");
   if (t) { token = t; openApp(); }
 });

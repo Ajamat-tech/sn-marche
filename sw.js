@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v60";
+const cacheName = "sn-marche-cache-v61";
 const assets = [
   "./",
   "./index.html",
@@ -18,6 +18,7 @@ const assets = [
   "./boutique-vitrine.js",
   "./medias-boutique.js",
   "./visuels-site.js",
+  "./alertes.js",
   "./suivi.html",
   "./manifest.json",
   "./logo.webp",
@@ -52,6 +53,41 @@ self.addEventListener("activate", event => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener("push", event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; }
+  catch { data = { body: event.data ? event.data.text() : "" }; }
+  const titre = data.title || "SN MARKET";
+  const options = {
+    body: data.body || "Nouvelle alerte SN MARKET",
+    icon: data.icon || "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: data.tag || "sn-market",
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [400, 120, 400, 120, 650],
+    data: { url: data.url || "./index.html", ...(data.data || {}) },
+    actions: [{ action: "ouvrir", title: "Ouvrir" }],
+  };
+  event.waitUntil(self.registration.showNotification(titre, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  let cible = "./index.html";
+  try { cible = new URL(event.notification.data?.url || cible, self.registration.scope).href; } catch {}
+  event.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existante = fenetres.find(c => c.url.startsWith(self.registration.scope));
+    if (existante) {
+      await existante.focus();
+      if ("navigate" in existante) await existante.navigate(cible).catch(() => {});
+      return;
+    }
+    await self.clients.openWindow(cible);
+  })());
 });
 
 self.addEventListener("fetch", event => {

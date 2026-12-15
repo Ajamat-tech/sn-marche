@@ -91,6 +91,9 @@ const initial = (produits: any[] = []) => ({
   livreurs_dossiers: [],
   livreurs_documents: [],
   missions_logistiques: [],
+  push_config: [{ id: true, endpoint_url: "https://push.example.test/push-envoyer", cron_secret: "a".repeat(64), rappel_minutes: 2, actif: true }],
+  push_abonnements: [],
+  push_envois: [],
 });
 
 export let tables: Record<string, any[]> = initial();
@@ -106,6 +109,7 @@ const pk: Record<string, string> = {
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", contenu_site: "cle", acces: "role", login_attempts: "id",
   comptes: "id", journal: "id", commissions: "id", releves_commission: "id", livreurs_dossiers: "id", livreurs_documents: "id", missions_logistiques: "id", demandes_acces: "id",
+  push_config: "id", push_abonnements: "id",
 };
 let seq = 0;
 class Q {
@@ -122,6 +126,7 @@ class Q {
     if (this.t === "produits") r.cree_le ??= new Date().toISOString();
     if (this.t === "livreurs_dossiers" && tables.livreurs_dossiers.some((x) => x.telephone === r.telephone && x.statut !== "archive")) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t === "livreurs_documents" && tables.livreurs_documents.some((x) => x.dossier_id === r.dossier_id && x.type === r.type)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+    if (this.t === "push_envois" && tables.push_envois.some((x) => x.abonnement_id === r.abonnement_id && x.cle_evenement === r.cle_evenement)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t !== "login_attempts" && pk[this.t] && tables[this.t].some((x) => x[pk[this.t]] === r[pk[this.t]])) {
       this._res = { error: { code: "23505", message: "dup" } };
     } else {
@@ -129,10 +134,11 @@ class Q {
     }
     return this;
   }
-  upsert(p: any, _o: any) {
-    const rows = Array.isArray(p) ? p : [p]; const k = pk[this.t];
+  upsert(p: any, o?: any) {
+    const rows = Array.isArray(p) ? p : [p]; const k = o?.onConflict ?? pk[this.t];
     for (const r of rows) {
       if (this.t === "produits" && tables.produits.some((x) => x.name === r.name && x.id !== r.id)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+      if (!r.id && pk[this.t] === "id") r.id = crypto.randomUUID();
       const i = tables[this.t].findIndex((x) => x[k] === r[k]);
       if (i >= 0) Object.assign(tables[this.t][i], r); else tables[this.t].push({ ...r });
     }
