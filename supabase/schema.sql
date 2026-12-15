@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-15T00:44:33+00:00.
+-- Générée le 2026-12-15T17:52:35+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -504,6 +504,40 @@ create table public."profils" (
     "updated_at" timestamp with time zone default now() not null
 );
 
+create table public."push_abonnements" (
+    "id" uuid default gen_random_uuid() not null,
+    "espace" text not null,
+    "acteur_cle" text not null,
+    "compte_id" uuid,
+    "boutique_id" uuid,
+    "endpoint" text not null,
+    "p256dh" text not null,
+    "auth" text not null,
+    "expiration_epoch" bigint,
+    "user_agent" text,
+    "actif" boolean default true not null,
+    "echecs" integer default 0 not null,
+    "cree_le" timestamp with time zone default now() not null,
+    "maj_le" timestamp with time zone default now() not null
+);
+
+create table public."push_config" (
+    "id" boolean default true not null,
+    "endpoint_url" text,
+    "cron_secret" text default (replace((gen_random_uuid())::text, '-'::text, ''::text) || replace((gen_random_uuid())::text, '-'::text, ''::text)) not null,
+    "rappel_minutes" integer default 2 not null,
+    "actif" boolean default false not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
+create table public."push_envois" (
+    "abonnement_id" uuid not null,
+    "cle_evenement" text not null,
+    "dernier_envoi" timestamp with time zone default now() not null,
+    "nb_envois" integer default 1 not null,
+    "statut" text default 'envoye'::text not null
+);
+
 create table public."reglements_commissions" (
     "id" uuid default gen_random_uuid() not null,
     "boutique_id" uuid not null,
@@ -754,6 +788,26 @@ alter table public."produits" add constraint "produits_price_check" CHECK (price
 alter table public."produits" add constraint "produits_public_cible_check" CHECK (public_cible IS NULL OR (public_cible = ANY (ARRAY['femme'::text, 'homme'::text, 'enfant'::text, 'tous'::text])));
 alter table public."profils" add constraint "profils_pkey" PRIMARY KEY (user_id);
 alter table public."profils" add constraint "profils_type_compte_check" CHECK (type_compte = ANY (ARRAY['client'::text, 'staff'::text, 'admin'::text, 'partner'::text, 'delivery'::text]));
+alter table public."push_abonnements" add constraint "push_abonnements_pkey" PRIMARY KEY (id);
+alter table public."push_abonnements" add constraint "push_abonnements_endpoint_key" UNIQUE (endpoint);
+alter table public."push_abonnements" add constraint "push_abonnements_acteur_cle_check" CHECK (char_length(acteur_cle) >= 1 AND char_length(acteur_cle) <= 80);
+alter table public."push_abonnements" add constraint "push_abonnements_auth_check" CHECK (auth ~ '^[A-Za-z0-9_-]{20,40}$'::text);
+alter table public."push_abonnements" add constraint "push_abonnements_coherence_check" CHECK (espace = 'vendeur'::text AND boutique_id IS NOT NULL OR espace = 'admin'::text AND boutique_id IS NULL OR espace = 'livreur'::text AND compte_id IS NOT NULL AND boutique_id IS NULL);
+alter table public."push_abonnements" add constraint "push_abonnements_echecs_check" CHECK (echecs >= 0);
+alter table public."push_abonnements" add constraint "push_abonnements_endpoint_check" CHECK (char_length(endpoint) <= 2048 AND endpoint ~ '^https://'::text);
+alter table public."push_abonnements" add constraint "push_abonnements_espace_check" CHECK (espace = ANY (ARRAY['vendeur'::text, 'admin'::text, 'livreur'::text]));
+alter table public."push_abonnements" add constraint "push_abonnements_expiration_epoch_check" CHECK (expiration_epoch IS NULL OR expiration_epoch >= 0);
+alter table public."push_abonnements" add constraint "push_abonnements_p256dh_check" CHECK (p256dh ~ '^[A-Za-z0-9_-]{80,120}$'::text);
+alter table public."push_abonnements" add constraint "push_abonnements_user_agent_check" CHECK (user_agent IS NULL OR char_length(user_agent) <= 500);
+alter table public."push_config" add constraint "push_config_pkey" PRIMARY KEY (id);
+alter table public."push_config" add constraint "push_config_cron_secret_check" CHECK (char_length(cron_secret) = 64);
+alter table public."push_config" add constraint "push_config_endpoint_url_check" CHECK (endpoint_url IS NULL OR endpoint_url ~ '^https://[^[:space:]]+$'::text);
+alter table public."push_config" add constraint "push_config_id_check" CHECK (id);
+alter table public."push_config" add constraint "push_config_rappel_minutes_check" CHECK (rappel_minutes >= 1 AND rappel_minutes <= 60);
+alter table public."push_envois" add constraint "push_envois_pkey" PRIMARY KEY (abonnement_id, cle_evenement);
+alter table public."push_envois" add constraint "push_envois_cle_evenement_check" CHECK (char_length(cle_evenement) >= 1 AND char_length(cle_evenement) <= 160);
+alter table public."push_envois" add constraint "push_envois_nb_envois_check" CHECK (nb_envois > 0);
+alter table public."push_envois" add constraint "push_envois_statut_check" CHECK (statut = ANY (ARRAY['envoye'::text, 'echec'::text, 'desactive'::text]));
 alter table public."reglements_commissions" add constraint "reglements_commissions_pkey" PRIMARY KEY (id);
 alter table public."reglements_commissions" add constraint "reglements_commissions_mode_reglement_check" CHECK (mode_reglement = ANY (ARRAY['wave'::text, 'orange_money'::text, 'free_money'::text, 'virement'::text, 'especes'::text, 'autre'::text]));
 alter table public."reglements_commissions" add constraint "reglements_commissions_montant_xof_check" CHECK (montant_xof > 0);
@@ -855,6 +909,9 @@ alter table public."plateforme_configuration" add constraint "plateforme_configu
 alter table public."produits" add constraint "produits_boutique_proprietaire_id_fkey" FOREIGN KEY (boutique_proprietaire_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."produits" add constraint "produits_cree_par_boutique_id_fkey" FOREIGN KEY (cree_par_boutique_id) REFERENCES boutiques(id);
 alter table public."profils" add constraint "profils_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public."push_abonnements" add constraint "push_abonnements_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE CASCADE;
+alter table public."push_abonnements" add constraint "push_abonnements_compte_id_fkey" FOREIGN KEY (compte_id) REFERENCES comptes(id) ON DELETE CASCADE;
+alter table public."push_envois" add constraint "push_envois_abonnement_id_fkey" FOREIGN KEY (abonnement_id) REFERENCES push_abonnements(id) ON DELETE CASCADE;
 alter table public."reglements_commissions" add constraint "reglements_commissions_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."reglements_commissions" add constraint "reglements_commissions_verifie_par_user_id_fkey" FOREIGN KEY (verifie_par_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."releves_commission" add constraint "releves_commission_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
@@ -919,6 +976,10 @@ CREATE INDEX paiements_suborder_status_idx ON public.paiements USING btree (sous
 CREATE INDEX paiements_verification_idx ON public.paiements USING btree (statut, verifie_at);
 CREATE INDEX produits_actif_idx ON public.produits USING btree (actif, kind, sort);
 CREATE INDEX produits_proprietaire_idx ON public.produits USING btree (boutique_proprietaire_id) WHERE (boutique_proprietaire_id IS NOT NULL);
+CREATE INDEX push_abonnements_boutique_idx ON public.push_abonnements USING btree (boutique_id) WHERE (boutique_id IS NOT NULL);
+CREATE INDEX push_abonnements_compte_idx ON public.push_abonnements USING btree (compte_id) WHERE (compte_id IS NOT NULL);
+CREATE INDEX push_abonnements_espace_idx ON public.push_abonnements USING btree (espace, actif);
+CREATE INDEX push_envois_evenement_idx ON public.push_envois USING btree (cle_evenement, dernier_envoi DESC);
 CREATE INDEX reglements_commissions_store_date_idx ON public.reglements_commissions USING btree (boutique_id, created_at DESC);
 CREATE INDEX releves_commission_boutique_idx ON public.releves_commission USING btree (boutique_id, created_at DESC);
 CREATE INDEX remboursements_payment_status_idx ON public.remboursements USING btree (paiement_id, statut);
@@ -1719,6 +1780,9 @@ alter table public."plans_boutiques" enable row level security;
 alter table public."plateforme_configuration" enable row level security;
 alter table public."produits" enable row level security;
 alter table public."profils" enable row level security;
+alter table public."push_abonnements" enable row level security;
+alter table public."push_config" enable row level security;
+alter table public."push_envois" enable row level security;
 alter table public."reglements_commissions" enable row level security;
 alter table public."releves_commission" enable row level security;
 alter table public."remboursements" enable row level security;
