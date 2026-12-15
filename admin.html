@@ -397,7 +397,7 @@
             <div class="vignette"><img id="bLogoImg" alt="" width="64" height="64" class="hidden" /><input type="file" id="bLogoFile" accept="image/*" /><button class="btn danger hidden" type="button" id="bLogoRetirer"><i class="fa-solid fa-trash"></i> Retirer le logo</button></div>
             <div id="bBannieres" style="margin-top:10px"></div>
             <input type="file" id="bBanniereFile" accept="image/*" />
-            <p style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Les images sont enregistrées tout de suite, sans attendre « Enregistrer ». 3 bannières maximum.</p>
+            <p style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Chaque image s'ouvre dans un cadre d'ajustement (zoom et position) avant l'envoi, enregistré tout de suite. 3 bannières maximum.</p>
           </div>
           <p class="row" style="margin:12px 0 0">
             <button class="btn primary" id="saveBoutiqueBtn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
@@ -1583,7 +1583,7 @@ async function asCreerBoutique() {
   finally { asOccupe = false; $("asCreer").disabled = false; }
 }
 async function televerserImage(fichier, format) {
-  try { return await SNMMedias.preparer(fichier, format); } catch (e) { toast(e.message, true); return null; }
+  try { return format === "logo" || format === "banniere" ? await SNMMedias.ajuster(fichier, format) : await SNMMedias.preparer(fichier, format); } catch (e) { toast(e.message, true); return null; }
 }
 
 async function chargerMedias(id) {
