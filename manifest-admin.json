@@ -1,0 +1,27 @@
+{
+  "id": "./admin.html",
+  "name": "SN Market Admin",
+  "short_name": "SN Admin",
+  "description": "Administration SN Market",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDF2D4",
+  "theme_color": "#4A1700",
+  "orientation": "portrait-primary",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

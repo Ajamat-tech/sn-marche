@@ -54,7 +54,7 @@
     try {
       const existant = await navigator.serviceWorker.getRegistration("./");
       if (existant) return existant;
-      await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
       return await navigator.serviceWorker.ready;
     } catch { return null; }
   }
