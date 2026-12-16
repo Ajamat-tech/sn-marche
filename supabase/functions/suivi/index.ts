@@ -8,6 +8,23 @@ import { statutAffiche, statutCommande } from "../_shared/statuts.ts";
 
 const MAX_REQUETES = 30; // par adresse IP et par 10 minutes
 
+function normalizePhoneInput(value: unknown): string {
+  let digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length === 14 && digits.startsWith("00221")) digits = digits.slice(5);
+  else if (digits.length === 12 && digits.startsWith("221")) digits = digits.slice(3);
+  return digits;
+}
+
+function isPhoneMatching(stored: unknown, provided: unknown): boolean {
+  const reference = normalizePhoneInput(stored);
+  const saisie = normalizePhoneInput(provided);
+  if (!reference || !saisie) return false;
+  if (saisie.length === 9) return reference === saisie;
+  if (saisie.length === 4) return reference.endsWith(saisie);
+  return false;
+}
+
+
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
@@ -15,9 +32,9 @@ Deno.serve(async (req) => {
 
   const q = new URL(req.url).searchParams;
   const id = (q.get("id") ?? "").trim().toUpperCase();
-  const tel = (q.get("tel") ?? "").trim();
-  if (!/^(CMD|MC|SMC)-[A-Z0-9]{4,14}$/.test(id) || !/^\d{4}$/.test(tel)) {
-    return json({ error: "Numéro de commande ou 4 derniers chiffres invalides" }, 400);
+  const tel = normalizePhoneInput(q.get("tel") ?? "");
+  if (!/^(CMD|MC|SMC)-[A-Z0-9]{4,14}$/.test(id) || (!/^\d{4}$/.test(tel) && !/^\d{9}$/.test(tel))) {
+    return json({ error: "Numéro de commande ou téléphone invalide" }, 400);
   }
 
   const db = getDb();
@@ -38,8 +55,7 @@ Deno.serve(async (req) => {
 
   const { data } = await db.from("commandes").select("*").eq("id", id);
   const c = data && data[0];
-  const chiffres = c ? String(c.tel).replace(/\D/g, "") : "";
-  if (!c || chiffres.slice(-4) !== tel) return await repondre(json({ error: "Commande introuvable" }, 404)); // même réponse dans les deux cas
+  if (!c || !isPhoneMatching(c.tel, tel)) return await repondre(json({ error: "Commande introuvable" }, 404)); // même réponse dans les deux cas
 
   return json({
     id: c.id, statut: c.statut, date: c.created_at, heure: c.heure, dateLivraison: c.date_livraison ?? null, total: c.total,
@@ -68,8 +84,7 @@ async function suiviMarketplace(db: any, id: string, tel: string): Promise<Respo
     if (!parent) return json({ error: "Commande introuvable" }, 404);
   }
 
-  const chiffres = parent ? String(parent.client_telephone ?? "").replace(/\D/g, "") : "";
-  if (!parent || chiffres.slice(-4) !== tel) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
+  if (!parent || !isPhoneMatching(parent.client_telephone, tel)) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
 
   // deno-lint-ignore no-explicit-any
   let sousCommandes: any[] = [];

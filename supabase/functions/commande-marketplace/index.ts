@@ -8,6 +8,7 @@ const MAX_COMMANDES_PAR_CLIENT = 10;
 const MAX_SOUS_COMMANDES = 10;
 const MAX_LIGNES = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SKU = /^[A-Za-z0-9._:-]{1,120}$/;
 const MODES_PAIEMENT = new Set([
   "wave", "orange_money", "free_money", "carte", "virement", "especes_livraison", "autre",
 ]);
@@ -138,19 +139,30 @@ Deno.serve(async (req) => {
       return json({ error: "Panier invalide", code: "panier_invalide" }, 400);
     }
 
-    const parOffre = new Map<string, { quantite: number; prix_attendu: number | null }>();
+    const parLigne = new Map<string, { offre_id?: string; variante_sku?: string; quantite: number; prix_attendu: number | null }>();
     for (const ligne of raw.lignes) {
-      const offreId = uuid(ligne?.offre_id);
       const quantite = entier(ligne?.quantite, 1, 100);
-      if (!offreId || quantite === null) {
-        return json({ error: "Ligne de panier invalide", code: "panier_invalide" }, 400);
+      if (quantite === null) return json({ error: "Ligne de panier invalide", code: "panier_invalide" }, 400);
+      let cleLigne: string;
+      let cible: { offre_id?: string; variante_sku?: string };
+      const offreBrute = txt(ligne?.offre_id, 36);
+      if (offreBrute) {
+        const offreId = uuid(offreBrute);
+        if (!offreId) return json({ error: "Ligne de panier invalide", code: "panier_invalide" }, 400);
+        cleLigne = `o:${offreId}`;
+        cible = { offre_id: offreId };
+      } else {
+        const sku = txt(ligne?.variante_sku, 120);
+        if (!SKU.test(sku)) return json({ error: "Ligne de panier invalide", code: "panier_invalide" }, 400);
+        cleLigne = `v:${sku}`;
+        cible = { variante_sku: sku };
       }
       let prix: number | null = null;
       if (ligne?.prix_attendu !== undefined && ligne?.prix_attendu !== null) {
         prix = entier(ligne.prix_attendu, 1, 10_000_000);
         if (prix === null) return json({ error: "Prix invalide", code: "prix_invalide" }, 400);
       }
-      const actuel = parOffre.get(offreId);
+      const actuel = parLigne.get(cleLigne);
       if (actuel) {
         actuel.quantite += quantite;
         if (actuel.quantite > 100) return json({ error: "Quantité trop élevée", code: "quantite_invalide" }, 400);
@@ -159,15 +171,11 @@ Deno.serve(async (req) => {
           return json({ error: "Prix incohérent dans le panier", code: "prix_invalide" }, 400);
         }
       } else {
-        parOffre.set(offreId, { quantite, prix_attendu: prix });
+        parLigne.set(cleLigne, { ...cible, quantite, prix_attendu: prix });
       }
     }
 
-    const lignes = [...parOffre.entries()].map(([offre_id, v]) => ({
-      offre_id,
-      quantite: v.quantite,
-      prix_attendu: v.prix_attendu,
-    }));
+    const lignes = [...parLigne.values()];
 
     let paiement: { mode: string; reference: string | null } | null = null;
     if (raw.paiement !== undefined && raw.paiement !== null) {
@@ -201,32 +209,72 @@ Deno.serve(async (req) => {
   // le nombre de boutiques. Il est porté par la première sous-commande.
   sousCommandes[0].frais_livraison_xof = fraisPlateforme;
 
-  const offreIds = [...new Set(sousCommandes.flatMap((sc) => sc.lignes.map((l: { offre_id: string }) => l.offre_id)))];
-  const { data: offres, error: eOffres } = await db.from("offres_boutique")
-    .select("id,boutique_id,prix_xof,prix_promotionnel_xof,statut,est_disponible")
-    .in("id", offreIds);
-  if (eOffres) {
-    console.error("Offres :", eOffres.message);
+  const offreIds = [...new Set(sousCommandes.flatMap((sc) =>
+    sc.lignes.filter((l: { offre_id?: string }) => l.offre_id).map((l: { offre_id: string }) => l.offre_id)))];
+  const skus = [...new Set(sousCommandes.flatMap((sc) =>
+    sc.lignes.filter((l: { variante_sku?: string }) => l.variante_sku).map((l: { variante_sku: string }) => l.variante_sku)))];
+
+  const [reqOffres, reqVariantes] = await Promise.all([
+    offreIds.length
+      ? db.from("offres_boutique").select("id,boutique_id,prix_xof,prix_promotionnel_xof,statut,est_disponible").in("id", offreIds)
+      : Promise.resolve({ data: [], error: null }),
+    skus.length
+      ? db.from("product_variants").select("id,boutique_id,produit_id,sku,price_fcfa,promo_price_fcfa,stock,actif,est_disponible").in("sku", skus)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (reqOffres.error || reqVariantes.error) {
+    console.error("Articles commande :", reqOffres.error?.message ?? reqVariantes.error?.message);
     return json({ error: "Erreur serveur" }, 500);
   }
-  const parOffreDb = new Map((offres ?? []).map((o) => [String(o.id).toLowerCase(), o]));
+  const parOffreDb = new Map((reqOffres.data ?? []).map((o) => [String(o.id).toLowerCase(), o]));
+  const varianteDb = new Map((reqVariantes.data ?? []).map((v) => [`${String(v.boutique_id).toLowerCase()}:${String(v.sku)}`, v]));
+
+  const produitIds = [...new Set((reqVariantes.data ?? []).map((v) => String(v.produit_id)))];
+  const { data: produitsDb, error: eProduits } = produitIds.length
+    ? await db.from("produits").select("id,actif,disponible").in("id", produitIds)
+    : { data: [], error: null };
+  if (eProduits) {
+    console.error("Produits commande :", eProduits.message);
+    return json({ error: "Erreur serveur" }, 500);
+  }
+  const parProduitDb = new Map((produitsDb ?? []).map((p) => [String(p.id), p]));
 
   for (const sc of sousCommandes) {
     for (const ligne of sc.lignes) {
-      const o = parOffreDb.get(ligne.offre_id);
-      if (!o || String(o.boutique_id).toLowerCase() !== sc.boutique_id) {
-        return json({ error: "Article inconnu dans cette boutique", code: "article_inconnu" }, 400);
-      }
-      if (o.statut !== "active" || o.est_disponible !== true) {
-        return json({ error: "Un article n'est plus disponible", code: "indisponible" }, 409);
-      }
-      const prixServeur = Number(o.prix_promotionnel_xof ?? o.prix_xof);
-      if (!Number.isInteger(prixServeur) || prixServeur <= 0) {
-        return json({ error: "Prix serveur invalide", code: "prix_invalide" }, 500);
-      }
-      if (ligne.prix_attendu === null) ligne.prix_attendu = prixServeur;
-      else if (ligne.prix_attendu !== prixServeur) {
-        return json({ error: "Les prix ont changé. Actualisez la page.", code: "prix_modifies" }, 409);
+      if (ligne.offre_id) {
+        const o = parOffreDb.get(ligne.offre_id);
+        if (!o || String(o.boutique_id).toLowerCase() !== sc.boutique_id) {
+          return json({ error: "Article inconnu dans cette boutique", code: "article_inconnu" }, 400);
+        }
+        if (o.statut !== "active" || o.est_disponible !== true) {
+          return json({ error: "Un article n'est plus disponible", code: "indisponible" }, 409);
+        }
+        const prixServeur = Number(o.prix_promotionnel_xof ?? o.prix_xof);
+        if (!Number.isInteger(prixServeur) || prixServeur <= 0) {
+          return json({ error: "Prix serveur invalide", code: "prix_invalide" }, 500);
+        }
+        if (ligne.prix_attendu === null) ligne.prix_attendu = prixServeur;
+        else if (ligne.prix_attendu !== prixServeur) {
+          return json({ error: "Les prix ont changé. Actualisez la page.", code: "prix_modifies" }, 409);
+        }
+      } else {
+        const v = varianteDb.get(`${sc.boutique_id}:${ligne.variante_sku}`);
+        if (!v) return json({ error: "Article inconnu dans cette boutique", code: "article_inconnu" }, 400);
+        const prod = parProduitDb.get(String(v.produit_id));
+        if (!prod || prod.actif !== true) {
+          return json({ error: "Article inconnu dans cette boutique", code: "article_inconnu" }, 400);
+        }
+        if (v.actif !== true || v.est_disponible !== true || prod.disponible !== true) {
+          return json({ error: "Un article n'est plus disponible", code: "indisponible" }, 409);
+        }
+        const prixServeur = Number(v.promo_price_fcfa ?? v.price_fcfa);
+        if (!Number.isInteger(prixServeur) || prixServeur <= 0) {
+          return json({ error: "Prix serveur invalide", code: "prix_invalide" }, 500);
+        }
+        if (ligne.prix_attendu === null) ligne.prix_attendu = prixServeur;
+        else if (ligne.prix_attendu !== prixServeur) {
+          return json({ error: "Les prix ont changé. Actualisez la page.", code: "prix_modifies" }, 409);
+        }
       }
     }
   }
@@ -280,8 +328,11 @@ Deno.serve(async (req) => {
     if (msg.includes("QUANTITE_INVALIDE")) {
       return json({ error: "Quantité invalide", code: "quantite_invalide" }, 400);
     }
-    if (msg.includes("OFFRE_INCONNUE")) {
+    if (msg.includes("OFFRE_INCONNUE") || msg.includes("VARIANTE_INCONNUE")) {
       return json({ error: "Article inconnu", code: "article_inconnu" }, 400);
+    }
+    if (msg.includes("LIGNE_INVALIDE")) {
+      return json({ error: "Ligne de panier invalide", code: "panier_invalide" }, 400);
     }
     if (msg.includes("INDISPONIBLE")) {
       return json({ error: "Un article n'est plus disponible", code: "indisponible" }, 409);

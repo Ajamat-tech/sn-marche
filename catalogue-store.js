@@ -8,7 +8,7 @@
 
   var VERSION = 3;
   var CLE_CATALOGUE = "snm_catalogue_v" + VERSION;
-  var CLE_PANIER = "snm_panier_v" + VERSION;
+  var CLE_PANIER = "panier";
 
   var memoire = {};
   var navigateur = typeof window !== "undefined" && root === window;
@@ -185,6 +185,9 @@
       stock: normaliserStock(v.stock),
       image_url: nettoyerImage(v.image_url || v.image)
     };
+    if (v.offre_id) item.offre_id = String(v.offre_id);
+    if (v.boutique_id) item.boutique_id = String(v.boutique_id);
+    if (v.est_disponible === false) item.est_disponible = false;
     if (Number.isFinite(promo) && promo > 0 && promo < item.price_fcfa) item.promo_price_fcfa = Math.round(promo);
     return item;
   }
@@ -198,6 +201,7 @@
     p.brand = String(p.brand || p.marque || "").trim();
     p.description = String(p.description || "");
     p.rayon = String(p.rayon || "");
+    p.shop_collection = String(p.shop_collection || "").trim();
     p.boutique_id = String(p.boutique_id || "ma-boutique");
     p.image_url = nettoyerImage(p.image_url || p.img || p.image);
     p.made_in_senegal = p.made_in_senegal === true;
@@ -480,6 +484,240 @@
     }
   ];
 
+  var CORRESPONDANCE_CATEGORIES = {
+    legumes: "alimentation", fruits: "alimentation", epicerie: "alimentation", viande: "alimentation",
+    poisson: "alimentation", boissons: "alimentation", condiments: "alimentation", produits: "alimentation",
+    chaussures: "mode", vetements: "mode", sacs: "mode", accessoires: "mode", bijoux: "mode",
+    telephonie: "tech", informatique: "tech", electronique: "tech", audio: "tech",
+    cosmetique: "beaute", cosmetiques: "beaute", parfums: "beaute", parfum: "beaute", soins: "beaute",
+    electromenager: "electromenager", cuisine: "electromenager", froid: "electromenager",
+    meubles: "maison", decoration: "maison", bureau: "maison",
+    jouets: "bebe", puericulture: "bebe", enfants: "bebe",
+    sport: "sports", loisirs: "sports", outillage: "bricolage", auto: "bricolage", energie: "bricolage"
+  };
+
+  function categorieServeur(categorie) {
+    var brut = normaliserTexte(categorie).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!brut) return "alimentation";
+    if (CORRESPONDANCE_CATEGORIES[brut]) return CORRESPONDANCE_CATEGORIES[brut];
+    for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].id === brut) return brut;
+    return CORRESPONDANCE_CATEGORIES[brut.split("-")[0]] || brut;
+  }
+
+  function boutiqueDepuisServeur(b) {
+    var nom = String((b && (b.nom_public || b.nom || b.slug)) || "Boutique").trim();
+    return {
+      id: String(b.id || b.slug),
+      slug: String(b.slug || b.id || ""),
+      nom: nom,
+      nom_public: nom,
+      categorie: Array.isArray(b.categories) && b.categories.length ? categorieServeur(b.categories[0]) : "",
+      quartier: String(b.quartier || ""),
+      description: String(b.description || ""),
+      logo_path: b.logo_path || "",
+      banniere_path: b.banniere_path || "",
+      note_moyenne: b.note_moyenne === undefined ? null : b.note_moyenne,
+      nb_avis: Number(b.nb_avis) || 0,
+      modes_livraison: Array.isArray(b.modes_livraison) ? b.modes_livraison.slice() : [],
+      ouvert_maintenant: b.ouvert_maintenant,
+      ouverte: b.ouverte,
+      accepte_commandes: b.accepte_commandes
+    };
+  }
+
+  function axesDepuisOptions(variantes) {
+    var axes = [], cles = {}, ordre = [];
+    variantes.forEach(function (v) {
+      Object.keys(v.options || {}).forEach(function (cle) {
+        if (!cles[cle]) { cles[cle] = {}; ordre.push(cle); }
+        var valeur = String(v.options[cle]);
+        if (!cles[cle][valeur]) cles[cle][valeur] = true;
+      });
+    });
+    ordre.forEach(function (cle) {
+      var valeurs = Object.keys(cles[cle]).map(function (valeur) { return { id: valeur, libelle: valeur }; });
+      axes.push({ id: cle, libelle: (AXES[cle] && AXES[cle].libelle) || cle, valeurs: valeurs });
+    });
+    return axes;
+  }
+
+  function axesDepuisLegacy(variantes) {
+    var axes = [], couleurs = {}, tailles = {}, listeCouleurs = [], listeTailles = [];
+    variantes.forEach(function (v) {
+      if (v.couleur) {
+        var lib = String(v.couleur).trim(), id = slugifier(lib);
+        if (!couleurs[id]) {
+          couleurs[id] = true;
+          var valeur = { id: id, libelle: lib };
+          if (couleurHexValide(v.couleur_hex)) valeur.hex = v.couleur_hex;
+          listeCouleurs.push(valeur);
+        }
+      }
+      if (v.taille) {
+        var libT = String(v.taille).trim(), idT = slugifier(libT);
+        if (!tailles[idT]) { tailles[idT] = true; listeTailles.push({ id: idT, libelle: libT }); }
+      }
+    });
+    if (listeCouleurs.length) axes.push({ id: "couleur", libelle: "Couleur", valeurs: listeCouleurs });
+    if (listeTailles.length) axes.push({ id: "taille", libelle: "Taille", valeurs: listeTailles });
+    return axes;
+  }
+
+  function fusionnerServeur(donnees) {
+    if (!donnees || !Array.isArray(donnees.produits)) return clone(chargerBase());
+    var boutiquesNouvelles = [], parId = {}, parSlug = {};
+    function ajouterBoutique(b) {
+      if (!b || b.id == null) return null;
+      var bq = boutiqueDepuisServeur(b);
+      boutiquesNouvelles.push(bq);
+      parId[String(bq.id).toLowerCase()] = bq;
+      parSlug[String(bq.slug).toLowerCase()] = bq;
+      return bq;
+    }
+    (Array.isArray(donnees.boutiques) ? donnees.boutiques : []).forEach(ajouterBoutique);
+    function trouverBoutique(id) {
+      var cle = String(id || "").toLowerCase();
+      if (parId[cle]) return parId[cle];
+      if (parSlug[cle]) return parSlug[cle];
+      var stub = ajouterBoutique({ id: cle, slug: cle, nom_public: "Boutique" });
+      return stub;
+    }
+
+    var produitsNouveaux = [];
+    donnees.produits.forEach(function (p) {
+      if (!p) return;
+      var image = p.image_url || p.img || "";
+      var champsBase = {
+        name: p.name || p.nom || "Produit",
+        category: categorieServeur(p.category),
+        brand: p.brand || "",
+        rayon: p.rayon || "",
+        shop_collection: p.shop_collection || "",
+        description: p.description || "",
+        image_url: image,
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        made_in_senegal: p.made_in_senegal === true,
+        terroir: p.terroir === true,
+        featured: p.featured === true
+      };
+      var nouveaux = Array.isArray(p.variantes_produit) ? p.variantes_produit.filter(function (v) { return v && v.actif !== false; }) : [];
+      var legacyVar = Array.isArray(p.variantes) ? p.variantes : [];
+      var legacyOffres = Array.isArray(p.offres_toutes) && p.offres_toutes.length ? p.offres_toutes : (Array.isArray(p.offres) ? p.offres : []);
+      var groupesNouveaux = {}, groupesVar = {}, groupesOffres = {}, ids = {}, ordre = [];
+      function ajouterGroupe(map, id, valeur) {
+        if (!id) return;
+        var cle = String(id);
+        if (!ids[cle]) { ids[cle] = true; ordre.push(cle); }
+        if (!map[cle]) map[cle] = [];
+        map[cle].push(valeur);
+      }
+      nouveaux.forEach(function (v) { ajouterGroupe(groupesNouveaux, v.boutique_id, v); });
+      legacyVar.forEach(function (v) { ajouterGroupe(groupesVar, v.boutique_id, v); });
+      legacyOffres.forEach(function (o) { ajouterGroupe(groupesOffres, o.boutique_id, o); });
+
+      ordre.forEach(function (bid) {
+        var bq = trouverBoutique(bid);
+        if (!bq) return;
+        var baseProduit = Object.assign({}, champsBase, { boutique_id: bq.id });
+        var listeNouvelles = groupesNouveaux[bid] || [];
+        var listeLegacyVar = groupesVar[bid] || [];
+        var listeOffres = groupesOffres[bid] || [];
+        var idSimple = String(p.id || slugifier(p.name || "produit")) + "~" + String(bq.slug || bq.id);
+
+        if (listeNouvelles.length) {
+          var axes = Array.isArray(p.option_axes) && p.option_axes.length ? p.option_axes : axesDepuisOptions(listeNouvelles);
+          var premiere = listeNouvelles[0];
+          var simple = !axes.length || (p.has_variants !== true && listeNouvelles.length === 1 && Object.keys(premiere.options || {}).length === 0);
+          if (simple) {
+            produitsNouveaux.push(Object.assign({}, baseProduit, {
+              id: String(p.id || slugifier(p.name || "produit")),
+              variant_sku: String(premiere.sku || ""),
+              variant_id: premiere.id || null,
+              price_fcfa: Number(premiere.price_fcfa) || 0,
+              promo_price_fcfa: premiere.promo_price_fcfa === null ? undefined : premiere.promo_price_fcfa,
+              stock: premiere.stock,
+              est_disponible: premiere.est_disponible !== false,
+              image_url: premiere.image_url || image
+            }));
+          } else {
+            produitsNouveaux.push(Object.assign({}, baseProduit, {
+              id: String(p.id || slugifier(p.name || "produit")),
+              option_axes: axes,
+              has_variants: true,
+              variants: listeNouvelles.map(function (v) {
+                return {
+                  id: v.id || v.sku,
+                  sku: v.sku,
+                  options: v.options || {},
+                  price_fcfa: v.price_fcfa,
+                  promo_price_fcfa: v.promo_price_fcfa === null ? undefined : v.promo_price_fcfa,
+                  stock: v.stock,
+                  image_url: v.image_url || "",
+                  est_disponible: v.est_disponible !== false,
+                  boutique_id: bq.id
+                };
+              })
+            }));
+          }
+          return;
+        }
+
+        if (listeLegacyVar.length) {
+          var axesLegacy = axesDepuisLegacy(listeLegacyVar);
+          if (axesLegacy.length) {
+            produitsNouveaux.push(Object.assign({}, baseProduit, {
+              id: idSimple,
+              option_axes: axesLegacy,
+              has_variants: true,
+              variants: listeLegacyVar.map(function (v) {
+                var options = {};
+                if (v.couleur) options.couleur = slugifier(v.couleur);
+                if (v.taille) options.taille = slugifier(v.taille);
+                var basePrix = Number(v.prix_xof !== undefined ? v.prix_xof : (v.prix !== undefined ? v.prix : 0));
+                var promo = Number(v.prix_promotionnel_xof);
+                return {
+                  id: v.offre_id || ("legacy-" + slugifier(String(p.id) + "-" + (v.couleur || "") + "-" + (v.taille || ""))),
+                  sku: v.offre_id || null,
+                  offre_id: v.offre_id || null,
+                  boutique_id: bq.id,
+                  options: options,
+                  price_fcfa: Number.isFinite(Number(v.prix)) ? Number(v.prix) : basePrix,
+                  stock: v.gestion_stock === true ? Number(v.stock_disponible || 0) : null,
+                  image_url: v.image || image,
+                  est_disponible: v.est_disponible !== false
+                };
+              })
+            }));
+            return;
+          }
+        }
+
+        if (listeOffres.length) {
+          var choisie = listeOffres.filter(function (o) {
+            return o && o.est_disponible !== false && !(o.gestion_stock === true && Number(o.stock_disponible ?? 0) <= 0);
+          })[0] || listeOffres[0];
+          if (!choisie) return;
+          produitsNouveaux.push(Object.assign({}, baseProduit, {
+            id: idSimple,
+            offre_id: choisie.offre_id || null,
+            price_fcfa: Number(choisie.prix !== undefined ? choisie.prix : choisie.prix_xof) || 0,
+            stock: choisie.gestion_stock === true ? Number(choisie.stock_disponible || 0) : null,
+            est_disponible: choisie.est_disponible !== false,
+            image_url: choisie.image || image
+          }));
+        }
+      });
+    });
+
+    base = {
+      version: VERSION,
+      boutiques: boutiquesNouvelles,
+      produits: produitsNouveaux.map(function (p, i) { return normaliserProduit(p, i); })
+    };
+    sauvegarderBase();
+    return clone(base);
+  }
+
   var base = null;
 
   function baseParDefaut() {
@@ -552,6 +790,11 @@
     return clone(p);
   }
 
+  function recharger() {
+    base = null;
+    return clone(chargerBase());
+  }
+
   function supprimerProduit(id) {
     var b = chargerBase();
     var avant = b.produits.length;
@@ -579,8 +822,9 @@
 
   function estEpuise(produit) {
     if (!produit) return true;
+    if (produit.est_disponible === false) return true;
     if (produit.has_variants && Array.isArray(produit.variants) && produit.variants.length) {
-      return produit.variants.every(function (v) { return stockEpuise(v.stock); });
+      return produit.variants.every(function (v) { return v.est_disponible === false || stockEpuise(v.stock); });
     }
     return stockEpuise(produit.stock);
   }
@@ -588,7 +832,7 @@
   function infosPrix(produit) {
     if (!produit) return { prix: 0, ancien: null, promo: false, aPartirDe: false };
     if (produit.has_variants && Array.isArray(produit.variants) && produit.variants.length) {
-      var dispo = produit.variants.filter(function (v) { return !stockEpuise(v.stock); });
+      var dispo = produit.variants.filter(function (v) { return v.est_disponible !== false && !stockEpuise(v.stock); });
       var pool = dispo.length ? dispo : produit.variants;
       var calculs = pool.map(function (v) { return { v: v, p: prixEffectif(v) }; });
       var mini = calculs.reduce(function (meilleur, item) { return item.p.prix < meilleur.p.prix ? item : meilleur; }, calculs[0]);
@@ -655,6 +899,9 @@
 
   function ajouterAuPanier(produitItem, varianteItem, quantite) {
     if (!produitItem) return { ok: false, message: "Produit introuvable." };
+    if (produitItem.est_disponible === false || (varianteItem && varianteItem.est_disponible === false)) {
+      return { ok: false, message: "Cet article est actuellement indisponible." };
+    }
     var qte = Math.max(1, Math.floor(nombre(quantite, 1)));
     var stock = varianteItem ? normaliserStock(varianteItem.stock) : (produitItem.has_variants ? null : normaliserStock(produitItem.stock));
     var prix = prixEffectif(varianteItem || produitItem);
@@ -665,27 +912,38 @@
     var ligneId = produitItem.id + "::" + (varianteItem ? varianteItem.id : "simple");
     var liste = panier();
     var existante = liste.filter(function (l) { return l.id === ligneId; })[0];
-    var deja = existante ? Number(existante.quantite) || 0 : 0;
+    var deja = existante ? Number(existante.quantity !== undefined ? existante.quantity : existante.quantite) || 0 : 0;
     var ajout = qte;
     if (stockGere(stock) && deja + qte > Number(stock)) {
       ajout = Math.max(0, Number(stock) - deja);
       if (ajout <= 0) return { ok: false, message: "Vous avez déjà tout le stock disponible dans votre panier." };
     }
+    var offreId = varianteItem && varianteItem.offre_id ? varianteItem.offre_id : (produitItem.offre_id || null);
+    var variantSku = null;
+    if (!offreId) {
+      if (varianteItem) variantSku = varianteItem.sku || varianteItem.id || null;
+      else if (produitItem.variant_sku) variantSku = produitItem.variant_sku;
+    }
+    var nomComplet = produitItem.name + (label ? " — " + label : "");
+    var quantiteTotale = deja + ajout;
     var ligne = {
       id: ligneId,
-      produit_id: produitItem.id,
-      variante_id: varianteItem ? varianteItem.id : null,
-      nom: produitItem.name + (label ? " — " + label : ""),
-      nom_produit: produitItem.name,
-      label: label,
-      options: varianteItem ? clone(varianteItem.options || {}) : {},
+      name: nomComplet,
       price: prix.prix,
-      prix_unitaire: prix.prix,
-      quantity: deja + ajout,
-      quantite: deja + ajout,
-      image_url: (varianteItem && varianteItem.image_url) || produitItem.image_url || "",
+      quantity: quantiteTotale,
+      offre_id: offreId,
+      variant_sku: variantSku,
       boutique_id: bq.id,
-      boutique_nom: bq.nom
+      boutique_nom: bq.nom || bq.nom_public || "Boutique",
+      produit_id: produitItem.id,
+      variante_id: varianteItem ? varianteItem.id : (produitItem.variant_id || null),
+      label: label,
+      image_url: (varianteItem && varianteItem.image_url) || produitItem.image_url || "",
+      nom: nomComplet,
+      nom_produit: produitItem.name,
+      options: varianteItem ? clone(varianteItem.options || {}) : {},
+      prix_unitaire: prix.prix,
+      quantite: quantiteTotale
     };
     if (existante) {
       Object.assign(existante, ligne);
@@ -714,6 +972,8 @@
     produit: produit,
     enregistrerProduit: enregistrerProduit,
     supprimerProduit: supprimerProduit,
+    recharger: recharger,
+    fusionnerServeur: fusionnerServeur,
     reinitialiser: reinitialiser,
     parserValeursAxe: parserValeursAxe,
     valeurParDefaut: valeurParDefaut,

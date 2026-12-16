@@ -56,7 +56,7 @@
     var autres = axes.filter(function (a) { return a.id !== axeId; });
     return variantesProduit(produit).some(function (v) {
       if (!memeValeur(v.options && v.options[axeId], valeurId)) return false;
-      if (S.stockEpuise(v.stock)) return false;
+      if (v.est_disponible === false || S.stockEpuise(v.stock)) return false;
       return autres.every(function (axe) { return memeValeur(v.options && v.options[axe.id], selection[axe.id]); });
     });
   }
@@ -66,7 +66,7 @@
     var selection = {};
     if (!axes.length) return selection;
     var variantes = variantesProduit(produit);
-    var modele = variantes.filter(function (v) { return !S.stockEpuise(v.stock); })[0] || variantes[0] || {};
+    var modele = variantes.filter(function (v) { return v.est_disponible !== false && !S.stockEpuise(v.stock); })[0] || variantes[0] || {};
     axes.forEach(function (axe) {
       var choix = modele.options && valeurDe(axe, modele.options[axe.id]);
       if (!choix) choix = axe.valeurs[0];
@@ -127,6 +127,9 @@
 
   function texteStock(produit, variante) {
     var stock = variante ? variante.stock : (produit.has_variants ? null : produit.stock);
+    if ((variante && variante.est_disponible === false) || (!variante && !produit.has_variants && produit.est_disponible === false)) {
+      return { texte: "Indisponible", classe: " epuise" };
+    }
     if (!S.stockGere(stock)) return { texte: "Disponible", classe: "" };
     var n = Number(stock);
     if (n <= 0) return { texte: "Épuisé", classe: " epuise" };
@@ -147,7 +150,9 @@
     var nomBoutique = boutique ? boutique.nom : (p.boutique_nom || "SN Market");
     var marque = p.brand && S.normaliserTexte(p.brand) !== S.normaliserTexte(nomBoutique) ? p.brand : "";
     var stockInfo = texteStock(p, variante);
-    var epuise = avecVariantes ? (!variante || S.stockEpuise(variante.stock)) : S.stockEpuise(p.stock);
+    var epuise = avecVariantes
+      ? (!variante || variante.est_disponible === false || S.stockEpuise(variante.stock))
+      : (p.est_disponible === false || S.stockEpuise(p.stock));
     var max = 20;
     var stockCourant = variante ? variante.stock : (avecVariantes ? null : p.stock);
     if (S.stockGere(stockCourant) && Number(stockCourant) > 0) max = Math.min(20, Number(stockCourant));

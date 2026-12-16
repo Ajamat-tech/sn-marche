@@ -6,6 +6,7 @@ import { journaliser } from "../_shared/journal.ts";
 import { detecterImage, TAILLE_IMAGE_MAX } from "../_shared/produits.ts";
 
 const MAX_PAR_BOUTIQUE = 400;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -15,19 +16,24 @@ Deno.serve(async (req) => {
   const acteur = await verifyActeur(req, ["staff", "admin"], db);
   if (!acteur) return json({ error: "Non autorisé" }, 401);
 
-  const boutiqueId = acteur.boutique_id ?? await boutiqueParDefaut(db);
-  if (!boutiqueId) return json({ error: "Aucune boutique associée" }, 409);
-  const { data: b } = await db.from("boutiques").select("id,slug,statut").eq("id", boutiqueId).maybeSingle();
-  if (!b?.slug) return json({ error: "Boutique introuvable" }, 404);
-
   const brut = await req.text();
   if (brut.length > 1_100_000) return json({ error: "Image trop lourde" }, 413);
+  let corps: Record<string, unknown>;
   let octets: Uint8Array;
   try {
-    const d = JSON.parse(brut)?.data;
+    corps = JSON.parse(brut) as Record<string, unknown>;
+    const d = corps?.data;
     if (typeof d !== "string" || !/^[A-Za-z0-9+/=]+$/.test(d)) throw new Error("format");
     octets = Uint8Array.from(atob(d), (c) => c.charCodeAt(0));
   } catch { return json({ error: "Image invalide" }, 400); }
+
+  const demande = typeof corps.boutique_id === "string" ? corps.boutique_id.trim() : "";
+  const boutiqueId = acteur.role === "admin" && UUID.test(demande)
+    ? demande
+    : (acteur.boutique_id ?? await boutiqueParDefaut(db));
+  if (!boutiqueId) return json({ error: "Aucune boutique associée" }, 409);
+  const { data: b } = await db.from("boutiques").select("id,slug,statut").eq("id", boutiqueId).maybeSingle();
+  if (!b?.slug) return json({ error: "Boutique introuvable" }, 404);
   if (octets.length < 200 || octets.length > TAILLE_IMAGE_MAX) {
     return json({ error: "Image trop lourde (700 Ko maximum)" }, 413);
   }

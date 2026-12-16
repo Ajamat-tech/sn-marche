@@ -613,6 +613,7 @@ function offrePourArticle(article) {
 function enrichirPanier() {
   let modifie = false;
   panier.forEach(item => {
+    if (item.variant_sku) return;
     if (item.offre_id && item.boutique_id) return;
     const fiche = produits.find(p => p.name === item.name) || packs.find(p => p.name === item.name);
     const offre = offrePourArticle(fiche);
@@ -629,6 +630,14 @@ function enrichirPanier() {
 function estIndisponible(nom) {
   const item = produits.find(p => p.name === nom) || packs.find(p => p.name === nom);
   return Boolean(item) && item.disponible === false;
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (window.__snmSwRefreshing) return;
+    window.__snmSwRefreshing = true;
+    window.location.reload();
+  });
 }
 
 // === GESTION DU PANIER ===
@@ -774,10 +783,11 @@ function updateCartDisplay() {
       const div = document.createElement("div");
       div.className = "cart-item";
       const bq = boutiqueParId(item.boutique_id);
+      const nomBoutique = bq ? bq.nom_public : (item.boutique_nom || "");
       div.innerHTML = `
         <div class="item-info">
           <div class="item-name">${escapeHtml(item.name)}</div>
-          ${bq ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(bq.nom_public)}</div>` : ""}
+          ${nomBoutique ? `<div class="item-store"><i class="fa-solid fa-store"></i> ${escapeHtml(nomBoutique)}</div>` : ""}
           <div class="item-price">${item.price * item.quantity} FCFA</div>
         </div>
         <div class="item-qty">
@@ -829,12 +839,22 @@ function restoreCartFromStorage() {
           Number.isFinite(item.quantity) &&
           item.quantity > 0
         ).map(item => ({
+          id: typeof item.id === "string" ? item.id : null,
           name: item.name,
           price: item.price,
           quantity: item.quantity,
           offre_id: typeof item.offre_id === "string" ? item.offre_id : null,
+          variant_sku: typeof item.variant_sku === "string" ? item.variant_sku : null,
           boutique_id: typeof item.boutique_id === "string" ? item.boutique_id : null,
-          boutique_nom: typeof item.boutique_nom === "string" ? item.boutique_nom : null
+          boutique_nom: typeof item.boutique_nom === "string" ? item.boutique_nom : null,
+          produit_id: typeof item.produit_id === "string" ? item.produit_id : null,
+          variante_id: typeof item.variante_id === "string" ? item.variante_id : null,
+          image_url: typeof item.image_url === "string" ? item.image_url : null,
+          label: typeof item.label === "string" ? item.label : null,
+          nom: typeof item.nom === "string" ? item.nom : item.name,
+          prix_unitaire: Number.isFinite(item.prix_unitaire) ? item.prix_unitaire : item.price,
+          quantite: item.quantity,
+          options: item.options && typeof item.options === "object" && !Array.isArray(item.options) ? item.options : {}
         }))
       : [];
   } catch (e) {
@@ -2012,7 +2032,7 @@ async function soumettreAuth(e) {
 function marketplaceDisponible() {
   return Boolean(API_ENABLED && boutiquesMarketplace.length) &&
     panier.length > 0 &&
-    panier.every(item => item.offre_id && item.boutique_id);
+    panier.every(item => item.boutique_id && (item.offre_id || item.variant_sku));
 }
 
 function verifierBoutiquesPanier(heure, date) {
@@ -2052,13 +2072,12 @@ function modeLivraisonMarketplace() {
 function construirePayloadMarketplace(commande) {
   const groupes = new Map();
   panier.forEach(item => {
-    if (!item.offre_id || !item.boutique_id) return;
+    if (!item.boutique_id || (!item.offre_id && !item.variant_sku)) return;
     if (!groupes.has(item.boutique_id)) groupes.set(item.boutique_id, []);
-    groupes.get(item.boutique_id).push({
-      offre_id: item.offre_id,
-      quantite: item.quantity,
-      prix_attendu: item.price
-    });
+    const ligne = { quantite: item.quantity, prix_attendu: item.price };
+    if (item.offre_id) ligne.offre_id = item.offre_id;
+    else ligne.variante_sku = item.variant_sku;
+    groupes.get(item.boutique_id).push(ligne);
   });
   const lat = Number.parseFloat(commande.lat);
   const lng = Number.parseFloat(commande.lng);
@@ -2400,7 +2419,7 @@ function retirerArticlesIndisponibles() {
   const avant = panier.length;
   const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => [...(p.offres || []), ...(p.variantes || [])]);
   panier = panier.filter(item => {
-    if (!item.offre_id) return !estIndisponible(item.name);
+    if (!item.offre_id) return item.variant_sku ? true : !estIndisponible(item.name);
     const offre = offres.find(o => o && o.offre_id === item.offre_id);
     return Boolean(offre) && offre.est_disponible !== false && offre.epuise !== true;
   });
@@ -2519,6 +2538,13 @@ document.addEventListener("DOMContentLoaded", () => {
   synchroniserEnAttente();
   restoreCartFromStorage();
   enrichirPanier();
+  window.addEventListener("snm:panier-change", () => {
+    restoreCartFromStorage();
+    enrichirPanier();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key === "panier") restoreCartFromStorage();
+  });
   geolocateUser();
   fermerPanier();
   

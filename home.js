@@ -270,6 +270,25 @@
     if (reset) reset.addEventListener("click", reinitialiser);
   }
 
+  function rafraichirTout() {
+    renderCategories();
+    renderFiltres();
+    renderProduits();
+  }
+
+  function chargerServeur() {
+    var api = window.APP_CONFIG && window.APP_CONFIG.API_URL;
+    if (!api || typeof fetch !== "function") return;
+    fetch(api + "/catalogue", { cache: "no-store" })
+      .then(function (reponse) { return reponse.ok ? reponse.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.produits)) return;
+        S.fusionnerServeur(data);
+        rafraichirTout();
+      })
+      .catch(function () { /* hors ligne : catalogue local conservé */ });
+  }
+
   function init() {
     refs = {
       section: document.getElementById("homeProducts"),
@@ -290,6 +309,7 @@
     renderFiltres();
     brancher();
     renderProduits();
+    chargerServeur();
   }
 
   if (document.readyState === "loading" && !document.getElementById("homeCats")) document.addEventListener("DOMContentLoaded", init);
@@ -297,7 +317,7 @@
 
   window.SNMHome = {
     etat: etat,
-    rafraichir: function () { renderCategories(); renderFiltres(); renderProduits(); },
+    rafraichir: rafraichirTout,
     produitsFiltres: produitsFiltres
   };
 })();

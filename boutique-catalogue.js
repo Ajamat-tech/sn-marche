@@ -7,6 +7,7 @@
 
   var zone = null;
   var courant = "";
+  var collectionActive = "";
 
   function esc(valeur) {
     return String(valeur == null ? "" : valeur).replace(/[&<>"']/g, function (c) {
@@ -62,19 +63,52 @@
     "</article>";
   }
 
+  function basculerSections(visible) {
+    ["packs", "menu"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = visible;
+    });
+  }
+
   function afficher() {
     var slug = slugCourant();
-    if (!slug) { if (zone) zone.hidden = true; return; }
+    if (!slug) { if (zone) zone.hidden = true; basculerSections(false); return; }
     var bq = S.boutiqueParId(slug);
-    if (!bq) { if (zone) zone.hidden = true; return; }
+    if (!bq) { if (zone) zone.hidden = true; basculerSections(false); return; }
     var produits = S.produits().filter(function (p) { return p.boutique_id === bq.id; });
-    if (!produits.length) { if (zone) zone.hidden = true; return; }
+    if (!produits.length) { if (zone) zone.hidden = true; basculerSections(false); return; }
     if (!creerZone()) return;
     courant = bq.id;
-    zone.innerHTML = '<div class="bq-local-tete"><h2 id="bqLocalTitre">Produits de ' + esc(bq.nom) + '</h2><span>' + produits.length + " produit" + (produits.length > 1 ? "s" : "") + "</span></div>" +
+    var collections = [];
+    produits.forEach(function (p) {
+      var c = p.shop_collection ? String(p.shop_collection).trim() : "";
+      if (c && collections.indexOf(c) === -1) collections.push(c);
+    });
+    if (collectionActive && collections.indexOf(collectionActive) === -1) collectionActive = "";
+    var visibles = collectionActive
+      ? produits.filter(function (p) { return String(p.shop_collection || "").trim() === collectionActive; })
+      : produits;
+    var filtres = "";
+    if (collections.length > 1 || (collections.length === 1 && collections[0])) {
+      filtres = '<div class="bq-local-collections" role="group" aria-label="Filtrer par collection">' +
+        '<button type="button" class="bq-local-chip' + (collectionActive ? "" : " selected") + '" data-bq-collection="" aria-pressed="' + (collectionActive ? "false" : "true") + '">Tout</button>' +
+        collections.map(function (c) {
+          var actif = collectionActive === c;
+          return '<button type="button" class="bq-local-chip' + (actif ? " selected" : "") + '" data-bq-collection="' + esc(c) + '" aria-pressed="' + (actif ? "true" : "false") + '">' + esc(c) + "</button>";
+        }).join("") + "</div>";
+    }
+    zone.innerHTML = '<div class="bq-local-tete"><h2 id="bqLocalTitre">Produits de ' + esc(bq.nom) + '</h2><span>' + visibles.length + " produit" + (visibles.length > 1 ? "s" : "") + "</span></div>" +
       '<p class="bq-local-sous">Choisissez vos variantes et ajoutez au panier SN Market.</p>' +
-      '<div class="bq-local-grille">' + produits.map(carte).join("") + "</div>";
+      filtres +
+      '<div class="bq-local-grille">' + visibles.map(carte).join("") + "</div>";
     zone.hidden = false;
+    basculerSections(true);
+    zone.querySelectorAll("[data-bq-collection]").forEach(function (bouton) {
+      bouton.addEventListener("click", function () {
+        collectionActive = bouton.getAttribute("data-bq-collection") || "";
+        afficher();
+      });
+    });
     Array.prototype.forEach.call(zone.querySelectorAll(".bq-local-img img"), function (img) {
       img.addEventListener("error", function () {
         img.style.display = "none";
@@ -84,13 +118,28 @@
     });
   }
 
+  function chargerServeur() {
+    var api = window.APP_CONFIG && window.APP_CONFIG.API_URL;
+    if (!api || typeof fetch !== "function") { afficher(); return; }
+    fetch(api + "/catalogue", { cache: "no-store" })
+      .then(function (reponse) { return reponse.ok ? reponse.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.produits)) S.fusionnerServeur(data);
+        afficher();
+      })
+      .catch(function () { afficher(); });
+  }
+
   function init() {
     if (!document.getElementById("packs") && !document.getElementById("menu")) return;
-    afficher();
     window.addEventListener("snm:catalogue-change", afficher);
     window.addEventListener("storage", function (e) {
-      if (e.key === "snm_catalogue_v3") afficher();
+      if (e.key === "snm_catalogue_v3") {
+        if (S.recharger) S.recharger();
+        afficher();
+      }
     });
+    chargerServeur();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

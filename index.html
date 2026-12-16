@@ -191,6 +191,11 @@
   <script src="accueil.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (window.__snmSwRefreshing) return;
+        window.__snmSwRefreshing = true;
+        window.location.reload();
+      });
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
         .then(() => console.log("Service Worker actif"))
         .catch(err => console.error("Service Worker erreur :", err));

@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     return json({ error: "Slug de boutique invalide", code: "slug_invalide" }, 400);
   }
 
-  const [produits, boutiques, offres, ventes] = await Promise.all([
+  const [produits, boutiques, offres, ventes, variantesNouvelles] = await Promise.all([
     db.from("produits").select("*").eq("actif", true).order("sort", { ascending: true }),
     db.from("boutiques")
       .select("id,slug,nom_public,logo_path,banniere_path,categories,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
@@ -29,9 +29,12 @@ Deno.serve(async (req) => {
       .select("id,boutique_id,produit_id,prix_xof,prix_promotionnel_xof,gestion_stock,stock_disponible,est_disponible,statut,mis_en_avant,couleur,couleur_hex,taille,image_variante")
       .eq("statut", "active"),
     db.from("ventes_produits_30j").select("boutique_id,produit_id,quantite"),
+    db.from("product_variants")
+      .select("id,produit_id,boutique_id,sku,options,price_fcfa,promo_price_fcfa,stock,image_url,est_disponible")
+      .eq("actif", true),
   ]);
 
-  const erreur = produits.error ?? boutiques.error ?? offres.error ?? ventes.error;
+  const erreur = produits.error ?? boutiques.error ?? offres.error ?? ventes.error ?? variantesNouvelles.error;
   if (erreur) {
     console.error("Catalogue :", erreur.message);
     return json({ error: "Erreur serveur" }, 500);
@@ -49,6 +52,24 @@ Deno.serve(async (req) => {
   // Une offre ne doit jamais être visible si sa boutique n'est plus active.
   // deno-lint-ignore no-explicit-any
   const offresVisibles = ((offres.data ?? []) as any[]).filter((o) => idsVisibles.has(String(o.boutique_id).toLowerCase()));
+
+  // Variantes du catalogue vendeur persistant (source de verite pour le stock et le prix).
+  // deno-lint-ignore no-explicit-any
+  const variantesNouvellesVisibles = ((variantesNouvelles.data ?? []) as any[])
+    .filter((v) => idsVisibles.has(String(v.boutique_id).toLowerCase()));
+  // deno-lint-ignore no-explicit-any
+  const variantesNouvellesParProduit = new Map<string, any[]>();
+  for (const v of variantesNouvellesVisibles) {
+    const stock = v.stock === null || v.stock === undefined ? null : Number(v.stock);
+    const liste = variantesNouvellesParProduit.get(v.produit_id) ?? [];
+    liste.push({
+      id: v.id, boutique_id: v.boutique_id, sku: v.sku, options: v.options ?? {},
+      price_fcfa: Number(v.price_fcfa), promo_price_fcfa: v.promo_price_fcfa === null ? null : Number(v.promo_price_fcfa),
+      stock, image_url: v.image_url ?? null, est_disponible: v.est_disponible,
+      epuise: v.est_disponible !== true || (stock !== null && stock <= 0),
+    });
+    variantesNouvellesParProduit.set(v.produit_id, liste);
+  }
 
   const notes = await notesBoutiques(db);
   const par = await lireParametres(db);
@@ -110,7 +131,8 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   const produitsVisibles = ((produits.data ?? []) as any[]).filter((p) => {
-    const aOffre = (toutesParProduit.get(p.id)?.length ?? 0) > 0;
+    const aOffre = (toutesParProduit.get(p.id)?.length ?? 0) > 0 ||
+      (variantesNouvellesParProduit.get(p.id)?.length ?? 0) > 0;
     return slug === null ? (p.boutique_proprietaire_id == null || aOffre) : aOffre;
   });
 
@@ -155,6 +177,12 @@ Deno.serve(async (req) => {
         id: p.id, name: p.name, price: p.price, category: p.category, img: p.img,
         kind: p.kind, contenu: p.contenu, disponible: p.disponible,
         public_cible: p.public_cible ?? null, description: p.description ?? null, cree_le: p.cree_le ?? null,
+        image_url: p.img ?? null, brand: p.brand ?? null, rayon: p.rayon ?? null,
+        shop_collection: p.shop_collection ?? null, tags: Array.isArray(p.tags) ? p.tags : [],
+        badges: Array.isArray(p.badges) ? p.badges : [], option_axes: Array.isArray(p.option_axes) ? p.option_axes : [],
+        has_variants: p.has_variants === true, made_in_senegal: p.made_in_senegal === true,
+        terroir: p.terroir === true, featured: p.featured === true,
+        variantes_produit: variantesNouvellesParProduit.get(p.id) ?? [],
         offre_id: liste[0]?.offre_id ?? null,
         boutique_id: liste[0]?.boutique_id ?? null,
         offres: liste,

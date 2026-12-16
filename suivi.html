@@ -24,7 +24,7 @@
     h1 { font-size: 1.15rem; margin: 0 0 12px; }
     label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
     input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; text-transform: uppercase; }
-    input#tel { text-transform: none; letter-spacing: .3em; }
+    input#tel { text-transform: none; letter-spacing: .02em; }
     button.go { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 10px; background: var(--orange); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     #msg { color: var(--red); font-size: .9rem; min-height: 1.2em; margin-top: 10px; }
     .hidden { display: none !important; }
@@ -61,8 +61,8 @@
       <h1><i class="fa-solid fa-location-crosshairs"></i>Où en est ma commande ?</h1>
       <label for="id">Numéro de commande</label>
       <input id="id" placeholder="CMD- ou MC-XXXXXXXX" maxlength="20" required />
-      <label for="tel">4 derniers chiffres de votre téléphone</label>
-      <input id="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required />
+      <label for="tel">Votre téléphone (numéro complet ou 4 derniers chiffres)</label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="77 123 45 67 ou 1234" required />
       <button class="go" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Suivre ma commande</button>
       <div id="msg" role="alert"></div>
     </form>
@@ -93,6 +93,20 @@ const ETAPES = [
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fcfa = n => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+function normalizePhoneInput(value) {
+  let digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length === 14 && digits.startsWith("00221")) digits = digits.slice(5);
+  else if (digits.length === 12 && digits.startsWith("221")) digits = digits.slice(3);
+  return digits;
+}
+function isPhoneMatching(stored, provided) {
+  const reference = normalizePhoneInput(stored);
+  const saisie = normalizePhoneInput(provided);
+  if (!reference || !saisie) return false;
+  if (saisie.length === 9) return reference === saisie;
+  if (saisie.length === 4) return reference.endsWith(saisie);
+  return false;
+}
 let timer = null, courant = null, enCours = false;
 const DELAI = 15000;
 function planifier() {
@@ -107,6 +121,7 @@ window.addEventListener("online", actualiser);
 
 async function chercher(id, tel, silencieux) {
   if (enCours) return;
+  tel = normalizePhoneInput(tel);
   enCours = true;
   if (!silencieux) $("msg").textContent = "";
   try {
@@ -117,7 +132,7 @@ async function chercher(id, tel, silencieux) {
       if (!r.ok) throw new Error(data.error || "Erreur");
     } else {     // mode local : commandes enregistrées dans ce navigateur
       const liste = JSON.parse(localStorage.getItem("commandes") || "[]");
-      const c = liste.find(x => x.id === id && String(x.tel).replace(/\D/g, "").slice(-4) === tel);
+      const c = liste.find(x => x.id === id && isPhoneMatching(x.tel, tel));
       if (!c) throw new Error("Commande introuvable");
       data = { id: c.id, statut: c.statut, date: c.date, heure: c.heure, dateLivraison: c.dateLivraison || null, total: c.total, articles: c.panier, motif: c.motif || null };
     }
@@ -158,8 +173,17 @@ document.addEventListener("DOMContentLoaded", () => {
   let id = (p.get("id") || "").toUpperCase(), tel = "";
   try { const m = JSON.parse(localStorage.getItem("derniere_commande") || "null"); if (m && (!id || m.id === id)) { id = id || m.id; tel = m.tel4; } } catch {}
   $("id").value = id; $("tel").value = tel;
-  $("form").addEventListener("submit", e => { e.preventDefault(); chercher($("id").value.trim().toUpperCase(), $("tel").value.trim()); });
-  if (id && /^\d{4}$/.test(tel)) chercher(id, tel);
+  $("form").addEventListener("submit", e => {
+    e.preventDefault();
+    const telSaisi = normalizePhoneInput($("tel").value);
+    if (!/^\d{4}$/.test(telSaisi) && !/^\d{9}$/.test(telSaisi)) {
+      $("msg").textContent = "Saisissez un numéro complet (9 chiffres) ou les 4 derniers chiffres.";
+      return;
+    }
+    chercher($("id").value.trim().toUpperCase(), telSaisi);
+  });
+  const telInitial = normalizePhoneInput(tel);
+  if (id && (/^\d{4}$/.test(telInitial) || /^\d{9}$/.test(telInitial))) chercher(id, telInitial);
 });
 </script>
 </body>
