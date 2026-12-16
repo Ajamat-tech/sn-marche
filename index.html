@@ -11,6 +11,8 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" /><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap"></noscript>
   <script>document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="accueil.css" />
+  <link rel="stylesheet" href="home.css" />
+  <link rel="stylesheet" href="product.css" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="images/favicon.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -43,11 +45,11 @@
       <div class="hero-bar">
         <form class="hero-search" id="rechercheForm" role="search">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input type="search" id="rechercheBoutiques" placeholder="Rechercher une boutique" aria-label="Rechercher une boutique" autocomplete="off" />
+          <input type="search" id="rechercheBoutiques" placeholder="Rechercher un produit, une marque ou une boutique" aria-label="Rechercher un produit, une marque ou une boutique" autocomplete="off" />
           <button type="submit">Rechercher</button>
         </form>
         <div class="hero-actions">
-          <a class="hero-cta" href="#boutiques">Découvrir les boutiques <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a class="hero-cta" href="#homeProducts">Voir les produits <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           <button type="button" class="hero-cta alt" id="surprise"><i class="fa-solid fa-dice" aria-hidden="true"></i> Surprends-moi</button>
         </div>
       </div>
@@ -63,29 +65,37 @@
       <li class="rev"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i><span><strong>Wave et Orange Money</strong>Paiement simple</span></li>
     </ul>
 
-    <!-- CATEGORIES -->
-    <section class="bloc" aria-labelledby="catTitle">
-      <h2 id="catTitle" class="rev">Explorer par catégorie</h2>
-      <div class="cats" id="cats" role="group" aria-label="Filtrer les boutiques par catégorie">
-        <button type="button" class="cat rev" data-cat="mode"><img src="images/accueil/cat-mode.webp" alt="" loading="lazy" width="320" height="240" /><span class="cat-lab"><i class="fa-solid fa-shirt" aria-hidden="true"></i>Mode</span></button>
-        <button type="button" class="cat rev" data-cat="tech"><img src="images/accueil/cat-tech.webp" alt="" loading="lazy" width="320" height="240" /><span class="cat-lab"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>Téléphones et tech</span></button>
-        <button type="button" class="cat rev" data-cat="electromenager"><img src="images/accueil/cat-electromenager.webp" alt="" loading="lazy" width="320" height="240" /><span class="cat-lab"><i class="fa-solid fa-blender" aria-hidden="true"></i>Électroménager</span></button>
-        <button type="button" class="cat rev" data-cat="beaute"><img src="images/accueil/cat-beaute.webp" alt="" loading="lazy" width="320" height="240" /><span class="cat-lab"><i class="fa-solid fa-spray-can-sparkles" aria-hidden="true"></i>Beauté</span></button>
-        <button type="button" class="cat rev" data-cat="alimentation"><img src="images/accueil/cat-alimentation.webp" alt="" loading="lazy" width="320" height="240" /><span class="cat-lab"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i>Alimentation</span></button>
+    <!-- CATEGORIES PRODUITS (10 univers) -->
+    <section class="bloc home-section" id="homeCategoriesSection" aria-labelledby="homeCatsTitle">
+      <div class="home-section-tete">
+        <div>
+          <h2 id="homeCatsTitle">Explorer par catégorie</h2>
+          <p class="home-section-sous">Tous les univers du marché, en un coup d'œil.</p>
+        </div>
       </div>
+      <div class="home-cats" id="homeCats" role="group" aria-label="Catégories de produits"></div>
     </section>
 
-    <!-- VITRINE PRODUITS PARTENAIRES -->
-    <section class="bloc hidden" id="vitrineSection" aria-labelledby="vitrineTitle">
-      <div class="bloc-tete">
-        <h2 id="vitrineTitle">Produits des boutiques</h2>
-        <a class="lien" href="#boutiques">Toutes les boutiques <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    <!-- PRODUITS DES BOUTIQUES -->
+    <section class="bloc home-section" id="homeProducts" aria-labelledby="homeProductsTitle">
+      <div class="home-section-tete">
+        <div>
+          <h2 id="homeProductsTitle">Produits des boutiques</h2>
+          <p class="home-section-sous">Choisissez vos variantes, comparez les prix et ajoutez au panier.</p>
+        </div>
+        <div class="home-rail-ctl" id="homeRailCtl" hidden>
+          <button type="button" id="homeRailPrev" aria-label="Produits précédents"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" id="homeRailNext" aria-label="Produits suivants"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
       </div>
-      <p class="vitrine-intro">Une sélection de produits disponibles chez nos partenaires.</p>
-      <div class="vitrine" id="vitrine" role="region" aria-roledescription="carrousel" aria-label="Produits des boutiques partenaires"></div>
-      <div class="vitrine-ctl" id="vitrineCtl" hidden>
-        <button type="button" id="vitrinePause" aria-label="Mettre la vitrine en pause"><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
-        <div class="vitrine-dots" id="vitrineDots"></div>
+      <div class="home-shop-matches" id="homeShopMatches" hidden aria-live="polite"></div>
+      <div class="home-produits-barre">
+        <div class="home-filtres" id="homeProductFilters" role="group" aria-label="Filtrer les produits"></div>
+      </div>
+      <p class="home-produits-etat" id="homeProductState" role="status" aria-live="polite"></p>
+      <div class="home-rail" id="homeProductRail" role="region" aria-roledescription="carrousel" aria-label="Produits des boutiques" tabindex="0"></div>
+      <div class="home-cta-wrap">
+        <a class="hero-cta" href="#boutiques">Voir toutes les boutiques <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
       </div>
     </section>
 
@@ -175,6 +185,9 @@
   <script src="config.js"></script>
   <script src="visuels-site.js"></script>
   <script src="accueil-photos.js"></script>
+  <script src="catalogue-store.js"></script>
+  <script src="product.js"></script>
+  <script src="home.js"></script>
   <script src="accueil.js"></script>
   <script>
     if ("serviceWorker" in navigator) {

@@ -362,7 +362,7 @@
       clearTimeout(t);
       if (!r.ok) throw new Error(r.status);
       var data = await r.json();
-      afficherVitrine(data.produits, data.boutiques);
+      if (!window.SNM_HOME_V2) afficherVitrine(data.produits, data.boutiques);
       liste = (Array.isArray(data.boutiques) ? data.boutiques : [])
         .filter(function (b) { return b && b.statut === "active"; })
         .map(function (b) {
@@ -386,14 +386,15 @@
     afficher();
   }
 
-  document.getElementById("cats").addEventListener("click", function (e) {
+  var zoneCats = document.getElementById("cats");
+  if (zoneCats) zoneCats.addEventListener("click", function (e) {
     var b = e.target.closest(".cat"); if (b) choisirCategorie(b.getAttribute("data-cat"));
   });
   Array.prototype.forEach.call(document.querySelectorAll(".cat"), function (b) { b.setAttribute("aria-pressed", "false"); });
   champ.addEventListener("input", function () { terme = champ.value; afficher(); });
   document.getElementById("rechercheForm").addEventListener("submit", function (e) {
     e.preventDefault(); terme = champ.value; afficher();
-    document.getElementById("boutiques").scrollIntoView({ block: "start" });
+    if (!window.SNM_HOME_V2) document.getElementById("boutiques").scrollIntoView({ block: "start" });
   });
   reset.addEventListener("click", function () {
     categorie = ""; terme = ""; champ.value = "";

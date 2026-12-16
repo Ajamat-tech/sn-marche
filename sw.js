@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v62";
+const cacheName = "sn-marche-cache-v63";
 const assets = [
   "./",
   "./index.html",
@@ -11,9 +11,17 @@ const assets = [
   "./style.css",
   "./boutique-polish.css",
   "./accueil.css",
+  "./home.css",
+  "./product.css",
+  "./seller-dashboard.css",
   "./main.js",
   "./accueil.js",
   "./accueil-photos.js",
+  "./home.js",
+  "./catalogue-store.js",
+  "./product.js",
+  "./boutique-catalogue.js",
+  "./seller-dashboard.js",
   "./config.js",
   "./boutique-vitrine.js",
   "./medias-boutique.js",
@@ -34,6 +42,15 @@ const assets = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./images/placeholder.png",
+  "./images/catalogue/huile-palme.svg",
+  "./images/catalogue/yokhoss.svg",
+  "./images/catalogue/agrado.svg",
+  "./images/catalogue/ever-rosa.svg",
+  "./images/catalogue/dolce.svg",
+  "./images/catalogue/disaar.svg",
+  "./images/catalogue/dove.svg",
+  "./images/catalogue/robe-wax.svg",
+  "./images/catalogue/sandales.svg",
 ];
 
 self.addEventListener("install", event => {
