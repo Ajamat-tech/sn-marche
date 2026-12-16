@@ -1,5 +1,5 @@
-// Visuels de la plateforme (jeton admin) : logo, bannières et affiches de l'accueil.
-//   POST { action: "image", type: "logo"|"logo_sombre"|"banniere"|"portrait"|"affiche", data: <base64> } -> { url }
+// Visuels de la plateforme (jeton admin) : logo, bannières, affiches et photos de catégories.
+//   POST { action: "image", type: "logo"|"logo_sombre"|"banniere"|"portrait"|"affiche"|"categorie", data: <base64> } -> { url }
 //   POST { action: "supprimer", url } -> retire un fichier envoyé par cette fonction.
 // Le contenu (adresses, descriptions, ordre) est enregistré dans la section « visuels » par admin-contenu.
 import { exiger } from "../_shared/permissions.ts";
@@ -9,8 +9,8 @@ import { journaliser } from "../_shared/journal.ts";
 import { detecterImage } from "../_shared/produits.ts";
 import { BUCKET_MEDIAS, TAILLE_MEDIA_MAX, urlMedia } from "../_shared/vitrine.ts";
 
-const TYPES = new Set(["logo", "logo_sombre", "banniere", "portrait", "affiche"]);
-const FICHIER = /^_plateforme\/(logo|logo_sombre|banniere|portrait|affiche)-[0-9a-f-]{36}\.(webp|jpg|png)$/;
+const TYPES = new Set(["logo", "logo_sombre", "banniere", "portrait", "affiche", "categorie"]);
+const FICHIER = /^_plateforme\/(logo|logo_sombre|banniere|portrait|affiche|categorie)-[0-9a-f-]{36}\.(webp|jpg|png)$/;
 
 Deno.serve(async (req) => {
   const pre = preflight(req);

@@ -1,7 +1,7 @@
 // Contenu du site : valeurs par defaut, validation et fusion. Aucune dependance Deno (testable avec Node).
 
 export type Garantie = { icone: string; titre: string; texte: string };
-export type Categorie = { code: string; libelle: string; icone: string; actif: boolean };
+export type Categorie = { code: string; libelle: string; icone: string; actif: boolean; image: string };
 export type Visuel = { url: string; alt: string };
 export type Affiche = Visuel & { action: string };
 
@@ -30,11 +30,11 @@ export const DEFAUTS = {
     vendre_texte: "Rejoignez SN Market : vous gérez votre catalogue, vos prix et vos commandes, et vous encaissez directement vos paiements.",
   },
   categories: [
-    { code: "mode", libelle: "Mode", icone: "fa-shirt", actif: true },
-    { code: "tech", libelle: "Téléphones et tech", icone: "fa-mobile-screen-button", actif: true },
-    { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true },
-    { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true },
-    { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true },
+    { code: "mode", libelle: "Mode", icone: "fa-shirt", actif: true, image: "images/accueil/cat-mode.webp" },
+    { code: "tech", libelle: "Téléphones et tech", icone: "fa-mobile-screen-button", actif: true, image: "images/accueil/cat-tech.webp" },
+    { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true, image: "images/accueil/cat-electromenager.webp" },
+    { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true, image: "images/accueil/cat-beaute.webp" },
+    { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true, image: "images/accueil/cat-alimentation.webp" },
   ] as Categorie[],
   contact: { whatsapp_partenaires: "221762063629", telephone: "", email: "" },
   legal: { editeur: "", forme_juridique: "", ninea: "", rccm: "" },
@@ -154,7 +154,11 @@ export function validerSection(cle: string, v: unknown): Res {
         if (code === null || lib === null || ic === null || !CODE.test(code) || !ICONE.test(ic) || typeof x.actif !== "boolean")
           return ko("Categories : code (a-z, 0-9, tirets), nom (40) et icone obligatoires");
         if (vus.has(code)) return ko(`Categories : code « ${code} » en double`);
-        vus.add(code); out.push({ code, libelle: lib, icone: ic, actif: x.actif });
+        const image = x?.image === undefined
+          ? (DEFAUTS.categories.find((c) => c.code === code)?.image || "")
+          : imageUrl(x.image);
+        if (image === null) return ko("Categories : adresse d'image invalide");
+        vus.add(code); out.push({ code, libelle: lib, icone: ic, actif: x.actif, image });
       }
       if (!out.some((c) => c.actif)) return ko("Categories : au moins une categorie doit etre affichee");
       return ok(out);

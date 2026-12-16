@@ -216,7 +216,7 @@ const catsContenu = [
   { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true },
   { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true },
   { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true },
-  { code: "chaussures", libelle: "Chaussures", icone: "fa-shoe-prints", actif: true },
+  { code: "chaussures", libelle: "Chaussures", icone: "fa-shoe-prints", actif: true, image: "https://x.supabase.co/storage/v1/object/public/boutiques-medias/_plateforme/categorie-test.webp" },
 ];
 r = await call("admin-contenu", "POST", { section: "categories", valeur: catsContenu }, a.b.token);
 ck("contenu : catégories enregistrées par admin", r.s === 200 && r.b.ok === true);
@@ -224,6 +224,8 @@ r = await call("admin-boutiques", "POST", { id: boutiqueId, categories: ["chauss
 ck("boutiques : catégorie du contenu acceptée", r.s === 200 && JSON.stringify(mock.tables.boutiques.find((x: any) => x.id === boutiqueId)?.categories) === '["chaussures"]');
 r = await call("contenu-site");
 ck("contenu-site : lecture publique sans jeton", r.s === 200 && r.b.categories?.some((c: any) => c.code === "chaussures"));
+ck("contenu-site : photo de categorie exposee", r.s === 200 && r.b.categories?.find((c: any) => c.code === "chaussures")?.image === "https://x.supabase.co/storage/v1/object/public/boutiques-medias/_plateforme/categorie-test.webp");
+ck("contenu-site : photo par defaut des categories d'origine", r.s === 200 && r.b.categories?.find((c: any) => c.code === "mode")?.image === "images/accueil/cat-mode.webp");
 r = await call("admin-contenu", "POST", { section: "annonce", valeur: { actif: false, texte: "Test", lien: "", libelle_lien: "" } }, V);
 ck("admin-contenu : staff refusé", r.s === 401);
 

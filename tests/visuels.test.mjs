@@ -23,10 +23,17 @@ assert.equal(r.status, 201);
 const ban = (await r.json()).url;
 assert.match(ban, /\/_plateforme\/banniere-[0-9a-f-]{36}\.png$/);
 
+r = await post(adm, { action: "image", type: "categorie", data: png(650) });
+assert.equal(r.status, 201);
+const photoCategorie = (await r.json()).url;
+assert.match(photoCategorie, /\/_plateforme\/categorie-[0-9a-f-]{36}\.png$/);
+assert.ok([...db.files].some((f) => f.startsWith("boutiques-medias/_plateforme/categorie-")));
+
 assert.equal((await post(adm, { action: "supprimer", url: "https://evil.test/x.png" })).status, 400);
 assert.equal((await post(adm, { action: "supprimer", url: logo })).status, 200);
 assert.ok(![...db.files].some((f) => f.endsWith(logo.split("/").pop())));
 assert.equal((await post(adm, { action: "supprimer", url: logo })).status, 200);
+assert.equal((await post(adm, { action: "supprimer", url: photoCategorie })).status, 200);
 const actions = db.t.journal.map((j) => j.action);
 assert.ok(actions.includes("visuel.ajoute") && actions.includes("visuel.supprime"));
 console.log("visuels.test.mjs OK");

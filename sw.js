@@ -1,4 +1,4 @@
-const cacheName = "sn-marche-cache-v64";
+const cacheName = "sn-marche-cache-v65";
 const assets = [
   "./",
   "./index.html",
@@ -42,6 +42,11 @@ const assets = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./images/placeholder.png",
+  "./images/accueil/cat-mode.webp",
+  "./images/accueil/cat-tech.webp",
+  "./images/accueil/cat-electromenager.webp",
+  "./images/accueil/cat-beaute.webp",
+  "./images/accueil/cat-alimentation.webp",
   "./images/catalogue/huile-palme.svg",
   "./images/catalogue/yokhoss.svg",
   "./images/catalogue/agrado.svg",
