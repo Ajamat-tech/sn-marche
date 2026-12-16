@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Robe wax élégante">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF7ED"/><stop offset="1" stop-color="#FCD34D"/></linearGradient>
+    <linearGradient id="tissu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F97316"/><stop offset=".5" stop-color="#DC2626"/><stop offset="1" stop-color="#7C2D12"/></linearGradient>
+    <pattern id="wax" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+      <rect width="46" height="46" fill="#EA580C"/>
+      <circle cx="23" cy="23" r="13" fill="#FDE68A"/>
+      <circle cx="23" cy="23" r="6" fill="#166534"/>
+      <path d="M0 0l12 12M46 0L34 12M0 46l12-12M46 46L34 34" stroke="#7C2D12" stroke-width="4"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="650" cy="120" r="170" fill="#fff" opacity=".35"/>
+  <circle cx="110" cy="500" r="180" fill="#DC2626" opacity=".12"/>
+  <g stroke="#92400E" stroke-width="7" fill="none" stroke-linecap="round">
+    <path d="M400 66v58"/>
+    <path d="M330 124c54-40 114-40 168 0"/>
+    <path d="M400 84c0-20 20-30 34-16"/>
+  </g>
+  <g>
+    <path d="M318 156c14-16 36-24 58-20l24 8 24-8c22-4 44 4 58 20l58 38-40 66-40-26-8 212c-2 24-20 38-44 38h-12c-24 0-42-14-44-38l-8-212-40 26-40-66 58-38z" fill="url(#wax)" stroke="#7C2D12" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M342 166l184 0-34 68-116 0z" fill="#FDE68A" opacity=".92"/>
+    <path d="M342 166c20 28 46 42 78 42s58-14 78-42" fill="none" stroke="#B45309" stroke-width="6"/>
+    <path d="M352 468h144" stroke="#7C2D12" stroke-width="6"/>
+    <path d="M384 292c12 8 20 8 32 0s20-8 32 0" fill="none" stroke="#FDE68A" stroke-width="5" opacity=".85"/>
+  </g>
+  <g fill="#F59E0B" opacity=".7">
+    <path d="M134 176l10 24 24 10-24 10-10 24-10-24-24-10 24-10z"/>
+    <path d="M660 388l8 18 18 8-18 8-8 18-8-18-18-8 18-8z"/>
+  </g>
+  <text x="60" y="548" font-family="Montserrat, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="4" fill="#7C2D12" opacity=".55">COUTURE &amp; WAX</text>
+</svg>

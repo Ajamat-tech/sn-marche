@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Sandales en cuir tressé">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF5EF"/><stop offset="1" stop-color="#D6B98C"/></linearGradient>
+    <linearGradient id="cuir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#78350F"/></linearGradient>
+    <linearGradient id="semelle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92400E"/><stop offset="1" stop-color="#451A03"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="650" cy="130" r="170" fill="#fff" opacity=".38"/>
+  <circle cx="120" cy="490" r="180" fill="#92400E" opacity=".12"/>
+  <g opacity=".65" stroke="#B45309" stroke-width="4" fill="none">
+    <path d="M112 168c36-22 72-22 108 0s72 22 108 0"/>
+    <path d="M126 188c30-18 60-18 90 0s60 18 90 0"/>
+    <path d="M570 464c30-18 60-18 90 0s60 18 90 0"/>
+  </g>
+  <g>
+    <g transform="translate(178 188) rotate(-10 200 120)">
+      <path d="M46 150c-12-70 30-128 98-150 58-18 128-8 184 22 40 22 72 56 86 92 12 32-2 66-34 80-40 18-92 12-144-2-30-8-64-10-98-4-50 10-84 0-92-38z" fill="url(#semelle)"/>
+      <path d="M54 138c-4-60 34-108 94-126 54-16 118-6 170 22 34 18 62 46 76 76-24 12-52 14-82 8-44-10-92-8-136 4-46 12-88 16-122 16z" fill="url(#cuir)"/>
+      <path d="M124 86c34-30 78-42 126-34" fill="none" stroke="#FDE68A" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+      <g fill="none" stroke="#FDE68A" stroke-width="6" stroke-linecap="round" opacity=".85">
+        <path d="M118 64c24 24 24 48 0 72"/><path d="M154 48c30 28 30 58 0 86"/><path d="M196 38c32 30 32 66 0 96"/><path d="M240 38c28 30 28 64 0 92"/>
+      </g>
+      <g fill="none" stroke="#FCD34D" stroke-width="6" stroke-linecap="round" opacity=".85">
+        <path d="M130 66c24 22 24 44 0 66"/><path d="M168 50c28 26 28 54 0 80"/><path d="M212 42c28 28 28 60 0 88"/>
+      </g>
+      <path d="M96 116c48 12 96 10 144-4" fill="none" stroke="#451A03" stroke-width="5" opacity=".5"/>
+    </g>
+    <g transform="translate(358 286) rotate(8 170 90) scale(.86)">
+      <path d="M40 122c-10-58 26-106 82-124 48-16 106-8 152 18 34 18 60 46 72 76 10 26-2 54-28 66-34 14-76 10-118-2-26-6-54-8-82-4-42 8-70 0-78-30z" fill="url(#semelle)"/>
+      <path d="M46 112c-4-50 28-90 78-106 46-14 100-6 144 18 28 16 52 40 64 64-20 10-44 12-68 6-36-8-78-6-114 4-38 10-74 14-104 14z" fill="url(#cuir)"/>
+      <g fill="none" stroke="#FDE68A" stroke-width="6" stroke-linecap="round" opacity=".85">
+        <path d="M112 56c22 22 22 44 0 66"/><path d="M148 44c26 24 26 52 0 76"/><path d="M188 36c28 26 28 58 0 84"/>
+      </g>
+      <path d="M86 96c40 10 80 8 120-4" fill="none" stroke="#451A03" stroke-width="5" opacity=".5"/>
+    </g>
+  </g>
+  <text x="60" y="548" font-family="Montserrat, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="4" fill="#78350F" opacity=".55">ARTISANAT SÉNÉGALAIS</text>
+</svg>

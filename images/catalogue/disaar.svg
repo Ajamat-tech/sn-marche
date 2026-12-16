@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Crème Disaar">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0FDF4"/><stop offset="1" stop-color="#86EFAC"/></linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#DCFCE7"/><stop offset="1" stop-color="#86EFAC"/></linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#B45309"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="650" cy="130" r="170" fill="#fff" opacity=".42"/>
+  <circle cx="110" cy="480" r="180" fill="#16A34A" opacity=".13"/>
+  <g opacity=".75" fill="#15803D">
+    <path d="M596 160c54 8 96 40 118 92-56-8-98-40-118-92z"/>
+    <path d="M598 164c-8 58-38 102-88 132 8-58 38-102 88-132z" fill="#166534"/>
+    <path d="M594 166c-46-28-66-74-58-128 26 46 44 88 58 128z" fill="#14532D"/>
+  </g>
+  <g>
+    <ellipse cx="362" cy="506" rx="164" ry="28" fill="#14532D" opacity=".18"/>
+    <rect x="214" y="246" width="296" height="70" rx="24" fill="url(#lid)"/>
+    <rect x="232" y="232" width="260" height="30" rx="14" fill="#FEF3C7" opacity=".75"/>
+    <path d="M238 308h248v122c0 42-34 66-76 66h-96c-42 0-76-24-76-66V308z" fill="url(#pot)" stroke="#BBF7D0" stroke-width="6"/>
+    <rect x="248" y="356" width="228" height="94" rx="16" fill="#fff" opacity=".92"/>
+    <text x="362" y="398" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="40" font-weight="900" fill="#15803D" letter-spacing="1">Disaar</text>
+    <text x="362" y="426" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="14" font-weight="800" letter-spacing="2" fill="#B45309">CRÈME HYDRATANTE</text>
+    <rect x="248" y="322" width="228" height="8" rx="4" fill="#86EFAC" opacity=".7"/>
+  </g>
+  <g transform="translate(548 300)">
+    <path d="M0 70c0-38 30-68 68-68s68 30 68 68c0 30-20 56-48 64-28 8-88-10-88-64z" fill="#fff" opacity=".85"/>
+    <path d="M28 48c12-22 34-32 60-28-8 22-30 36-60 28z" fill="#86EFAC"/>
+  </g>
+  <text x="60" y="548" font-family="Montserrat, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="4" fill="#14532D" opacity=".55">SOIN VISAGE &amp; CORPS</text>
+</svg>

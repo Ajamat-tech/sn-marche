@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Yokhoss, boisson au mil">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5E9FF"/><stop offset="1" stop-color="#D8B4FE"/></linearGradient>
+    <linearGradient id="drink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A855F7"/><stop offset="1" stop-color="#581C87"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="140" cy="130" r="150" fill="#fff" opacity=".35"/>
+  <circle cx="680" cy="470" r="170" fill="#9333EA" opacity=".16"/>
+  <g opacity=".9">
+    <path d="M570 160c42 6 78 32 96 74-42-6-78-32-96-74z" fill="#7E22CE"/>
+    <path d="M572 164c-4 46-24 84-62 112 4-46 24-84 62-112z" fill="#9333EA"/>
+    <g fill="#E9D5FF"><circle cx="642" cy="120" r="8"/><circle cx="680" cy="142" r="6"/><circle cx="700" cy="102" r="5"/><circle cx="618" cy="96" r="5"/></g>
+  </g>
+  <g>
+    <ellipse cx="342" cy="512" rx="128" ry="24" fill="#4C1D95" opacity=".18"/>
+    <path d="M238 176h208l-24 308c-2 22-20 38-42 38h-76c-22 0-40-16-42-38l-24-308z" fill="#FDF4FF" opacity=".8" stroke="#C4B5FD" stroke-width="6"/>
+    <path d="M258 276h168l-18 208c-1 14-13 24-27 24h-78c-14 0-26-10-27-24l-18-208z" fill="url(#drink)"/>
+    <path d="M246 190h192l-4 56H250l-4-56z" fill="#fff" opacity=".6"/>
+    <rect x="286" y="318" width="112" height="128" rx="14" fill="#FFF8F1"/>
+    <text x="342" y="384" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="34" font-weight="900" fill="#581C87">Yokhoss</text>
+    <text x="342" y="412" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="14" font-weight="700" fill="#9333EA">BOISSON AU MIL</text>
+    <path d="M244 206c0-14 10-24 24-24h16v80c-24-6-40-24-40-48v-8z" fill="#fff" opacity=".4"/>
+  </g>
+  <g fill="#EAB308">
+    <ellipse cx="486" cy="510" rx="11" ry="6" transform="rotate(-24 486 510)"/><ellipse cx="512" cy="522" rx="11" ry="6" transform="rotate(16 512 522)"/><ellipse cx="538" cy="506" rx="11" ry="6" transform="rotate(-8 538 506)"/><ellipse cx="560" cy="524" rx="11" ry="6" transform="rotate(28 560 524)"/><ellipse cx="590" cy="510" rx="11" ry="6" transform="rotate(-18 590 510)"/><ellipse cx="618" cy="526" rx="11" ry="6" transform="rotate(8 618 526)"/>
+  </g>
+  <text x="60" y="548" font-family="Montserrat, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="4" fill="#581C87" opacity=".55">RECETTE TRADITIONNELLE</text>
+</svg>
