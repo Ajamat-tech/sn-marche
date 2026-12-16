@@ -407,7 +407,13 @@
   if (vendre2) vendre2.href = document.getElementById("vendreBtn").href;
 
   // ===== Contenu modifiable depuis l'administration (annonce, textes, catégories, contact) =====
-  var IMAGES_CATEGORIES = { mode: 1, tech: 1, electromenager: 1, beaute: 1, alimentation: 1 };
+  var IMAGES_CATEGORIES = {
+    mode: "images/accueil/cat-mode.webp",
+    tech: "images/accueil/cat-tech.webp",
+    electromenager: "images/accueil/cat-electromenager.webp",
+    beaute: "images/accueil/cat-beaute.webp",
+    alimentation: "images/accueil/cat-alimentation.webp"
+  };
   function lienSur(v) {
     if (!v) return false;
     if (/^https:\/\/[^\s<>"']+$/.test(v)) return true;
@@ -458,13 +464,28 @@
         if (zone) {
           zone.textContent = "";
           c.categories.filter(function (k) { return k.actif; }).forEach(function (k) {
-            var b = el("button", "cat rev vu" + (IMAGES_CATEGORIES[k.code] ? "" : " sans-img")); b.type = "button"; b.setAttribute("data-cat", k.code);
+            var src = k.image === undefined ? (IMAGES_CATEGORIES[k.code] || "") : k.image;
+            var b = el("button", "cat rev vu" + (src ? "" : " sans-img")); b.type = "button"; b.setAttribute("data-cat", k.code);
             b.setAttribute("aria-pressed", k.code === categorie ? "true" : "false");
-            if (IMAGES_CATEGORIES[k.code]) { var im = el("img"); im.src = "images/accueil/cat-" + k.code + ".webp"; im.alt = ""; im.loading = "lazy"; im.width = 320; im.height = 240; b.appendChild(im); }
+            if (src) {
+              var im = el("img"); im.src = src; im.alt = ""; im.loading = "lazy"; im.width = 320; im.height = 240;
+              im.onerror = function () { im.remove(); b.classList.add("sans-img"); };
+              b.appendChild(im);
+            }
             var lab = el("span", "cat-lab"); lab.appendChild(icone("fa-solid " + String(k.icone || "fa-tag"))); lab.appendChild(document.createTextNode(k.libelle));
             b.appendChild(lab); zone.appendChild(b);
           });
           inclinaison();
+        }
+        if (window.SNM_HOME_V2 && window.SNMCatalogue && Array.isArray(window.SNMCatalogue.CATEGORIES)) {
+          var maj = false;
+          c.categories.forEach(function (k) {
+            var src = k.image === undefined ? (IMAGES_CATEGORIES[k.code] || "") : k.image;
+            window.SNMCatalogue.CATEGORIES.forEach(function (h) {
+              if (h.id === k.code && h.image !== src) { h.image = src; maj = true; }
+            });
+          });
+          if (maj && window.SNMHome && typeof window.SNMHome.rafraichir === "function") window.SNMHome.rafraichir();
         }
         if (liste.length) afficher();
       }

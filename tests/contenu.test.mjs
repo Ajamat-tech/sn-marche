@@ -24,6 +24,13 @@ assert.ok(!v("categories", [cat({ code: "Mode!" })]).ok);
 assert.ok(!v("categories", [cat({ icone: "star" })]).ok);
 assert.ok(!v("categories", [cat({ actif: false })]).ok);             // aucune affichee
 assert.ok(!v("categories", []).ok);
+const catImg = "https://x.supabase.co/storage/v1/object/public/boutiques-medias/_plateforme/categorie-1.webp";
+assert.ok(v("categories", [cat({ image: catImg })]).ok);
+assert.equal(v("categories", [cat({ image: catImg })]).valeur[0].image, catImg);
+assert.equal(v("categories", [cat({ image: "" })]).valeur[0].image, "");
+assert.equal(v("categories", [cat({ code: "mode" })]).valeur[0].image, "images/accueil/cat-mode.webp");
+assert.ok(!v("categories", [cat({ image: "javascript:alert(1)" })]).ok);
+assert.ok(!v("categories", [cat({ image: "data:image/png;base64,AAAA" })]).ok);
 
 // Contact
 assert.equal(v("contact", { whatsapp_partenaires: "+221 76 206 36 29", telephone: "", email: "" }).valeur.whatsapp_partenaires, "221762063629");

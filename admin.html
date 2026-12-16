@@ -194,6 +194,11 @@
     .vignette img { border-radius: 10px; background: #FFF7E8; border: 1px solid var(--line); object-fit: contain; }
     .vignette img.ban { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; object-fit: cover; }
     .vignette img.logo-visuel { width: 100%; max-width: 200px; height: auto; min-height: 55px; object-fit: contain; }
+    .vignette img.cat-visuel { width: 160px; aspect-ratio: 4 / 3; object-fit: cover; }
+    .cat-vide { width: 160px; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #FFF7E8; border: 1px solid var(--line); color: var(--muted); font-size: 1.5rem; }
+    .cat-photo-btn { position: relative; cursor: pointer; margin: 0; }
+    .cat-photo-btn:focus-within { outline: 2px solid var(--orange); outline-offset: 2px; }
+    .cat-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
     .two > div { min-width: 0; }
     .vlist { display: grid; gap: 8px; margin: 10px 0; }
     .vitem { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px; align-items: end; border-top: 1px solid var(--line); padding: 10px 0; }
@@ -518,7 +523,7 @@
 
         <div class="card">
           <h3><i class="fa-solid fa-table-cells-large"></i> Catégories de l'accueil</h3>
-          <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">L'ordre ci-dessous est l'ordre d'affichage. Les cinq catégories d'origine gardent leur photo ; une nouvelle catégorie s'affiche avec son icône. Une catégorie masquée reste attribuée aux boutiques mais n'apparaît plus sur l'accueil.</p>
+          <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">L'ordre ci-dessous est l'ordre d'affichage. Chaque catégorie peut avoir sa photo au format 4/3 ; sans photo, son icône s'affiche. Une catégorie masquée reste attribuée aux boutiques mais n'apparaît plus sur l'accueil.</p>
           <div id="ctnCats"></div>
           <p class="row" style="margin:12px 0 0;align-items:center"><button class="btn" type="button" id="ctnCatAjout"><i class="fa-solid fa-plus"></i> Ajouter une catégorie</button><button class="btn primary" type="button" data-ctn="categories"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les catégories</button><span class="ctn-maj" id="ctnMaj-categories"></span></p>
         </div>
@@ -1863,7 +1868,9 @@ function renderSection(s) {
 }
 function renderContenu() { ["annonce", "accueil", "categories", "contact", "legal", "visuels"].forEach(renderSection); }
 function renderCtnCats() {
-  $("ctnCats").innerHTML = ctnCats.map((k, i) => `<div style="padding:10px 0;border-top:1px solid var(--line)">
+  $("ctnCats").innerHTML = ctnCats.map((k, i) => {
+    const photo = urlImageSure(k.image);
+    return `<div style="padding:10px 0;border-top:1px solid var(--line)">
     <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">
       <i class="fa-solid ${esc(k.icone)}" style="width:26px;text-align:center;color:var(--orange);flex:none" aria-hidden="true"></i>
       <select class="inp" style="flex:1;min-width:0" data-cf="icone" data-i="${i}" aria-label="Icône">${optIcones(k.icone)}</select>
@@ -1875,14 +1882,40 @@ function renderCtnCats() {
       <input class="inp" style="flex:1;min-width:150px" data-cf="libelle" data-i="${i}" maxlength="40" value="${esc(k.libelle)}" aria-label="Nom" />
       <label style="display:flex;gap:4px;align-items:center;font-size:.85rem"><input type="checkbox" data-cf="actif" data-i="${i}"${k.actif ? " checked" : ""} /> Affichée</label>
       <code style="font-size:.72rem;color:var(--muted)">${esc(k.code)}</code>
-    </div></div>`).join("");
+    </div>
+    <div class="vignette" style="margin-top:8px">
+      ${photo ? `<img class="cat-visuel" src="${esc(photo)}" alt="" />` : `<span class="cat-vide" aria-hidden="true"><i class="fa-solid ${esc(k.icone)}"></i></span>`}
+      <label class="btn cat-photo-btn"><i class="fa-solid fa-camera"></i> Changer la photo<input class="cat-photo-input" type="file" data-cfile="${i}" accept="image/*" aria-label="Changer la photo de ${esc(k.libelle)}" /></label>
+      ${photo ? `<button class="btn danger" type="button" data-cc="photo" data-i="${i}"><i class="fa-solid fa-trash"></i> Retirer la photo</button>` : ""}
+    </div></div>`;
+  }).join("");
 }
 function ctnAjouterCategorie() {
   if (ctnCats.length >= 12) return toast("12 catégories maximum", true);
   const nom = prompt("Nom de la nouvelle catégorie (ex. Chaussures)", ""); if (!nom || !nom.trim()) return;
   const code = codeDepuis(nom); if (!code) return toast("Nom invalide", true);
   if (ctnCats.some(k => k.code === code)) return toast("Cette catégorie existe déjà", true);
-  ctnCats.push({ code, libelle: nom.trim().slice(0, 40), icone: "fa-tags", actif: true }); renderCtnCats();
+  ctnCats.push({ code, libelle: nom.trim().slice(0, 40), icone: "fa-tags", actif: true, image: "" }); renderCtnCats();
+}
+async function ctnEnvoyerPhotoCategorie(i, fichier) {
+  const k = ctnCats[i]; if (!k || !fichier) return;
+  const img = await televerserImage(fichier, "categorie_accueil"); if (!img) return;
+  const r = await api("admin-visuels", "POST", { action: "image", type: "categorie", data: img.base64 }).catch(e => { toast(e.message, true); return null; });
+  if (!r) return;
+  const ancien = k.image || "";
+  k.image = r.url; renderCtnCats();
+  const ok = await sauverContenu("categories", document.querySelector('button[data-ctn="categories"]'));
+  if (!ok) { k.image = ancien; renderCtnCats(); await ctnOublierFichier(r.url); return; }
+  if (ancien) await ctnOublierFichier(ancien);
+}
+async function ctnRetirerPhotoCategorie(i) {
+  const k = ctnCats[i]; if (!k) return;
+  const ancien = k.image || ""; if (!ancien) return;
+  if (!confirm(`Retirer la photo de « ${k.libelle} » ?`)) return;
+  k.image = ""; renderCtnCats();
+  const ok = await sauverContenu("categories", document.querySelector('button[data-ctn="categories"]'));
+  if (!ok) { k.image = ancien; renderCtnCats(); return; }
+  await ctnOublierFichier(ancien);
 }
 function ctnActionCat(a, i) {
   if (a === "haut" && i > 0) [ctnCats[i - 1], ctnCats[i]] = [ctnCats[i], ctnCats[i - 1]];
@@ -1900,7 +1933,7 @@ function valeurSection(s) {
     garanties: [0, 1, 2].map(i => ({ icone: document.querySelector(`[data-g="icone"][data-i="${i}"]`).value, titre: document.querySelector(`[data-g="titre"][data-i="${i}"]`).value, texte: document.querySelector(`[data-g="texte"][data-i="${i}"]`).value })),
     vendre_titre: $("ctnVendreTitre").value, vendre_texte: $("ctnVendreTexte").value
   };
-  if (s === "categories") return ctnCats.map(({ code, libelle, icone, actif }) => ({ code, libelle, icone, actif }));
+  if (s === "categories") return ctnCats.map(({ code, libelle, icone, actif, image }) => ({ code, libelle, icone, actif, image: image || "" }));
   if (s === "contact") return { whatsapp_partenaires: $("ctnWa").value, telephone: $("ctnTel").value, email: $("ctnMail").value };
   if (s === "visuels") return structuredClone(ctnVisuels);
   return { editeur: $("ctnEditeur").value, forme_juridique: $("ctnForme").value, ninea: $("ctnNinea").value, rccm: $("ctnRccm").value };
@@ -1912,8 +1945,9 @@ async function sauverContenu(s, btn) {
     // Seule la section enregistrée est rafraîchie : les modifications non enregistrées des autres sections sont conservées.
     ctn.contenu[s] = r.valeur || valeurSection(s); ctn.maj = ctn.maj || {}; ctn.maj[s] = { le: new Date().toISOString(), par: "" };
     renderSection(s); toast("Enregistré : visible sur le site d'ici une minute");
+    return true;
   }
-  catch (e) { if (e.message !== "session") toast(e.message, true); }
+  catch (e) { if (e.message !== "session") toast(e.message, true); return false; }
   finally { btn.disabled = false; }
 }
 
@@ -2354,7 +2388,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("t-ctn").addEventListener("click", e => {
     const s = e.target.closest("[data-ctn]"); if (s) return sauverContenu(s.dataset.ctn, s);
     if (e.target.closest("#ctnCatAjout")) return ctnAjouterCategorie();
-    const c = e.target.closest("[data-cc]"); if (c) return ctnActionCat(c.dataset.cc, Number(c.dataset.i));
+    const c = e.target.closest("[data-cc]"); if (c) {
+      if (c.dataset.cc === "photo") return ctnRetirerPhotoCategorie(Number(c.dataset.i));
+      return ctnActionCat(c.dataset.cc, Number(c.dataset.i));
+    }
     const v = e.target.closest("[data-vb]"); if (v) return ctnActionVisuel(v.dataset.vb, v.dataset.vt, Number(v.dataset.i));
     if (e.target.closest("#ctnVisLogoRetirer")) return ctnRetirerLogo("logo");
     if (e.target.closest("#ctnVisLogoSombreRetirer")) return ctnRetirerLogo("logo_sombre");
@@ -2366,6 +2403,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const vfile = e.target.dataset.vfile;
     if (vfile) { const f = e.target.files[0]; e.target.value = ""; if (f) ctnEnvoyerVisuel(vfile, f); return; }
+    const cfile = e.target.dataset.cfile;
+    if (cfile !== undefined) { const f = e.target.files[0]; e.target.value = ""; if (f) ctnEnvoyerPhotoCategorie(Number(cfile), f); return; }
     const vfld = e.target.dataset.vfld;
     if (vfld) { const it = (ctnVisuels[e.target.dataset.vt] || [])[Number(e.target.dataset.i)]; if (it) it[vfld] = e.target.value.trim(); return; }
     const f = e.target.dataset.cf; if (!f) return;
