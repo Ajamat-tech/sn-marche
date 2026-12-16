@@ -66,6 +66,7 @@ const initial = (produits: any[] = []) => ({
     { code: "premium", nom: "Premium", commission_pct: 2, prix_mensuel_xof: 15000 },
   ],
   offres_boutique: offres(produits),
+  product_variants: [],
   ventes_produits_30j: [],
   produits,
   commandes: [],
@@ -104,7 +105,7 @@ export const reset = (seed: any[]) => {
 };
 
 const pk: Record<string, string> = {
-  organisations: "id", boutiques: "id", plans_boutiques: "code", offres_boutique: "id", produits: "id", commandes: "id",
+  organisations: "id", boutiques: "id", plans_boutiques: "code", offres_boutique: "id", product_variants: "id", produits: "id", commandes: "id",
   commandes_principales: "id", sous_commandes: "id", sous_commande_lignes: "id", evaluations: "id",
   sous_commande_evenements: "id", paiements: "id", profils: "id", adresses_clients: "id",
   stocks_mouvements: "id", parametres: "cle", contenu_site: "cle", acces: "role", login_attempts: "id",
@@ -169,7 +170,10 @@ class Q {
   single() { this._single = true; this._limit = 1; return this; }
   then(res: any, rej?: any) { return Promise.resolve(this.run()).then(res, rej); }
   run() {
-    if (this._res) return this._res;
+    if (this._res) {
+      if (this._single && Array.isArray(this._res.data)) return { ...this._res, data: this._res.data[0] ?? null };
+      return this._res;
+    }
     const m = tables[this.t].filter((r) => this.filters.every((f) => f(r)));
     if (this.op === "update") { m.forEach((r) => Object.assign(r, this.payload)); return { data: m.map((r) => ({ ...r })), error: null }; }
     if (this.op === "delete") { tables[this.t] = tables[this.t].filter((r) => !m.includes(r)); return { error: null }; }
@@ -255,26 +259,52 @@ const rpcCreerCommande = (p: any) => {
     tables.sous_commandes.push(sc);
     let sousTotal = 0;
     for (const ligne of raw.lignes) {
-      const offre = tables.offres_boutique.find((o) => o.id === ligne.offre_id);
-      if (!offre || offre.boutique_id !== bq.id) return { data: null, error: { message: "OFFRE_INCONNUE" } };
-      const prod = tables.produits.find((x) => x.id === offre.produit_id);
-      if (!prod || prod.actif !== true) return { data: null, error: { message: "OFFRE_INCONNUE" } };
-      if (offre.statut !== "active" || offre.est_disponible !== true) return { data: null, error: { message: "INDISPONIBLE" } };
-      const prix = Number(offre.prix_promotionnel_xof ?? offre.prix_xof);
+      if (ligne.offre_id) {
+        const offre = tables.offres_boutique.find((o) => o.id === ligne.offre_id);
+        if (!offre || offre.boutique_id !== bq.id) return { data: null, error: { message: "OFFRE_INCONNUE" } };
+        const prod = tables.produits.find((x) => x.id === offre.produit_id);
+        if (!prod || prod.actif !== true) return { data: null, error: { message: "OFFRE_INCONNUE" } };
+        if (offre.statut !== "active" || offre.est_disponible !== true) return { data: null, error: { message: "INDISPONIBLE" } };
+        const prix = Number(offre.prix_promotionnel_xof ?? offre.prix_xof);
+        if (ligne.prix_attendu !== undefined && ligne.prix_attendu !== null && ligne.prix_attendu !== prix) {
+          return { data: null, error: { message: "PRIX_MODIFIES" } };
+        }
+        if (offre.gestion_stock === true) {
+          if (Number(offre.stock_disponible ?? 0) < ligne.quantite) return { data: null, error: { message: "STOCK_INSUFFISANT" } };
+          const avant = Number(offre.stock_disponible);
+          offre.stock_disponible = avant - ligne.quantite;
+          offre.updated_at = maintenant;
+          tables.stocks_mouvements.push({ id: crypto.randomUUID(), offre_id: offre.id, type_mouvement: "reservation", variation: -ligne.quantite, stock_avant: avant, stock_apres: offre.stock_disponible, motif: "Commande client", reference_type: "sous_commande", reference_id: sc.id, created_at: maintenant });
+        }
+        tables.sous_commande_lignes.push({
+          id: crypto.randomUUID(), sous_commande_id: sc.id, offre_id: offre.id, produit_id: prod.id,
+          nom_produit_snapshot: prod.name, sku_snapshot: offre.sku_boutique ?? prod.id,
+          prix_unitaire_xof: prix, quantite: ligne.quantite,
+          remise_boutique_xof: 0, remise_plateforme_xof: 0, created_at: maintenant,
+        });
+        sousTotal += prix * ligne.quantite;
+        continue;
+      }
+      const variante = tables.product_variants.find((v) => v.boutique_id === bq.id && v.sku === ligne.variante_sku);
+      if (!variante || variante.actif === false) return { data: null, error: { message: "VARIANTE_INCONNUE" } };
+      const prod = tables.produits.find((x) => x.id === variante.produit_id);
+      if (!prod || prod.actif !== true) return { data: null, error: { message: "VARIANTE_INCONNUE" } };
+      if (variante.est_disponible === false || prod.disponible !== true) return { data: null, error: { message: "INDISPONIBLE" } };
+      const prix = Number(variante.promo_price_fcfa ?? variante.price_fcfa);
       if (ligne.prix_attendu !== undefined && ligne.prix_attendu !== null && ligne.prix_attendu !== prix) {
         return { data: null, error: { message: "PRIX_MODIFIES" } };
       }
-      if (offre.gestion_stock === true) {
-        if (Number(offre.stock_disponible ?? 0) < ligne.quantite) return { data: null, error: { message: "STOCK_INSUFFISANT" } };
-        const avant = Number(offre.stock_disponible);
-        offre.stock_disponible = avant - ligne.quantite;
-        offre.updated_at = maintenant;
-        tables.stocks_mouvements.push({ id: crypto.randomUUID(), offre_id: offre.id, type_mouvement: "reservation", variation: -ligne.quantite, stock_avant: avant, stock_apres: offre.stock_disponible, motif: "Commande client", reference_type: "sous_commande", reference_id: sc.id, created_at: maintenant });
+      if (variante.stock !== null && variante.stock !== undefined) {
+        if (Number(variante.stock) < ligne.quantite) return { data: null, error: { message: "STOCK_INSUFFISANT" } };
+        const avant = Number(variante.stock);
+        variante.stock = avant - ligne.quantite;
+        variante.updated_at = maintenant;
+        tables.stocks_mouvements.push({ id: crypto.randomUUID(), variante_id: variante.id, type_mouvement: "reservation", variation: -ligne.quantite, stock_avant: avant, stock_apres: variante.stock, motif: "Commande client", reference_type: "sous_commande", reference_id: sc.id, created_at: maintenant });
       }
       tables.sous_commande_lignes.push({
-        id: crypto.randomUUID(), sous_commande_id: sc.id, offre_id: offre.id, produit_id: prod.id,
-        nom_produit_snapshot: prod.name, sku_snapshot: offre.sku_boutique ?? prod.id,
-        prix_unitaire_xof: prix, quantite: ligne.quantite,
+        id: crypto.randomUUID(), sous_commande_id: sc.id, offre_id: null, variante_id: variante.id,
+        variante_sku: variante.sku, produit_id: prod.id, nom_produit_snapshot: prod.name,
+        sku_snapshot: variante.sku, prix_unitaire_xof: prix, quantite: ligne.quantite,
         remise_boutique_xof: 0, remise_plateforme_xof: 0, created_at: maintenant,
       });
       sousTotal += prix * ligne.quantite;
@@ -327,6 +357,24 @@ const rpcAnnulerSousCommande = (id: string) => {
 
   const liberations: any[] = [];
   for (const ligne of tables.sous_commande_lignes.filter((l) => l.sous_commande_id === sc.id)) {
+    if (ligne.variante_id) {
+      const variante = tables.product_variants.find((v) => v.id === ligne.variante_id);
+      if (!variante) continue;
+      const reserve = tables.stocks_mouvements.some((m) => m.reference_type === "sous_commande" &&
+        m.reference_id === sc.id && m.type_mouvement === "reservation" && m.variante_id === variante.id);
+      if (!reserve) continue;
+      const avant = Number(variante.stock ?? 0);
+      variante.stock = avant + ligne.quantite;
+      variante.updated_at = maintenant;
+      tables.stocks_mouvements.push({
+        id: crypto.randomUUID(), variante_id: variante.id, type_mouvement: "liberation",
+        variation: ligne.quantite, stock_avant: avant, stock_apres: variante.stock,
+        motif: "Annulation commande", reference_type: "sous_commande", reference_id: sc.id,
+        created_at: maintenant,
+      });
+      liberations.push({ variante_id: variante.id, variante_sku: variante.sku, quantite: ligne.quantite, stock_avant: avant, stock_apres: variante.stock });
+      continue;
+    }
     const offre = tables.offres_boutique.find((o) => o.id === ligne.offre_id);
     if (!offre || offre.gestion_stock !== true) continue;
     const avant = Number(offre.stock_disponible ?? 0);

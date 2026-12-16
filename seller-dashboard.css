@@ -1,5 +1,5 @@
 /* SN Market — formulaire vendeur 3 étapes (catalogue à variantes). */
-body.sd-open { overflow: hidden; }
+body.sd-modal-open { overflow: hidden; }
 .sd-open { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 11px; border-radius: 12px; border: 1px solid var(--orange); background: linear-gradient(135deg, #FFF7ED, #FFFFFF); color: var(--orange-d); font-weight: 700; }
 .sd-open:hover { background: #FFF1DC; }
 .sd-manage { margin-bottom: 12px; }

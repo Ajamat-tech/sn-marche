@@ -1057,6 +1057,7 @@ function changerVue(v) {
 function openApp() {
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   { const n = store.get("nom", ""); $("userName").textContent = n ? " - " + n : ""; }
+  window.SNMSellerDashboard?.rafraichir?.();
   window.SNMAlerte?.configurer({ token, espace: "vendeur", onMessage: toast });
   const b = $("modeBanner");
   if (!API_ENABLED) {

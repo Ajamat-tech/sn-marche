@@ -70,6 +70,9 @@ body.snm-modal-open { overflow: hidden; }
 .bq-local-tete h2 { margin: 0; color: #4A1700; font-size: 1.25rem; }
 .bq-local-tete span { color: #7A5A44; font-size: .75rem; font-weight: 700; }
 .bq-local-sous { margin: 3px 0 12px; color: #7A5A44; font-size: .82rem; }
+.bq-local-collections { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.bq-local-chip { padding: 6px 11px; border: 1px solid #EAD9B8; border-radius: 100px; background: #fff; color: #4A1700; font-size: .74rem; font-weight: 800; cursor: pointer; }
+.bq-local-chip.selected { border-color: #FF7800; background: #FF7800; color: #fff; }
 .bq-local-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .bq-local-carte { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #EAD9B8; border-radius: 18px; background: #fff; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
 .bq-local-carte:hover, .bq-local-carte:focus-visible { transform: translateY(-3px); border-color: #FF7800; box-shadow: 0 12px 24px rgba(74, 23, 0, .14); }

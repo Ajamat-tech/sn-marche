@@ -14,7 +14,7 @@
   function etatVide() {
     return {
       mode: "create", id: null, etape: 1,
-      boutique_id: "ma-boutique", name: "", brand: "", category: "alimentation", rayon: "", description: "", tags: "",
+      boutique_id: "ma-boutique", name: "", brand: "", category: "alimentation", rayon: "", shop_collection: "", description: "", tags: "",
       image_url: "", image_chargement: false,
       made_in_senegal: false, terroir: false, featured: false,
       has_variants: true,
@@ -39,6 +39,101 @@
     t.classList.remove("hidden");
     clearTimeout(ui.toastMinuteur);
     ui.toastMinuteur = setTimeout(function () { t.classList.add("hidden"); }, 2600);
+  }
+
+  function apiUrl() { return (window.APP_CONFIG && window.APP_CONFIG.API_URL) || ""; }
+  function jetonVendeur() {
+    try { return sessionStorage.getItem("token") || ""; } catch (e) { return ""; }
+  }
+  function boutiqueSession() {
+    try { return sessionStorage.getItem("boutiqueId") || ""; } catch (e) { return ""; }
+  }
+  function roleVendeur() {
+    try { return sessionStorage.getItem("role") || ""; } catch (e) { return ""; }
+  }
+  function estAdmin() { return roleVendeur() === "admin"; }
+  function modeServeur() { return Boolean(apiUrl() && jetonVendeur()); }
+
+  function boutiquesVisibles() {
+    var toutes = S.boutiques();
+    if (!modeServeur() || estAdmin()) return toutes;
+    var propre = boutiqueSession();
+    if (!propre) return toutes;
+    var filtrees = toutes.filter(function (b) { return b.id === propre; });
+    return filtrees.length ? filtrees : toutes;
+  }
+
+  function produitsVisibles() {
+    var produits = S.produits();
+    if (!modeServeur() || estAdmin()) return produits;
+    var propre = boutiqueSession();
+    return propre ? produits.filter(function (p) { return p.boutique_id === propre; }) : produits;
+  }
+
+  function produitModifiable(p) {
+    if (!p) return false;
+    if (!modeServeur()) return true;
+    if (!estAdmin() && boutiqueSession() && p.boutique_id !== boutiqueSession()) return false;
+    return /^[a-z0-9-]{2,120}$/.test(String(p.id || ""));
+  }
+
+  async function televerserImage(dataUrl, boutiqueId) {
+    if (!dataUrl || dataUrl.indexOf("data:image/") !== 0) return dataUrl;
+    var base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    var corps = { data: base64 };
+    if (estAdmin() && boutiqueId) corps.boutique_id = boutiqueId;
+    var reponse = await fetch(apiUrl() + "/vendeur-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + jetonVendeur() },
+      body: JSON.stringify(corps)
+    });
+    var data = await reponse.json().catch(function () { return {}; });
+    if (reponse.status === 401 || reponse.status === 403) throw new Error("Session expirée. Reconnectez-vous puis réessayez.");
+    if (!reponse.ok || !data.url) throw new Error(data.error || "Envoi de la photo impossible.");
+    return data.url;
+  }
+
+  async function enregistrerServeur(donnees) {
+    var payload = JSON.parse(JSON.stringify(donnees));
+    if (!estAdmin()) delete payload.boutique_id;
+    if (payload.image_url) payload.image_url = await televerserImage(payload.image_url, payload.boutique_id);
+    if (Array.isArray(payload.option_axes)) {
+      for (var i = 0; i < payload.option_axes.length; i++) {
+        var valeurs = payload.option_axes[i].valeurs || [];
+        for (var j = 0; j < valeurs.length; j++) {
+          if (valeurs[j] && valeurs[j].image_url) valeurs[j].image_url = await televerserImage(valeurs[j].image_url, payload.boutique_id);
+        }
+      }
+    }
+    if (Array.isArray(payload.variants)) {
+      for (var k = 0; k < payload.variants.length; k++) {
+        if (payload.variants[k] && payload.variants[k].image_url) {
+          payload.variants[k].image_url = await televerserImage(payload.variants[k].image_url, payload.boutique_id);
+        }
+      }
+    }
+    var reponse = await fetch(apiUrl() + "/vendeur-produit-variantes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + jetonVendeur() },
+      body: JSON.stringify(payload)
+    });
+    var data = await reponse.json().catch(function () { return {}; });
+    if (reponse.status === 401 || reponse.status === 403) throw new Error("Session expirée. Reconnectez-vous puis réessayez.");
+    if (!reponse.ok || !data.produit) throw new Error(data.error || "Enregistrement du produit impossible.");
+    return data.produit;
+  }
+
+  async function supprimerServeur(id, boutiqueId) {
+    var corps = { action: "supprimer", id: id };
+    if (estAdmin() && boutiqueId) corps.boutique_id = boutiqueId;
+    var reponse = await fetch(apiUrl() + "/vendeur-produit-variantes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + jetonVendeur() },
+      body: JSON.stringify(corps)
+    });
+    var data = await reponse.json().catch(function () { return {}; });
+    if (reponse.status === 401 || reponse.status === 403) throw new Error("Session expirée. Reconnectez-vous puis réessayez.");
+    if (!reponse.ok) throw new Error(data.error || "Suppression impossible.");
   }
 
   function cleOptions(options) {
@@ -142,6 +237,9 @@
                 <input id="sdRayon" type="text" maxlength="60" list="sdRayonList" placeholder="ex : Parfums" autocomplete="off">
                 <datalist id="sdRayonList"></datalist>
               </label>
+              <label class="sd-field">Collection / univers <small>(optionnel)</small>
+                <input id="sdCollection" type="text" maxlength="60" placeholder="ex : Nouveautés, Terroir" autocomplete="off">
+              </label>
               <label class="sd-field">Mots-clés <small>(séparés par des virgules)</small>
                 <input id="sdTags" type="text" maxlength="160" placeholder="ex : parfum, vanille, femme" autocomplete="off">
               </label>
@@ -232,6 +330,7 @@
       marque: document.getElementById("sdMarque"),
       rayon: document.getElementById("sdRayon"),
       rayonList: document.getElementById("sdRayonList"),
+      collection: document.getElementById("sdCollection"),
       tags: document.getElementById("sdTags"),
       description: document.getElementById("sdDescription"),
       photoBox: document.getElementById("sdPhotoBox"),
@@ -279,12 +378,16 @@
   }
 
   function remplirEtape1() {
-    refs.boutique.innerHTML = S.boutiques().map(function (b) {
+    var boutiques = boutiquesVisibles();
+    refs.boutique.innerHTML = boutiques.map(function (b) {
       return '<option value="' + esc(b.id) + '">' + esc(b.nom) + "</option>";
     }).join("");
     refs.categorie.innerHTML = S.CATEGORIES.map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(c.libelle) + "</option>";
     }).join("");
+    if (!boutiques.some(function (b) { return b.id === etat.boutique_id; })) {
+      etat.boutique_id = boutiques.length ? boutiques[0].id : "ma-boutique";
+    }
     refs.boutique.value = etat.boutique_id;
     if (!refs.boutique.value) refs.boutique.value = "ma-boutique";
     refs.categorie.value = etat.category;
@@ -292,6 +395,7 @@
     refs.name.value = etat.name || "";
     refs.marque.value = etat.brand || "";
     refs.rayon.value = etat.rayon || "";
+    if (refs.collection) refs.collection.value = etat.shop_collection || "";
     refs.tags.value = etat.tags || "";
     refs.description.value = etat.description || "";
     refs.madeIn.checked = etat.made_in_senegal === true;
@@ -308,6 +412,7 @@
     etat.category = refs.categorie.value || "alimentation";
     etat.brand = refs.marque.value.trim();
     etat.rayon = refs.rayon.value.trim();
+    if (refs.collection) etat.shop_collection = refs.collection.value.trim();
     etat.tags = refs.tags.value.trim();
     etat.description = refs.description.value.trim();
     etat.made_in_senegal = refs.madeIn.checked;
@@ -617,6 +722,7 @@
       brand: etat.brand,
       description: etat.description,
       rayon: etat.rayon,
+      shop_collection: etat.shop_collection || "",
       boutique_id: etat.boutique_id,
       image_url: etat.image_url,
       made_in_senegal: etat.made_in_senegal === true,
@@ -694,16 +800,21 @@
     renderEtape();
   }
 
-  function soumettre(e) {
+  async function soumettre(e) {
     if (e) e.preventDefault();
+    if (refs.save && refs.save.disabled) return;
     if (!validerEtape1()) { etat.etape = 1; renderEtape(true); return; }
     if (!validerEtape2()) { etat.etape = 2; renderEtape(true); return; }
     if (!validerEtape3()) return;
     var donnees = construireProduit();
+    var etaitCreation = etat.mode === "create";
+    var libelleInitial = refs.save ? refs.save.innerHTML : "";
+    if (refs.save) { refs.save.disabled = true; refs.save.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Enregistrement…'; }
     try {
-      var enregistre = S.enregistrerProduit(donnees);
+      var produitFinal = donnees;
+      if (modeServeur()) produitFinal = await enregistrerServeur(donnees);
+      var enregistre = S.enregistrerProduit(produitFinal);
       etat.id = enregistre.id;
-      var etaitCreation = etat.mode === "create";
       ui.filtreListe = enregistre.boutique_id;
       ui.detailsOuvert = true;
       fermerModal();
@@ -714,12 +825,14 @@
       } catch (err) { /* ignoré */ }
     } catch (err) {
       definirErreur(err && err.message ? err.message : "Impossible d'enregistrer le produit.");
+    } finally {
+      if (refs.save) { refs.save.disabled = false; refs.save.innerHTML = libelleInitial || "Enregistrer le produit"; }
     }
   }
 
   function ouvrirModal() {
     dernierFocus = document.activeElement;
-    document.body.classList.add("sd-open");
+    document.body.classList.add("sd-modal-open");
     refs.modal.hidden = false;
     refs.close.focus();
   }
@@ -727,14 +840,21 @@
   function fermerModal() {
     if (!refs.modal || refs.modal.hidden) return;
     refs.modal.hidden = true;
-    document.body.classList.remove("sd-open");
+    document.body.classList.remove("sd-modal-open");
     etat.image_chargement = false;
     if (dernierFocus && typeof dernierFocus.focus === "function") { try { dernierFocus.focus(); } catch (e) { /* ignoré */ } }
   }
 
   function ouvrirCreation() {
-    var boutique = (ui.filtreListe && ui.filtreListe !== "all") ? ui.filtreListe : "ma-boutique";
-    if (!S.boutiqueParId(boutique)) boutique = "ma-boutique";
+    var candidates = boutiquesVisibles();
+    var boutique = "";
+    if (modeServeur() && !estAdmin() && boutiqueSession() && S.boutiqueParId(boutiqueSession())) {
+      boutique = boutiqueSession();
+    } else if (ui.filtreListe && ui.filtreListe !== "all" && S.boutiqueParId(ui.filtreListe)) {
+      boutique = ui.filtreListe;
+    }
+    if (!boutique && !modeServeur() && S.boutiqueParId("ma-boutique")) boutique = "ma-boutique";
+    if (!boutique) boutique = candidates.length ? candidates[0].id : "ma-boutique";
     etat = etatVide();
     etat.boutique_id = boutique;
     etat.category = (S.CATEGORIES[0] && S.CATEGORIES[0].id) || "alimentation";
@@ -747,6 +867,7 @@
   function ouvrirEdition(id) {
     var p = S.produit(id);
     if (!p) { notifier("Produit introuvable."); return; }
+    if (!produitModifiable(p)) { notifier("Cette offre historique se gère dans Catalogue et Stock."); return; }
     etat = etatVide();
     etat.mode = "edit";
     etat.id = p.id;
@@ -755,6 +876,7 @@
     etat.brand = p.brand || "";
     etat.category = p.category || "alimentation";
     etat.rayon = p.rayon || "";
+    etat.shop_collection = p.shop_collection || "";
     etat.description = p.description || "";
     etat.tags = (p.tags || []).join(", ");
     etat.image_url = p.image_url || "";
@@ -808,13 +930,16 @@
   // ===== Liste des produits du catalogue local =====
   function renderListe() {
     if (!refs.manage) return;
-    var produits = S.produits();
-    var boutiques = S.boutiques();
+    var produits = produitsVisibles();
+    var boutiques = boutiquesVisibles();
     var idsBoutiques = boutiques.map(function (b) { return b.id; });
     if (!ui.filtreListe) {
-      ui.filtreListe = produits.some(function (p) { return p.boutique_id === "ma-boutique"; }) ? "ma-boutique" : "all";
+      if (modeServeur() && !estAdmin() && boutiqueSession() && idsBoutiques.indexOf(boutiqueSession()) !== -1) ui.filtreListe = boutiqueSession();
+      else ui.filtreListe = produits.some(function (p) { return p.boutique_id === "ma-boutique"; }) ? "ma-boutique" : "all";
     }
-    if (ui.filtreListe !== "all" && idsBoutiques.indexOf(ui.filtreListe) === -1) ui.filtreListe = "all";
+    if (ui.filtreListe !== "all" && idsBoutiques.indexOf(ui.filtreListe) === -1) {
+      ui.filtreListe = idsBoutiques.length === 1 ? idsBoutiques[0] : "all";
+    }
     var filtres = produits.filter(function (p) { return ui.filtreListe === "all" || p.boutique_id === ui.filtreListe; });
 
     var options = '<option value="all"' + (ui.filtreListe === "all" ? " selected" : "") + ">Toutes les boutiques (" + produits.length + ")</option>" +
@@ -833,22 +958,25 @@
       var image = p.image_url
         ? '<img src="' + esc(p.image_url) + '" alt="" loading="lazy">'
         : '<i class="fa-solid fa-box" aria-hidden="true"></i>';
+      var actions = produitModifiable(p)
+        ? '<div class="sd-item-actions">' +
+            '<button type="button" data-sd-edit="' + esc(p.id) + '" aria-label="Modifier ' + esc(p.name) + '" title="Modifier"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>' +
+            '<button type="button" class="danger" data-sd-delete="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.name) + '" title="Supprimer"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>' +
+          "</div>"
+        : "";
       return '<div class="sd-item">' +
         '<div class="sd-item-img">' + image + "</div>" +
         '<div class="sd-item-info"><strong>' + esc(p.name) + "</strong>" +
           "<span>" + esc(S.libelleCategorie(p.category)) + (bq ? " · " + esc(bq.nom) : "") + "</span>" +
           "<small>" + esc(prix) + " · " + esc(meta) + "</small></div>" +
-        '<div class="sd-item-actions">' +
-          '<button type="button" data-sd-edit="' + esc(p.id) + '" aria-label="Modifier ' + esc(p.name) + '" title="Modifier"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>' +
-          '<button type="button" class="danger" data-sd-delete="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.name) + '" title="Supprimer"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>' +
-        "</div>" +
+        actions +
       "</div>";
     }).join("");
 
     refs.manage.innerHTML = '<details class="sd-manage-box"' + (ui.detailsOuvert ? " open" : "") + ">" +
-      '<summary><span><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Catalogue local SN Market</span><small>' + produits.length + " produit" + (produits.length > 1 ? "s" : "") + "</small></summary>" +
+      '<summary><span><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Catalogue SN Market</span><small>' + produits.length + " produit" + (produits.length > 1 ? "s" : "") + "</small></summary>" +
       '<div class="sd-manage-body">' +
-        '<p class="sd-hint">Ajoutez ou modifiez des produits à variantes sur cet appareil. Les produits créés apparaissent sur l\'accueil SN Market.</p>' +
+        '<p class="sd-hint">Ajoutez ou modifiez des produits à variantes. En mode connecté, ils sont enregistrés sur le serveur et apparaissent sur l\'accueil SN Market.</p>' +
         '<label class="sd-field">Afficher<select id="sdFilterList">' + options + "</select></label>" +
         '<div class="sd-items">' + (lignes || '<p class="sd-empty">Aucun produit pour ce filtre. Cliquez sur « Nouveau produit à variantes » pour en créer un.</p>') + "</div>" +
       "</div>" +
@@ -861,18 +989,20 @@
     });
   }
 
-  function supprimerProduit(id) {
+  async function supprimerProduit(id) {
     var p = S.produit(id);
     if (!p) return;
-    if (!window.confirm("Supprimer « " + p.name + " » du catalogue local ?")) return;
+    if (!produitModifiable(p)) { notifier("Cette offre historique se gère dans Catalogue et Stock."); return; }
+    if (!window.confirm("Supprimer « " + p.name + " » du catalogue ?")) return;
     try {
+      if (modeServeur()) await supprimerServeur(id, p.boutique_id);
       if (S.supprimerProduit(id)) {
         renderListe();
         notifier("Produit supprimé.");
         try { window.dispatchEvent(new CustomEvent("snm:catalogue-change", { detail: { supprime: id } })); } catch (e) { /* ignoré */ }
       }
     } catch (err) {
-      notifier("Suppression impossible.");
+      notifier(err && err.message ? err.message : "Suppression impossible.");
     }
   }
 
@@ -1095,17 +1225,32 @@
     });
   }
 
+  function synchroniserServeur() {
+    if (!modeServeur()) return Promise.resolve();
+    return fetch(apiUrl() + "/catalogue", { cache: "no-store" })
+      .then(function (reponse) { return reponse.ok ? reponse.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.produits)) return;
+        S.fusionnerServeur(data);
+        ui.filtreListe = "";
+        renderListe();
+      })
+      .catch(function () { /* catalogue local conservé */ });
+  }
+
   function init() {
     if (!injecterInterface()) return;
     collecterRefs();
     brancherEvenements();
     renderListe();
+    synchroniserServeur();
     window.SNMSellerDashboard = {
       ouvrirCreation: ouvrirCreation,
       ouvrirEdition: ouvrirEdition,
       fermer: fermerModal,
       etat: function () { return etat; },
-      rafraichirListe: renderListe
+      rafraichirListe: renderListe,
+      rafraichir: synchroniserServeur
     };
   }
 
