@@ -1894,7 +1894,8 @@ function ctnAjouterCategorie() {
   if (ctnCats.length >= 12) return toast("12 catégories maximum", true);
   const nom = prompt("Nom de la nouvelle catégorie (ex. Chaussures)", ""); if (!nom || !nom.trim()) return;
   const code = codeDepuis(nom); if (!code) return toast("Nom invalide", true);
-  if (ctnCats.some(k => k.code === code)) return toast("Cette catégorie existe déjà", true);
+  const normCat = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (ctnCats.some(k => k.code === code || normCat(k.libelle) === normCat(nom))) return toast("Cette catégorie existe déjà", true);
   ctnCats.push({ code, libelle: nom.trim().slice(0, 40), icone: "fa-tags", actif: true, image: "" }); renderCtnCats();
 }
 async function ctnEnvoyerPhotoCategorie(i, fichier) {

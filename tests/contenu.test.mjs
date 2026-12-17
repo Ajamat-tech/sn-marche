@@ -32,6 +32,21 @@ assert.equal(v("categories", [cat({ code: "mode" })]).valeur[0].image, "images/a
 assert.ok(!v("categories", [cat({ image: "javascript:alert(1)" })]).ok);
 assert.ok(!v("categories", [cat({ image: "data:image/png;base64,AAAA" })]).ok);
 
+// Ancienne liste (5 categories) : completee avec les 10 univers et photo conservee.
+const legacyCats = [
+  { code: "mode", libelle: "Mode", icone: "fa-shirt", actif: true },
+  { code: "tech", libelle: "Téléphones et tech", icone: "fa-mobile-screen-button", actif: true },
+  { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true },
+  { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true },
+  { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true },
+  { code: "maison-bureau", libelle: "Maison & Bureau", icone: "fa-couch", actif: true, image: catImg },
+];
+const fl = fusionner([{ cle: "categories", valeur: legacyCats }]);
+assert.equal(fl.categories.length, 10);
+assert.equal(fl.categories.filter(c => c.code === "maison").length, 1);
+assert.equal(fl.categories.find(c => c.code === "maison").image, catImg);
+assert.equal(fl.categories.find(c => c.code === "mode").libelle, "Mode & Accessoires");
+
 // Contact
 assert.equal(v("contact", { whatsapp_partenaires: "+221 76 206 36 29", telephone: "", email: "" }).valeur.whatsapp_partenaires, "221762063629");
 assert.ok(!v("contact", { whatsapp_partenaires: "abc", telephone: "", email: "" }).ok);
@@ -56,7 +71,7 @@ assert.ok(!v("visuels", vis({ bannieres: Array.from({ length: 9 }, (_, i) => ({ 
 const f = fusionner([{ cle: "legal", valeur: { forme_juridique: "SARL", ninea: "123", rccm: "" } }, { cle: "contact", valeur: { whatsapp_partenaires: "x" } }, { cle: "inconnue", valeur: 1 }]);
 assert.equal(f.legal.forme_juridique, "SARL");
 assert.equal(f.contact.whatsapp_partenaires, "221762063629");
-assert.equal(f.categories.length, 5);
+assert.equal(f.categories.length, 10);
 assert.deepEqual(f.visuels.bannieres, []);
 assert.ok(!v("legal", { forme_juridique: "<script>", ninea: "", rccm: "" }).ok);
 console.log("contenu.test.mjs OK");
