@@ -20,6 +20,7 @@
   }
   function norm(texte) { return S.normaliserTexte(texte); }
   function fcfa(valeur) { return S.formatFcfa(valeur); }
+  function categoriesVisibles() { return S.CATEGORIES.filter(function (c) { return !c.masquee; }); }
 
   function texteProduit(p) {
     var bq = S.boutiqueParId(p.boutique_id);
@@ -49,7 +50,7 @@
     var comptes = {};
     S.produits().forEach(function (p) { comptes[p.category] = (comptes[p.category] || 0) + 1; });
     refs.cats.textContent = "";
-    S.CATEGORIES.forEach(function (cat) {
+    categoriesVisibles().forEach(function (cat) {
       var bouton = document.createElement("button");
       bouton.type = "button";
       bouton.className = "home-cat" + (etat.categorie === cat.id ? " selected" : "");
@@ -271,6 +272,7 @@
   }
 
   function rafraichirTout() {
+    if (etat.categorie && !categoriesVisibles().some(function (c) { return c.id === etat.categorie; })) etat.categorie = "";
     renderCategories();
     renderFiltres();
     renderProduits();

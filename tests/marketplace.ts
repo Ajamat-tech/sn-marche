@@ -226,6 +226,11 @@ r = await call("contenu-site");
 ck("contenu-site : lecture publique sans jeton", r.s === 200 && r.b.categories?.some((c: any) => c.code === "chaussures"));
 ck("contenu-site : photo de categorie exposee", r.s === 200 && r.b.categories?.find((c: any) => c.code === "chaussures")?.image === "https://x.supabase.co/storage/v1/object/public/boutiques-medias/_plateforme/categorie-test.webp");
 ck("contenu-site : photo par defaut des categories d'origine", r.s === 200 && r.b.categories?.find((c: any) => c.code === "mode")?.image === "images/accueil/cat-mode.webp");
+const codesCats = r.b.categories?.map((c: any) => c.code) || [];
+ck("contenu-site : 10 univers harmonises avec l'accueil", r.s === 200 && codesCats.length === 11 && codesCats.slice(0, 10).join(",") === "mode,tech,beaute,electromenager,alimentation,maison,bebe,sante,sports,bricolage" && r.b.categories?.find((c: any) => c.code === "mode")?.libelle === "Mode & Accessoires");
+r = await call("admin-contenu", "GET", undefined, a.b.token);
+const codesAdmin = r.b.contenu?.categories?.map((c: any) => c.code) || [];
+ck("admin-contenu : 10 univers harmonises pour l'editeur", r.s === 200 && codesAdmin.slice(0, 10).join(",") === "mode,tech,beaute,electromenager,alimentation,maison,bebe,sante,sports,bricolage" && r.b.contenu?.categories?.find((c: any) => c.code === "mode")?.libelle === "Mode & Accessoires");
 r = await call("admin-contenu", "POST", { section: "annonce", valeur: { actif: false, texte: "Test", lien: "", libelle_lien: "" } }, V);
 ck("admin-contenu : staff refusé", r.s === 401);
 

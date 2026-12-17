@@ -30,11 +30,16 @@ export const DEFAUTS = {
     vendre_texte: "Rejoignez SN Market : vous gérez votre catalogue, vos prix et vos commandes, et vous encaissez directement vos paiements.",
   },
   categories: [
-    { code: "mode", libelle: "Mode", icone: "fa-shirt", actif: true, image: "images/accueil/cat-mode.webp" },
-    { code: "tech", libelle: "Téléphones et tech", icone: "fa-mobile-screen-button", actif: true, image: "images/accueil/cat-tech.webp" },
+    { code: "mode", libelle: "Mode & Accessoires", icone: "fa-shirt", actif: true, image: "images/accueil/cat-mode.webp" },
+    { code: "tech", libelle: "Téléphones & Tech", icone: "fa-mobile-screen-button", actif: true, image: "images/accueil/cat-tech.webp" },
+    { code: "beaute", libelle: "Beauté & Parfums", icone: "fa-spray-can-sparkles", actif: true, image: "images/accueil/cat-beaute.webp" },
     { code: "electromenager", libelle: "Électroménager", icone: "fa-blender", actif: true, image: "images/accueil/cat-electromenager.webp" },
-    { code: "beaute", libelle: "Beauté", icone: "fa-spray-can-sparkles", actif: true, image: "images/accueil/cat-beaute.webp" },
-    { code: "alimentation", libelle: "Alimentation", icone: "fa-basket-shopping", actif: true, image: "images/accueil/cat-alimentation.webp" },
+    { code: "alimentation", libelle: "Alimentation & Épicerie", icone: "fa-basket-shopping", actif: true, image: "images/accueil/cat-alimentation.webp" },
+    { code: "maison", libelle: "Maison & Bureau", icone: "fa-couch", actif: true, image: "" },
+    { code: "bebe", libelle: "Bébé/Enfants & Jouets", icone: "fa-baby", actif: true, image: "" },
+    { code: "sante", libelle: "Santé & Bien-être", icone: "fa-heart-pulse", actif: true, image: "" },
+    { code: "sports", libelle: "Sports & Loisirs", icone: "fa-futbol", actif: true, image: "" },
+    { code: "bricolage", libelle: "Bricolage / Auto & Énergie", icone: "fa-screwdriver-wrench", actif: true, image: "" },
   ] as Categorie[],
   contact: { whatsapp_partenaires: "221762063629", telephone: "", email: "" },
   legal: { editeur: "", forme_juridique: "", ninea: "", rccm: "" },
@@ -190,6 +195,43 @@ export function validerSection(cle: string, v: unknown): Res {
   }
 }
 
+const ANCIENS_LIBELLES: Record<string, string> = {
+  mode: "Mode",
+  tech: "Téléphones et tech",
+  beaute: "Beauté",
+  alimentation: "Alimentation",
+};
+
+function normCat(v: string): string {
+  return String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Complete une ancienne liste de categories avec les 10 univers de l'accueil. */
+function harmoniserCategories(liste: Categorie[]): Categorie[] {
+  const canoniques = DEFAUTS.categories;
+  const parCode = new Map(liste.map((c) => [c.code, c]));
+  if (canoniques.every((c) => parCode.has(c.code))) return liste;
+
+  const utilises = new Set<string>();
+  function trouver(c: Categorie): Categorie | undefined {
+    const direct = parCode.get(c.code);
+    if (direct) { utilises.add(c.code); return direct; }
+    const libelle = normCat(c.libelle);
+    const alias = liste.find((x) => !utilises.has(x.code) && normCat(x.libelle) === libelle);
+    if (alias) { utilises.add(alias.code); return alias; }
+    return undefined;
+  }
+
+  const out: Categorie[] = canoniques.map((c) => {
+    const ancien = trouver(c);
+    if (!ancien) return { ...c };
+    const libelle = ANCIENS_LIBELLES[c.code] === ancien.libelle ? c.libelle : ancien.libelle;
+    return { ...ancien, code: c.code, libelle };
+  });
+  liste.forEach((c) => { if (!utilises.has(c.code)) out.push({ ...c }); });
+  return out;
+}
+
 /** Fusionne les lignes de la base avec les valeurs par defaut ; une ligne invalide est ignoree. */
 export function fusionner(lignes: { cle: string; valeur: unknown }[]) {
   // deno-lint-ignore no-explicit-any
@@ -197,7 +239,7 @@ export function fusionner(lignes: { cle: string; valeur: unknown }[]) {
   for (const l of lignes ?? []) {
     if (!(SECTIONS as readonly string[]).includes(l.cle)) continue;
     const r = validerSection(l.cle, l.valeur);
-    if (r.ok) out[l.cle] = r.valeur;
+    if (r.ok) out[l.cle] = l.cle === "categories" ? harmoniserCategories(r.valeur as Categorie[]) : r.valeur;
   }
   return out as typeof DEFAUTS;
 }

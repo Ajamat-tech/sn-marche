@@ -478,14 +478,43 @@
           inclinaison();
         }
         if (window.SNM_HOME_V2 && window.SNMCatalogue && Array.isArray(window.SNMCatalogue.CATEGORIES)) {
-          var maj = false;
+          var base = window.SNMCatalogue.CATEGORIES.map(function (h) { return Object.assign({}, h); });
+          var parId = {};
+          base.forEach(function (h) { parId[h.id] = h; });
+          var utilises = {}, actives = [], masquees = [];
+          var normCat = function (v) { return String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); };
           c.categories.forEach(function (k) {
+            var h = parId[k.code] || null, id = k.code;
+            if (!h) {
+              var libelle = normCat(k.libelle);
+              for (var i = 0; i < base.length; i++) {
+                if (!utilises[base[i].id] && normCat(base[i].libelle) === libelle) { h = base[i]; id = h.id; break; }
+              }
+            }
             var src = k.image === undefined ? (IMAGES_CATEGORIES[k.code] || "") : k.image;
-            window.SNMCatalogue.CATEGORIES.forEach(function (h) {
-              if (h.id === k.code && h.image !== src) { h.image = src; maj = true; }
-            });
+            var item = {
+              id: id,
+              libelle: k.libelle,
+              court: (h && h.court) || k.libelle,
+              icone: k.icone || (h && h.icone) || "fa-tag",
+              image: src,
+              description: (h && h.description) || ("Découvrez les produits de la catégorie " + k.libelle),
+              sousCategories: (h && h.sousCategories) || []
+            };
+            utilises[id] = true;
+            if (k.actif) actives.push(item);
+            else masquees.push(Object.assign({}, item, { masquee: true }));
           });
-          if (maj && window.SNMHome && typeof window.SNMHome.rafraichir === "function") window.SNMHome.rafraichir();
+          base.forEach(function (h) {
+            if (!utilises[h.id]) masquees.push(Object.assign({}, h, { masquee: true }));
+          });
+          if (actives.length) {
+            var finales = actives.concat(masquees);
+            if (JSON.stringify(window.SNMCatalogue.CATEGORIES) !== JSON.stringify(finales)) {
+              window.SNMCatalogue.CATEGORIES.splice.apply(window.SNMCatalogue.CATEGORIES, [0, window.SNMCatalogue.CATEGORIES.length].concat(finales));
+              if (window.SNMHome && typeof window.SNMHome.rafraichir === "function") window.SNMHome.rafraichir();
+            }
+          }
         }
         if (liste.length) afficher();
       }
