@@ -963,6 +963,52 @@ form textarea:focus {
   outline-offset: 1px;
 }
 
+.account-rate-comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.account-rate-label {
+  font-size: 0.76em;
+  color: #7A5A44;
+  font-weight: 600;
+}
+
+.account-rate-count {
+  font-size: 0.7em;
+  color: #9a7a62;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-rate-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid #EAD9B8;
+  border-radius: 8px;
+  background: #FFF7E8;
+  color: #4A1700;
+  font: inherit;
+  font-size: 0.82em;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.account-rate-text::placeholder {
+  color: #a38b74;
+}
+
+.account-rate-text:focus-visible {
+  outline: 2px solid #FF7800;
+  outline-offset: 1px;
+}
+
 .account-rate-actions {
   display: flex;
   align-items: center;

@@ -239,7 +239,7 @@ create table public."evaluations" (
     "note" smallint not null,
     "commentaire" text,
     "visibilite" text default 'public'::text not null,
-    "statut" text default 'publie'::text not null,
+    "statut" text default 'en_attente'::text not null,
     "motif_masquage" text,
     "masque_par_compte_id" uuid,
     "created_at" timestamp with time zone default now() not null
@@ -743,7 +743,7 @@ alter table public."evaluations" add constraint "evaluations_cible_type_check" C
 alter table public."evaluations" add constraint "evaluations_commentaire_check" CHECK (commentaire IS NULL OR char_length(commentaire) <= 500);
 alter table public."evaluations" add constraint "evaluations_note_check" CHECK (note >= 1 AND note <= 5);
 alter table public."evaluations" add constraint "evaluations_paires_ck" CHECK (auteur_type = 'client'::text AND (cible_type = ANY (ARRAY['boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text])) OR (auteur_type = ANY (ARRAY['boutique'::text, 'livreur_plateforme'::text, 'livreur_boutique'::text])) AND cible_type = 'client'::text);
-alter table public."evaluations" add constraint "evaluations_statut_check" CHECK (statut = ANY (ARRAY['publie'::text, 'masque'::text]));
+alter table public."evaluations" add constraint "evaluations_statut_check" CHECK (statut = ANY (ARRAY['en_attente'::text, 'publie'::text, 'refuse'::text, 'masque'::text]));
 alter table public."evaluations" add constraint "evaluations_visibilite_check" CHECK (visibilite = ANY (ARRAY['public'::text, 'prive'::text]));
 alter table public."evaluations" add constraint "evaluations_visibilite_ck" CHECK (cible_type <> 'client'::text OR visibilite = 'prive'::text);
 alter table public."journal" add constraint "journal_pkey" PRIMARY KEY (id);

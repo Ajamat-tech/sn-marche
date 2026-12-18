@@ -324,3 +324,64 @@ body.cart-open .cart-toggle {
 .fiche-tailles .ft:disabled { opacity: .35; cursor: not-allowed; }
 .fiche-couleurs .fc:focus-visible, .fiche-tailles .ft:focus-visible { outline: 3px solid #FF7800; outline-offset: 2px; }
 .fiche-choix + .fiche-stock, .fiche-choix ~ .fiche-stock { margin-top: 12px; }
+
+/* Avis publics des clients sous la vitrine de la boutique. */
+.avis-boutique {
+  max-width: 960px;
+  margin: 14px auto 4px;
+  padding: 0 16px;
+}
+.avis-boutique[hidden] { display: none; }
+.avis-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.avis-entete h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #4A1700;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.avis-entete h2 i { color: #FF7800; font-size: 0.9em; }
+.avis-compte { color: #7A5A44; font-size: 0.78rem; }
+.avis-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.avis-item {
+  background: #fff;
+  border: 1px solid #F0E6D8;
+  border-radius: 12px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+.avis-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.avis-etoiles { display: inline-flex; gap: 2px; font-size: 0.8rem; color: #d8c7ae; }
+.avis-etoiles .on { color: #F5A623; }
+.avis-date { color: #9a7a62; font-size: 0.7rem; white-space: nowrap; }
+.avis-texte {
+  margin: 6px 0 0;
+  color: #4A1700;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 720px) {
+  .avis-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}

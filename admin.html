@@ -256,6 +256,7 @@
       <nav class="tabs" id="tabs">
         <button type="button" class="sel" data-t="dash"><i class="fa-solid fa-chart-line"></i> Tableau de bord<span class="badge-n" id="badgeAlertes"></span></button>
         <button type="button" data-t="cmd"><i class="fa-solid fa-receipt"></i> Commandes<span class="badge-n" id="badgeCmd"></span></button>
+        <button type="button" data-t="avs"><i class="fa-solid fa-comment-dots"></i> Avis<span class="badge-n" id="badgeAvis"></span></button>
         <button type="button" data-t="cat"><i class="fa-solid fa-basket-shopping"></i> Catalogue</button>
         <button type="button" data-t="btq"><i class="fa-solid fa-store"></i> Boutiques</button>
         <button type="button" data-t="liv"><i class="fa-solid fa-motorcycle"></i> Livreurs<span class="badge-n" id="badgeLiv"></span></button>
@@ -302,6 +303,19 @@
         </div>
         <div class="chips" id="cmdFilters" style="margin-bottom:12px"></div>
         <div id="cmdList"></div>
+      </section>
+
+      <!-- Avis clients -->
+      <section id="t-avs" class="hidden">
+        <div class="card">
+          <div class="row between" style="align-items:center;margin-bottom:10px">
+            <h3 style="margin:0"><i class="fa-solid fa-comment-dots"></i> Avis clients</h3>
+            <button class="btn" id="avsRefresh" type="button" aria-label="Actualiser les avis"><i class="fa-solid fa-rotate"></i></button>
+          </div>
+          <div class="chips" id="avsFilters"></div>
+          <p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">Seuls les avis avec commentaire sont publiés sur la vitrine. Les avis sans commentaire restent comptés dans la moyenne.</p>
+        </div>
+        <div id="avsListe">Chargement...</div>
       </section>
 
       <!-- Catalogue -->
@@ -849,9 +863,9 @@ function ouvrir() {
 async function chargerTout() {
   if (!API_ENABLED) return;
   await chargerMoi();
-  await Promise.all([peut("commandes.voir") && chargerCommandes(), peut("catalogue.voir") && chargerCatalogue(), peut("parametres.voir") && chargerParametres(), peut("tableau.voir") && chargerAlertes(), peut("boutiques.voir") && chargerBoutiques(true), peut("finance.voir") && chargerCommissions(), peut("livreurs.voir") && chargerLivreurs(true), peut("livreurs.voir") && chargerCourses(true)]);
+  await Promise.all([peut("commandes.voir") && chargerCommandes(), peut("catalogue.voir") && chargerCatalogue(), peut("parametres.voir") && chargerParametres(), peut("tableau.voir") && chargerAlertes(), peut("boutiques.voir") && chargerBoutiques(true), peut("finance.voir") && chargerCommissions(), peut("livreurs.voir") && chargerLivreurs(true), peut("livreurs.voir") && chargerCourses(true), peut("avis.modérer") && chargerAvis(true)]);
   clearInterval(pollTimer);
-  pollTimer = setInterval(() => { if (peut("commandes.voir")) chargerCommandes(true); if (peut("parametres.voir")) chargerParametres(true); if (peut("tableau.voir")) chargerAlertes(); if (peut("livreurs.voir")) chargerCourses(true); }, 30000);
+  pollTimer = setInterval(() => { if (peut("commandes.voir")) chargerCommandes(true); if (peut("parametres.voir")) chargerParametres(true); if (peut("tableau.voir")) chargerAlertes(); if (peut("livreurs.voir")) chargerCourses(true); if (peut("avis.modérer")) chargerAvis(true); }, 30000);
 }
 
 /* ===== TABLEAU DE BORD ===== */
@@ -1530,6 +1544,75 @@ async function chargerJournal() {
       <b>${esc(ACTIONS[j.action] || j.action)}</b> <span style="color:var(--muted)">${esc(resumeJournal(j))}</span><br>
       <span style="font-size:.78rem;color:var(--muted)">${new Date(j.created_at).toLocaleString("fr-FR")} · ${esc(j.acteur_nom)}</span></div>`).join("") : '<p style="color:var(--muted)">Aucune entrée.</p>';
   } catch (e) { if (e.message !== "session") $("journal").textContent = "Chargement impossible"; }
+}
+
+/* ===== AVIS CLIENTS ===== */
+let avisData = { avis: [], stats: {} }, avisFiltre = "en_attente";
+const AVIS_STATUT = { en_attente: ["att", "En attente"], publie: ["ok", "Publié"], refuse: ["ko", "Refusé"], masque: ["", "Masqué"] };
+const AVIS_FILTRES = [["en_attente", "En attente"], ["publie", "Publiés"], ["refuse", "Refusés"], ["masque", "Masqués"], ["tous", "Tous"]];
+async function chargerAvis(silencieux) {
+  try {
+    avisData = await api("admin-avis");
+    renderAvis();
+  } catch (e) {
+    if (!silencieux && e.message !== "session") toast(e.message || "Avis : chargement impossible", true);
+  }
+}
+function renderAvis() {
+  const stats = avisData.stats || {};
+  const filtre = AVIS_FILTRES.find(f => f[0] === avisFiltre) ? avisFiltre : "tous";
+  $("avsFilters").innerHTML = AVIS_FILTRES.map(([code, libelle]) => {
+    const n = code === "tous" ? avisData.avis.length : Number(stats[code] || 0);
+    return `<button type="button" data-af="${code}" class="${filtre === code ? "sel" : ""}">${libelle} ${n}</button>`;
+  }).join("");
+  const enAttente = Number(stats.en_attente || 0);
+  $("badgeAvis").textContent = enAttente || "";
+  $("badgeAvis").classList.toggle("hidden", !enAttente);
+  const liste = avisData.avis.filter(a => filtre === "tous" || a.statut === filtre);
+  if (!liste.length) {
+    $("avsListe").innerHTML = '<div class="card empty">Aucun avis dans ce filtre.</div>';
+    return;
+  }
+  $("avsListe").innerHTML = liste.map(a => {
+    const [cl, libelle] = AVIS_STATUT[a.statut] || ["", a.statut];
+    const note = Math.max(1, Math.min(5, Number(a.note) || 1));
+    const etoiles = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(note) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(5 - note);
+    const date = a.date ? new Date(a.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+    const motif = a.motif ? `<p style="font-size:.82rem;color:var(--muted);margin:6px 0 0">Motif : ${esc(a.motif)}</p>` : "";
+    let actions = `<button class="btn primary" type="button" data-avs="approuver" data-id="${esc(a.id)}"><i class="fa-solid fa-check"></i> ${a.statut === "en_attente" ? "Approuver" : "Rétablir"}</button>`;
+    if (a.statut === "en_attente") actions += ` <button class="btn" type="button" data-avs="refuser" data-id="${esc(a.id)}"><i class="fa-solid fa-xmark"></i> Refuser</button>`;
+    if (a.statut === "publie") actions = `<button class="btn" type="button" data-avs="masquer" data-id="${esc(a.id)}"><i class="fa-solid fa-eye-slash"></i> Masquer</button>`;
+    return `<div class="card">
+      <div class="row between" style="align-items:center;gap:8px"><b>${esc(a.boutique || "Boutique")}</b><span class="st ${cl}">${libelle}</span></div>
+      <p style="font-size:.82rem;color:var(--muted);margin:5px 0 0">Commande ${esc(a.reference || "—")}${date ? " · " + esc(date) : ""}</p>
+      <p class="row" style="margin:7px 0 0;gap:8px;align-items:center"><span aria-label="Note ${note} sur 5">${etoiles}</span><b>${note}/5</b></p>
+      <p style="margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere">${a.commentaire ? esc(a.commentaire) : '<span style="color:var(--muted)">Aucun commentaire</span>'}</p>
+      ${motif}
+      <p class="row" style="margin:10px 0 0;gap:6px">${actions}</p>
+    </div>`;
+  }).join("");
+}
+async function actionAvis(id, action) {
+  if (!id || !["approuver", "refuser", "masquer"].includes(action)) return;
+  let motif;
+  if (action !== "approuver") {
+    motif = prompt(action === "refuser" ? "Motif du refus (facultatif)" : "Motif du masquage (facultatif)", "");
+    if (motif === null) return;
+    motif = motif.trim();
+    if (motif.length > 300) return toast("Le motif ne doit pas dépasser 300 caractères", true);
+  }
+  try {
+    const corps = { id, action };
+    if (motif !== undefined && motif !== "") corps.motif = motif;
+    await api("admin-avis", "POST", corps);
+    toast(action === "approuver" ? "Avis publié" : action === "refuser" ? "Avis refusé" : "Avis masqué");
+    await chargerAvis(true);
+  } catch (e) {
+    if (e.message !== "session") {
+      toast(e.message || "Action impossible", true);
+      if (e.status === 409) await chargerAvis(true);
+    }
+  }
 }
 
 /* ===== COMMISSIONS ===== */
@@ -2212,7 +2295,7 @@ async function crsAction(action, id, missionId) {
 /* ===== ROLES, EQUIPE ET DEMANDES D'ACCES ===== */
 let moi = null, membres = [];
 const peut = p => !moi || moi.permissions.includes(p);
-const ONGLET_PERM = { dash: "tableau.voir", cmd: "commandes.voir", cat: "catalogue.voir", liv: "livreurs.voir", crs: "livreurs.voir", btq: "boutiques.voir", com: "finance.voir", eq: "comptes.vendeurs", team: "equipe.gerer", ctn: "contenu.voir", set: "parametres.voir" };
+const ONGLET_PERM = { dash: "tableau.voir", cmd: "commandes.voir", avs: "avis.modérer", cat: "catalogue.voir", liv: "livreurs.voir", crs: "livreurs.voir", btq: "boutiques.voir", com: "finance.voir", eq: "comptes.vendeurs", team: "equipe.gerer", ctn: "contenu.voir", set: "parametres.voir" };
 async function chargerMoi() {
   try { moi = await api("admin-equipe?moi=1"); } catch (e) { if (e.message === "session") throw e; moi = null; }
   appliquerPermissions();
@@ -2352,8 +2435,9 @@ function onglet(t) {
   if (t === "acc" && API_ENABLED) chargerAcces();
   if (t === "btq" && API_ENABLED) chargerBoutiques();
   if (t === "com" && API_ENABLED) chargerCommissions();
+  if (t === "avs" && API_ENABLED) chargerAvis();
   if (t === "ctn" && API_ENABLED) chargerContenu();
-  ["dash", "cmd", "cat", "btq", "liv", "crs", "com", "eq", "team", "acc", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
+  ["dash", "cmd", "avs", "cat", "btq", "liv", "crs", "com", "eq", "team", "acc", "ctn", "set"].forEach(x => $("t-" + x).classList.toggle("hidden", x !== t));
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
 }
 document.addEventListener("DOMContentLoaded", () => {
@@ -2496,6 +2580,15 @@ document.addEventListener("DOMContentLoaded", () => {
   $("shopToggle").addEventListener("click", basculerBoutique);
   $("cmdSearch").addEventListener("input", renderCmd);
   $("cmdRefresh").addEventListener("click", () => chargerCommandes());
+  $("avsRefresh").addEventListener("click", () => chargerAvis());
+  $("avsFilters").addEventListener("click", e => {
+    const b = e.target.closest("button[data-af]");
+    if (b) { avisFiltre = b.dataset.af; renderAvis(); }
+  });
+  $("avsListe").addEventListener("click", e => {
+    const b = e.target.closest("button[data-avs]");
+    if (b) actionAvis(b.dataset.id, b.dataset.avs);
+  });
   $("cmdFilters").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.cs; if (f) { filtreCmd = f; $("cmdSearch").value = ""; renderCmd(); } });
   $("cmdList").addEventListener("click", e => {
     const fiche = e.target.closest("button[data-client]");
