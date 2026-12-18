@@ -4,6 +4,7 @@
 // Réponse minimale : aucune adresse ni nom n'est renvoyé.
 import { clientIp, json, preflight } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
+import { codeLivraisonValide, MISSION_ACTIFS } from "../_shared/missions.ts";
 import { statutAffiche, statutCommande } from "../_shared/statuts.ts";
 
 const MAX_REQUETES = 30; // par adresse IP et par 10 minutes
@@ -105,6 +106,27 @@ async function suiviMarketplace(db: any, id: string, tel: string): Promise<Respo
     if (data) lignes.push(...data);
   }
 
+  // deno-lint-ignore no-explicit-any
+  let missions: any[] = [];
+  if (ids.length) {
+    const { data } = await db.from("missions_logistiques")
+      .select("id,sous_commande_id,statut,code_livraison,created_at")
+      .in("sous_commande_id", ids)
+      .in("statut", [...MISSION_ACTIFS])
+      .order("created_at", { ascending: false });
+    missions = data ?? [];
+  }
+  const codesParSousCommande = new Map<string, string>();
+  for (const m of missions) {
+    if (codeLivraisonValide(m.code_livraison) && !codesParSousCommande.has(m.sous_commande_id)) {
+      codesParSousCommande.set(m.sous_commande_id, m.code_livraison);
+    }
+  }
+  const codesLivraison = sousCommandes.flatMap((s: { id: string; reference: string }) => {
+    const code = codesParSousCommande.get(s.id);
+    return code ? [{ reference: s.reference, code_livraison: code }] : [];
+  });
+
   const statut = sousCommande ? statutAffiche(sousCommande.statut) : statutCommande(sousCommandes.map((s: { statut: string }) => s.statut));
   return json({
     id: sousCommande ? sousCommande.reference : parent.reference,
@@ -116,5 +138,7 @@ async function suiviMarketplace(db: any, id: string, tel: string): Promise<Respo
     motif: statut === "annulee" ? "Commande annulée" : null,
     // deno-lint-ignore no-explicit-any
     articles: lignes.map((l: any) => ({ name: l.nom_produit_snapshot, quantity: l.quantite })),
+    code_livraison: codesLivraison[0]?.code_livraison ?? null,
+    codes_livraison: codesLivraison,
   });
 }

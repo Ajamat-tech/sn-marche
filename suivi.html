@@ -44,6 +44,12 @@
     .steps li.done::before { background: var(--green); }
     .steps li.now .dot { background: var(--orange); color: #fff; box-shadow: 0 0 0 5px rgba(247,147,30,.25); }
     .steps li.now b { color: var(--orange-d); }
+    .delivery-code { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 13px 14px; border: 1px dashed rgba(255,120,0,.65); border-radius: 12px; background: #FFF7E8; }
+    .delivery-code b { font-size: .9rem; color: var(--ink); }
+    .delivery-code .dc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .delivery-code .dc-ref { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+    .delivery-code strong { font-size: 1.5rem; letter-spacing: .16em; color: var(--orange-d); font-variant-numeric: tabular-nums; }
+    .delivery-code small { color: var(--muted); font-size: .78rem; line-height: 1.4; }
     .cancelled { background: #fdeaea; border: 1px solid #f0b4b4; color: var(--red); border-radius: 12px; padding: 12px; margin: 12px 0; }
     .items div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
     .wa { display: block; text-align: center; margin-top: 12px; padding: 12px; border-radius: 10px; border: 1px solid #25d366; color: #14703c; text-decoration: none; font-weight: 600; }
@@ -72,6 +78,7 @@
       <div class="sub" id="rSub"></div>
       <div id="rCancel" class="cancelled hidden"><i class="fa-solid fa-ban"></i><span id="rCancelTxt">Cette commande a été annulée.</span></div>
       <ol class="steps" id="steps"></ol>
+      <div id="rCodes" class="delivery-code hidden"></div>
       <div class="items" id="rItems" style="margin-top:14px"></div>
       <a class="wa" id="wa" href="#" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>Contacter la boutique</a>
       <div class="sub" style="margin-top:10px" id="rAuto"></div>
@@ -163,6 +170,19 @@ function afficher(d) {
     const cls = i < idx || d.statut === "livree" ? "done" : i === idx ? "now" : "";
     return `<li class="${cls}"><span class="dot"><i class="fa-solid ${e.icon}"></i></span><div><b>${e.titre}</b>${i === idx ? e.texte : ""}</div></li>`;
   }).join("");
+  const codes = !annulee
+    ? (Array.isArray(d.codes_livraison) && d.codes_livraison.length
+      ? d.codes_livraison
+      : (d.code_livraison ? [{ reference: d.id, code_livraison: d.code_livraison }] : []))
+    : [];
+  $("rCodes").classList.toggle("hidden", !codes.length);
+  $("rCodes").innerHTML = codes.length
+    ? `<b><i class="fa-solid fa-key"></i>Code de livraison</b>${codes.map(c => {
+        const chiffres = String(c.code_livraison || "").replace(/\D/g, "").slice(0, 6);
+        const affiche = chiffres.replace(/(\d{3})(\d{3})/, "$1 $2");
+        return `<div class="dc-row">${codes.length > 1 ? `<span class="dc-ref">${esc(c.reference || "")}</span>` : ""}<strong>${esc(affiche)}</strong></div>`;
+      }).join("")}<small>À communiquer au livreur uniquement au moment de recevoir le colis.</small>`
+    : "";
   $("rItems").innerHTML = (d.articles || []).map(a => `<div><span>${esc(a.name)}</span><span>x${esc(a.quantity)}</span></div>`).join("");
   $("wa").href = WA ? `https://wa.me/${WA}?text=${encodeURIComponent("Bonjour, je souhaite des nouvelles de ma commande " + d.id)}` : "#";
   $("wa").classList.toggle("hidden", !WA);

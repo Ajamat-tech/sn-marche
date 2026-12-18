@@ -2,6 +2,18 @@
 
 export const MISSION_ACTIFS = ["proposee", "acceptee", "retrait_effectue", "en_route"] as const;
 export const MISSION_TERMINEES = ["livree", "echec", "annulee"] as const;
+export const CODE_LIVRAISON_LONGUEUR = 6;
+
+/** Code numérique à 6 chiffres remis au client pour confirmer la remise du colis. */
+export function genererCodeLivraison(): string {
+  const octets = new Uint32Array(1);
+  crypto.getRandomValues(octets);
+  return String(octets[0] % 1000000).padStart(CODE_LIVRAISON_LONGUEUR, "0");
+}
+
+export function codeLivraisonValide(code: unknown): code is string {
+  return typeof code === "string" && /^\d{6}$/.test(code);
+}
 
 export type ActionMission = "accepter" | "recuperer" | "en_route" | "livrer" | "echec";
 

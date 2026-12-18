@@ -8,7 +8,7 @@ import { journaliser } from "../_shared/journal.ts";
 import { detailsCourses, type CourseDetail } from "../_shared/courses.ts";
 import { NIVEAUX } from "../_shared/livreurs.ts";
 import { exiger } from "../_shared/permissions.ts";
-import { estMissionActive, estMissionTerminee, libelleMission, libellePaiement, MISSION_ACTIFS } from "../_shared/missions.ts";
+import { estMissionActive, estMissionTerminee, genererCodeLivraison, libelleMission, libellePaiement, MISSION_ACTIFS } from "../_shared/missions.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HISTORIQUE_MAX = 30;
@@ -197,6 +197,7 @@ Deno.serve(async (req) => {
       type_prestataire: "plateforme",
       livreur_compte_id: compteId,
       statut: "proposee",
+      code_livraison: genererCodeLivraison(),
       frais_livraison_xof: Number(sc.frais_livraison_xof ?? 0),
       attribuee_at: maintenant,
       created_at: maintenant,

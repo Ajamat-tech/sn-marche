@@ -121,7 +121,7 @@ jobs:
           create table auth.users(id uuid primary key);
           SQL
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "42"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "43"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
@@ -139,11 +139,15 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261213100000_equipe_roles_acces.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214090000_variantes_produit.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_livreurs_dossiers.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214120000_missions_livreur_compte.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215130000_web_push.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261216100000_produits_variantes_persistance.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_code_livraison_missions.sql
           done
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "43"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from public.push_config")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_class where relname in ('push_config','push_abonnements','push_envois') and relrowsecurity")" = "3"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'missions_logistiques' and column_name = 'code_livraison'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'missions_logistiques_code_livraison_check'")" = "1"

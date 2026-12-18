@@ -334,11 +334,20 @@
         if (motif.trim().length < 3) return toast("Indiquez un motif.", true);
         motif = motif.trim();
       }
-      if (action === "livrer" && !confirm("Confirmer que le colis a été remis au client ?")) return;
+      let code = "";
+      if (action === "livrer") {
+        const saisie = prompt("Saisissez le code de livraison à 6 chiffres communiqué par le client :", "");
+        if (saisie === null) return;
+        code = saisie.replace(/\D/g, "");
+        if (code.length !== 6) return toast("Le code de livraison contient 6 chiffres.", true);
+        if (!confirm("Confirmer que vous avez vérifié le code et remis le colis au client ?")) return;
+      }
       busy = true;
       const boutons = $("liste").querySelectorAll("button[data-ma]"); boutons.forEach(b => b.disabled = true);
       try {
-        await api("livreur-missions", "POST", { id: m.id, action, motif });
+        const corps = { id: m.id, action, motif };
+        if (action === "livrer") corps.code = code;
+        await api("livreur-missions", "POST", corps);
         toast(action === "accepter" ? "Course acceptée" : action === "recuperer" ? "Colis marqué comme récupéré" : action === "livrer" ? "Course terminée" : "Mise à jour enregistrée");
         await chargerMissions(true);
       } catch (e) {
