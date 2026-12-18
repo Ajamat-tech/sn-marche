@@ -1,6 +1,6 @@
 -- Baseline complète SN MARKET (schéma public).
 -- Source : projet Supabase sxnljgluhkldmztgyopk, PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit.
--- Générée le 2026-12-15T17:52:35+00:00.
+-- Générée le 2026-12-18T03:00:12+00:00.
 -- Les migrations restent l'historique ; ce fichier décrit l'état final.
 
 begin;
@@ -374,7 +374,8 @@ create table public."missions_logistiques" (
     "livree_at" timestamp with time zone,
     "created_at" timestamp with time zone default now() not null,
     "updated_at" timestamp with time zone default now() not null,
-    "livreur_compte_id" uuid
+    "livreur_compte_id" uuid,
+    "code_livraison" text
 );
 
 create table public."offres_boutique" (
@@ -473,6 +474,22 @@ create table public."plateforme_configuration" (
     "updated_at" timestamp with time zone default now() not null
 );
 
+create table public."product_variants" (
+    "id" uuid default gen_random_uuid() not null,
+    "produit_id" text not null,
+    "boutique_id" uuid not null,
+    "sku" text not null,
+    "options" jsonb default '{}'::jsonb not null,
+    "price_fcfa" integer not null,
+    "promo_price_fcfa" integer,
+    "stock" integer,
+    "image_url" text,
+    "actif" boolean default true not null,
+    "est_disponible" boolean default true not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null
+);
+
 create table public."produits" (
     "id" text not null,
     "name" text not null,
@@ -490,7 +507,17 @@ create table public."produits" (
     "boutique_proprietaire_id" uuid,
     "public_cible" text,
     "description" text,
-    "cree_le" timestamp with time zone default now() not null
+    "cree_le" timestamp with time zone default now() not null,
+    "brand" text,
+    "rayon" text,
+    "shop_collection" text,
+    "tags" text[] default '{}'::text[] not null,
+    "option_axes" jsonb default '[]'::jsonb not null,
+    "has_variants" boolean default false not null,
+    "made_in_senegal" boolean default false not null,
+    "terroir" boolean default false not null,
+    "featured" boolean default false not null,
+    "badges" jsonb default '[]'::jsonb not null
 );
 
 create table public."profils" (
@@ -596,7 +623,7 @@ create table public."sous_commande_evenements" (
 create table public."sous_commande_lignes" (
     "id" uuid default gen_random_uuid() not null,
     "sous_commande_id" uuid not null,
-    "offre_id" uuid not null,
+    "offre_id" uuid,
     "produit_id" text not null,
     "nom_produit_snapshot" text not null,
     "sku_snapshot" text not null,
@@ -607,7 +634,9 @@ create table public."sous_commande_lignes" (
     "montant_brut_xof" integer generated always as ((prix_unitaire_xof * quantite)) stored,
     "base_commission_xof" integer generated always as (((prix_unitaire_xof * quantite) - remise_boutique_xof)) stored,
     "montant_client_xof" integer generated always as ((((prix_unitaire_xof * quantite) - remise_boutique_xof) - remise_plateforme_xof)) stored,
-    "created_at" timestamp with time zone default now() not null
+    "created_at" timestamp with time zone default now() not null,
+    "variante_id" uuid,
+    "variante_sku" text
 );
 
 create table public."sous_commandes" (
@@ -636,7 +665,7 @@ create table public."sous_commandes" (
 
 create table public."stocks_mouvements" (
     "id" uuid default gen_random_uuid() not null,
-    "offre_id" uuid not null,
+    "offre_id" uuid,
     "type_mouvement" text not null,
     "variation" integer not null,
     "stock_avant" integer not null,
@@ -645,7 +674,8 @@ create table public."stocks_mouvements" (
     "acteur_user_id" uuid,
     "reference_type" text,
     "reference_id" text,
-    "created_at" timestamp with time zone default now() not null
+    "created_at" timestamp with time zone default now() not null,
+    "variante_id" uuid
 );
 
 -- Contraintes
@@ -744,6 +774,7 @@ alter table public."missions_livraison" add constraint "missions_livraison_frais
 alter table public."missions_livraison" add constraint "missions_livraison_statut_check" CHECK (statut = ANY (ARRAY['a_affecter'::text, 'proposee'::text, 'acceptee'::text, 'retrait_effectue'::text, 'en_route'::text, 'livree'::text, 'echec'::text, 'annulee'::text]));
 alter table public."missions_logistiques" add constraint "missions_logistiques_pkey" PRIMARY KEY (id);
 alter table public."missions_logistiques" add constraint "missions_logistiques_numero_unique" UNIQUE (sous_commande_id, numero_mission);
+alter table public."missions_logistiques" add constraint "missions_logistiques_code_livraison_check" CHECK (code_livraison IS NULL OR code_livraison ~ '^[0-9]{6}$'::text);
 alter table public."missions_logistiques" add constraint "missions_logistiques_courier_mode_check" CHECK (type_prestataire = 'plateforme'::text AND livreur_boutique_id IS NULL OR type_prestataire = 'boutique'::text AND livreur_plateforme_id IS NULL);
 alter table public."missions_logistiques" add constraint "missions_logistiques_frais_livraison_xof_check" CHECK (frais_livraison_xof >= 0);
 alter table public."missions_logistiques" add constraint "missions_logistiques_numero_mission_check" CHECK (numero_mission > 0);
@@ -781,6 +812,13 @@ alter table public."plans_boutiques" add constraint "plans_boutiques_devise_chec
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_pkey" PRIMARY KEY (id);
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_devise_check" CHECK (devise = 'XOF'::text);
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_id_check" CHECK (id = 1);
+alter table public."product_variants" add constraint "product_variants_pkey" PRIMARY KEY (id);
+alter table public."product_variants" add constraint "product_variants_sku_unique" UNIQUE (boutique_id, sku);
+alter table public."product_variants" add constraint "product_variants_options_check" CHECK (jsonb_typeof(options) = 'object'::text);
+alter table public."product_variants" add constraint "product_variants_prix_check" CHECK (price_fcfa > 0 AND price_fcfa <= 1000000);
+alter table public."product_variants" add constraint "product_variants_promo_check" CHECK (promo_price_fcfa IS NULL OR promo_price_fcfa > 0 AND promo_price_fcfa < price_fcfa);
+alter table public."product_variants" add constraint "product_variants_sku_check" CHECK (char_length(sku) >= 1 AND char_length(sku) <= 120);
+alter table public."product_variants" add constraint "product_variants_stock_check" CHECK (stock IS NULL OR stock >= 0 AND stock <= 100000);
 alter table public."produits" add constraint "produits_pkey" PRIMARY KEY (id);
 alter table public."produits" add constraint "produits_description_check" CHECK (description IS NULL OR char_length(description) <= 500);
 alter table public."produits" add constraint "produits_kind_check" CHECK (kind = ANY (ARRAY['produit'::text, 'pack'::text]));
@@ -830,6 +868,7 @@ alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_q
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remise_boutique_xof_check" CHECK (remise_boutique_xof >= 0);
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remise_plateforme_xof_check" CHECK (remise_plateforme_xof >= 0);
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_remises_check" CHECK ((remise_boutique_xof + remise_plateforme_xof) <= (prix_unitaire_xof * quantite));
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_source_check" CHECK (offre_id IS NOT NULL OR variante_id IS NOT NULL);
 alter table public."sous_commandes" add constraint "sous_commandes_pkey" PRIMARY KEY (id);
 alter table public."sous_commandes" add constraint "sous_commandes_reference_key" UNIQUE (reference);
 alter table public."sous_commandes" add constraint "sous_commandes_unique_store_per_parent" UNIQUE (commande_principale_id, boutique_id);
@@ -850,6 +889,7 @@ alter table public."sous_commandes" add constraint "sous_commandes_statut_check"
 alter table public."sous_commandes" add constraint "sous_commandes_total_a_payer_xof_check" CHECK (total_a_payer_xof >= 0);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_pkey" PRIMARY KEY (id);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_coherence_check" CHECK (stock_apres = (stock_avant + variation));
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_source_check" CHECK (offre_id IS NOT NULL OR variante_id IS NOT NULL);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_stock_apres_check" CHECK (stock_apres >= 0);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_stock_avant_check" CHECK (stock_avant >= 0);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_type_mouvement_check" CHECK (type_mouvement = ANY (ARRAY['entree'::text, 'sortie'::text, 'reservation'::text, 'liberation'::text, 'correction'::text]));
@@ -906,6 +946,8 @@ alter table public."paiements" add constraint "paiements_sous_commande_id_fkey" 
 alter table public."paiements" add constraint "paiements_verifie_par_compte_id_fkey" FOREIGN KEY (verifie_par_compte_id) REFERENCES comptes(id) ON DELETE SET NULL;
 alter table public."partenaires" add constraint "partenaires_organisation_id_fkey" FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE;
 alter table public."plateforme_configuration" add constraint "plateforme_configuration_organisation_operatrice_id_fkey" FOREIGN KEY (organisation_operatrice_id) REFERENCES organisations(id);
+alter table public."product_variants" add constraint "product_variants_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
+alter table public."product_variants" add constraint "product_variants_produit_id_fkey" FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE CASCADE;
 alter table public."produits" add constraint "produits_boutique_proprietaire_id_fkey" FOREIGN KEY (boutique_proprietaire_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."produits" add constraint "produits_cree_par_boutique_id_fkey" FOREIGN KEY (cree_par_boutique_id) REFERENCES boutiques(id);
 alter table public."profils" add constraint "profils_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -923,11 +965,13 @@ alter table public."sous_commande_evenements" add constraint "sous_commande_even
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_offre_id_fkey" FOREIGN KEY (offre_id) REFERENCES offres_boutique(id) ON DELETE RESTRICT;
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_produit_id_fkey" FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE RESTRICT;
 alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_sous_commande_id_fkey" FOREIGN KEY (sous_commande_id) REFERENCES sous_commandes(id) ON DELETE RESTRICT;
+alter table public."sous_commande_lignes" add constraint "sous_commande_lignes_variante_id_fkey" FOREIGN KEY (variante_id) REFERENCES product_variants(id) ON DELETE RESTRICT;
 alter table public."sous_commandes" add constraint "sous_commandes_boutique_id_fkey" FOREIGN KEY (boutique_id) REFERENCES boutiques(id) ON DELETE RESTRICT;
 alter table public."sous_commandes" add constraint "sous_commandes_commande_principale_id_fkey" FOREIGN KEY (commande_principale_id) REFERENCES commandes_principales(id) ON DELETE RESTRICT;
 alter table public."sous_commandes" add constraint "sous_commandes_plan_code_snapshot_fkey" FOREIGN KEY (plan_code_snapshot) REFERENCES plans_boutiques(code);
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_acteur_user_id_fkey" FOREIGN KEY (acteur_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."stocks_mouvements" add constraint "stocks_mouvements_offre_id_fkey" FOREIGN KEY (offre_id) REFERENCES offres_boutique(id) ON DELETE RESTRICT;
+alter table public."stocks_mouvements" add constraint "stocks_mouvements_variante_id_fkey" FOREIGN KEY (variante_id) REFERENCES product_variants(id) ON DELETE RESTRICT;
 
 -- Index hors contraintes
 CREATE INDEX abonnements_boutiques_store_status_idx ON public.abonnements_boutiques USING btree (boutique_id, statut, periode_debut DESC);
@@ -974,6 +1018,9 @@ CREATE INDEX paiements_beneficiary_date_idx ON public.paiements USING btree (ben
 CREATE UNIQUE INDEX paiements_provider_reference_unique ON public.paiements USING btree (prestataire, reference_prestataire) WHERE (reference_prestataire IS NOT NULL);
 CREATE INDEX paiements_suborder_status_idx ON public.paiements USING btree (sous_commande_id, statut);
 CREATE INDEX paiements_verification_idx ON public.paiements USING btree (statut, verifie_at);
+CREATE INDEX product_variants_boutique_idx ON public.product_variants USING btree (boutique_id, actif);
+CREATE INDEX product_variants_produit_idx ON public.product_variants USING btree (produit_id, actif);
+CREATE INDEX product_variants_sku_idx ON public.product_variants USING btree (sku);
 CREATE INDEX produits_actif_idx ON public.produits USING btree (actif, kind, sort);
 CREATE INDEX produits_proprietaire_idx ON public.produits USING btree (boutique_proprietaire_id) WHERE (boutique_proprietaire_id IS NOT NULL);
 CREATE INDEX push_abonnements_boutique_idx ON public.push_abonnements USING btree (boutique_id) WHERE (boutique_id IS NOT NULL);
@@ -986,12 +1033,14 @@ CREATE INDEX remboursements_payment_status_idx ON public.remboursements USING bt
 CREATE INDEX sous_commande_evenements_order_date_idx ON public.sous_commande_evenements USING btree (sous_commande_id, created_at DESC);
 CREATE INDEX sous_commande_lignes_offer_idx ON public.sous_commande_lignes USING btree (offre_id);
 CREATE INDEX sous_commande_lignes_order_idx ON public.sous_commande_lignes USING btree (sous_commande_id);
+CREATE INDEX sous_commande_lignes_variante_idx ON public.sous_commande_lignes USING btree (variante_id);
 CREATE INDEX sous_commandes_parent_idx ON public.sous_commandes USING btree (commande_principale_id);
 CREATE INDEX sous_commandes_payment_status_idx ON public.sous_commandes USING btree (paiement_statut);
 CREATE INDEX sous_commandes_reservation_idx ON public.sous_commandes USING btree (reservation_expire_at) WHERE ((reservation_expire_at IS NOT NULL) AND (statut = 'nouvelle'::text));
 CREATE INDEX sous_commandes_store_status_date_idx ON public.sous_commandes USING btree (boutique_id, statut, created_at DESC);
 CREATE INDEX stocks_mouvements_offre_date_idx ON public.stocks_mouvements USING btree (offre_id, created_at DESC);
 CREATE INDEX stocks_mouvements_reference_idx ON public.stocks_mouvements USING btree (reference_type, reference_id);
+CREATE INDEX stocks_mouvements_variante_date_idx ON public.stocks_mouvements USING btree (variante_id, created_at DESC);
 
 -- Fonctions
 CREATE OR REPLACE FUNCTION public.annuler_releve_commission(p_releve_id uuid, p_motif text)
@@ -1020,6 +1069,7 @@ declare
   v_parent record;
   v_ligne record;
   v_offre record;
+  v_var record;
   v_avant integer;
   v_liberations jsonb := '[]'::jsonb;
   v_paiements_annules integer := 0;
@@ -1034,7 +1084,6 @@ begin
     raise exception 'SOUS_COMMANDE_INTROUVABLE';
   end if;
 
-  -- Sérialise les annulations d'une même commande principale.
   select * into v_parent
     from public.commandes_principales
    where id = v_sc.commande_principale_id
@@ -1061,33 +1110,72 @@ begin
      where sous_commande_id = v_sc.id
      order by created_at, id
   loop
-    select * into v_offre
-      from public.offres_boutique
-     where id = v_ligne.offre_id
-     for update;
+    if v_ligne.variante_id is not null then
+      select * into v_var
+        from public.product_variants
+       where id = v_ligne.variante_id
+       for update;
+      -- On ne restaure que si une reservation de stock a reellement eu lieu a la commande
+      -- et que la variante gere toujours un stock fini.
+      if found and v_var.stock is not null and exists (
+        select 1 from public.stocks_mouvements m
+         where m.reference_type = 'sous_commande'
+           and m.reference_id = v_sc.id::text
+           and m.type_mouvement = 'reservation'
+           and m.variante_id = v_var.id
+      ) then
+        v_avant := coalesce(v_var.stock, 0);
+        update public.product_variants
+           set stock = v_avant + v_ligne.quantite,
+               updated_at = now()
+         where id = v_var.id;
 
-    if found and v_offre.gestion_stock then
-      v_avant := coalesce(v_offre.stock_disponible, 0);
-      update public.offres_boutique
-         set stock_disponible = v_avant + v_ligne.quantite,
-             updated_at = now()
-       where id = v_offre.id;
+        insert into public.stocks_mouvements(
+          variante_id, type_mouvement, variation, stock_avant, stock_apres,
+          motif, reference_type, reference_id
+        ) values (
+          v_var.id, 'liberation', v_ligne.quantite, v_avant, v_avant + v_ligne.quantite,
+          left('Annulation commande' || coalesce(' : ' || nullif(p_motif, ''), ''), 200),
+          'sous_commande', v_sc.id::text
+        );
 
-      insert into public.stocks_mouvements(
-        offre_id, type_mouvement, variation, stock_avant, stock_apres,
-        motif, reference_type, reference_id
-      ) values (
-        v_offre.id, 'liberation', v_ligne.quantite, v_avant, v_avant + v_ligne.quantite,
-        left('Annulation commande' || coalesce(' : ' || nullif(p_motif, ''), ''), 200),
-        'sous_commande', v_sc.id::text
-      );
+        v_liberations := v_liberations || jsonb_build_object(
+          'variante_id', v_var.id,
+          'variante_sku', v_var.sku,
+          'quantite', v_ligne.quantite,
+          'stock_avant', v_avant,
+          'stock_apres', v_avant + v_ligne.quantite
+        );
+      end if;
+    elsif v_ligne.offre_id is not null then
+      select * into v_offre
+        from public.offres_boutique
+       where id = v_ligne.offre_id
+       for update;
 
-      v_liberations := v_liberations || jsonb_build_object(
-        'offre_id', v_offre.id,
-        'quantite', v_ligne.quantite,
-        'stock_avant', v_avant,
-        'stock_apres', v_avant + v_ligne.quantite
-      );
+      if found and v_offre.gestion_stock then
+        v_avant := coalesce(v_offre.stock_disponible, 0);
+        update public.offres_boutique
+           set stock_disponible = v_avant + v_ligne.quantite,
+               updated_at = now()
+         where id = v_offre.id;
+
+        insert into public.stocks_mouvements(
+          offre_id, type_mouvement, variation, stock_avant, stock_apres,
+          motif, reference_type, reference_id
+        ) values (
+          v_offre.id, 'liberation', v_ligne.quantite, v_avant, v_avant + v_ligne.quantite,
+          left('Annulation commande' || coalesce(' : ' || nullif(p_motif, ''), ''), 200),
+          'sous_commande', v_sc.id::text
+        );
+
+        v_liberations := v_liberations || jsonb_build_object(
+          'offre_id', v_offre.id,
+          'quantite', v_ligne.quantite,
+          'stock_avant', v_avant,
+          'stock_apres', v_avant + v_ligne.quantite
+        );
+      end if;
     end if;
   end loop;
 
@@ -1152,9 +1240,10 @@ declare
   v_cp record;
   v_exist record;
   v_sc jsonb; v_l jsonb;
-  v_bq record; v_plan record; v_offre record; v_prod record;
+  v_bq record; v_plan record; v_offre record; v_var record; v_prod record;
   v_sc_id uuid;
   v_mode text; v_frais int; v_qte int; v_pu int; v_brut int; v_stock_av int;
+  v_sku text;
   v_sous_total int; v_tot_brut int := 0; v_tot_liv int := 0; v_tot_cmd int := 0;
   v_out jsonb := '[]'::jsonb;
   v_pay jsonb; v_cle text;
@@ -1162,7 +1251,6 @@ declare
 begin
   v_cle := nullif(p->>'cle_idempotence','');
 
-  -- Rejeu (le client renvoie la meme commande) : on renvoie l'existante, sans doublon.
   if v_cle is not null then
     select * into v_exist from public.commandes_principales where cle_idempotence = v_cle;
     if found then
@@ -1182,7 +1270,6 @@ begin
     raise exception 'PANIER_VIDE';
   end if;
 
-  -- Parent cree d'abord a zero (totaux mis a jour a la fin ; controle differe a la validation).
   insert into public.commandes_principales(id, client_user_id, client_nom, client_telephone,
       adresse_livraison, ville_livraison, instructions_livraison, latitude, longitude, cle_idempotence)
   values (v_cp_id, (p->>'client_user_id')::uuid, p->>'client_nom', p->>'client_telephone',
@@ -1217,33 +1304,69 @@ begin
     for v_l in select * from jsonb_array_elements(v_sc->'lignes') loop
       v_qte := (v_l->>'quantite')::int;
       if v_qte is null or v_qte < 1 or v_qte > 100 then raise exception 'QUANTITE_INVALIDE'; end if;
-      -- verrou de l'offre : empeche deux commandes simultanees de depasser le stock
-      select * into v_offre from public.offres_boutique
-       where id = (v_l->>'offre_id')::uuid and boutique_id = v_bq.id for update;
-      if not found or v_offre.statut <> 'active' then raise exception 'OFFRE_INCONNUE:%', coalesce(v_l->>'offre_id',''); end if;
-      select * into v_prod from public.produits where id = v_offre.produit_id;
-      if v_prod.actif is not true then raise exception 'OFFRE_INCONNUE:%', v_prod.name; end if;
-      if not v_offre.est_disponible or not v_prod.disponible then raise exception 'INDISPONIBLE:%', v_prod.name; end if;
 
-      v_pu := coalesce(v_offre.prix_promotionnel_xof, v_offre.prix_xof);
-      if (v_l->>'prix_attendu') is null or (v_l->>'prix_attendu')::int <> v_pu then
-        raise exception 'PRIX_MODIFIES:%', v_prod.name;
+      if nullif(v_l->>'offre_id','') is not null then
+        -- Offre historique : produit simple ou variante couleur/taille dans offres_boutique.
+        select * into v_offre from public.offres_boutique
+         where id = (v_l->>'offre_id')::uuid and boutique_id = v_bq.id for update;
+        if not found or v_offre.statut <> 'active' then raise exception 'OFFRE_INCONNUE:%', coalesce(v_l->>'offre_id',''); end if;
+        select * into v_prod from public.produits where id = v_offre.produit_id;
+        if v_prod.actif is not true then raise exception 'OFFRE_INCONNUE:%', v_prod.name; end if;
+        if not v_offre.est_disponible or not v_prod.disponible then raise exception 'INDISPONIBLE:%', v_prod.name; end if;
+
+        v_pu := coalesce(v_offre.prix_promotionnel_xof, v_offre.prix_xof);
+        if (v_l->>'prix_attendu') is null or (v_l->>'prix_attendu')::int <> v_pu then
+          raise exception 'PRIX_MODIFIES:%', v_prod.name;
+        end if;
+
+        if v_offre.gestion_stock then
+          if v_offre.stock_disponible < v_qte then raise exception 'STOCK_INSUFFISANT:%', v_prod.name; end if;
+          v_stock_av := v_offre.stock_disponible;
+          update public.offres_boutique set stock_disponible = stock_disponible - v_qte, updated_at = now()
+           where id = v_offre.id;
+          insert into public.stocks_mouvements(offre_id, type_mouvement, variation, stock_avant, stock_apres,
+              motif, reference_type, reference_id)
+          values (v_offre.id, 'reservation', -v_qte, v_stock_av, v_stock_av - v_qte,
+              'Commande client', 'sous_commande', v_sc_id::text);
+        end if;
+
+        insert into public.sous_commande_lignes(sous_commande_id, offre_id, produit_id, nom_produit_snapshot,
+            sku_snapshot, prix_unitaire_xof, quantite)
+        values (v_sc_id, v_offre.id, v_prod.id, v_prod.name || coalesce(' (' || nullif(concat_ws(', ', v_offre.couleur, v_offre.taille), '') || ')', ''), v_offre.sku_boutique, v_pu, v_qte);
+      else
+        -- Variante du catalogue vendeur persistant : identification par boutique + SKU.
+        v_sku := nullif(trim(v_l->>'variante_sku'), '');
+        if v_sku is null then raise exception 'LIGNE_INVALIDE'; end if;
+        select * into v_var from public.product_variants
+         where boutique_id = v_bq.id and sku = v_sku for update;
+        if not found or v_var.actif is not true then raise exception 'VARIANTE_INCONNUE:%', v_sku; end if;
+        select * into v_prod from public.produits where id = v_var.produit_id;
+        if v_prod.id is null or v_prod.actif is not true then raise exception 'VARIANTE_INCONNUE:%', v_sku; end if;
+        if v_var.est_disponible is not true or v_prod.disponible is not true then raise exception 'INDISPONIBLE:%', v_prod.name; end if;
+
+        v_pu := coalesce(v_var.promo_price_fcfa, v_var.price_fcfa);
+        if (v_l->>'prix_attendu') is null or (v_l->>'prix_attendu')::int <> v_pu then
+          raise exception 'PRIX_MODIFIES:%', v_prod.name;
+        end if;
+
+        if v_var.stock is not null then
+          if v_var.stock < v_qte then raise exception 'STOCK_INSUFFISANT:%', v_prod.name; end if;
+          v_stock_av := v_var.stock;
+          update public.product_variants set stock = stock - v_qte, updated_at = now()
+           where id = v_var.id;
+          insert into public.stocks_mouvements(variante_id, type_mouvement, variation, stock_avant, stock_apres,
+              motif, reference_type, reference_id)
+          values (v_var.id, 'reservation', -v_qte, v_stock_av, v_stock_av - v_qte,
+              'Commande client', 'sous_commande', v_sc_id::text);
+        end if;
+
+        insert into public.sous_commande_lignes(sous_commande_id, variante_id, produit_id, nom_produit_snapshot,
+            sku_snapshot, variante_sku, prix_unitaire_xof, quantite)
+        values (v_sc_id, v_var.id, v_prod.id,
+            v_prod.name || coalesce(' (' || nullif((select string_agg(value, ', ' order by key) from jsonb_each_text(v_var.options)), '') || ')', ''),
+            v_var.sku, v_var.sku, v_pu, v_qte);
       end if;
 
-      if v_offre.gestion_stock then
-        if v_offre.stock_disponible < v_qte then raise exception 'STOCK_INSUFFISANT:%', v_prod.name; end if;
-        v_stock_av := v_offre.stock_disponible;
-        update public.offres_boutique set stock_disponible = stock_disponible - v_qte, updated_at = now()
-         where id = v_offre.id;
-        insert into public.stocks_mouvements(offre_id, type_mouvement, variation, stock_avant, stock_apres,
-            motif, reference_type, reference_id)
-        values (v_offre.id, 'reservation', -v_qte, v_stock_av, v_stock_av - v_qte,
-            'Commande client', 'sous_commande', v_sc_id::text);
-      end if;
-
-      insert into public.sous_commande_lignes(sous_commande_id, offre_id, produit_id, nom_produit_snapshot,
-          sku_snapshot, prix_unitaire_xof, quantite)
-      values (v_sc_id, v_offre.id, v_prod.id, v_prod.name || coalesce(' (' || nullif(concat_ws(', ', v_offre.couleur, v_offre.taille), '') || ')', ''), v_offre.sku_boutique, v_pu, v_qte);
       v_sous_total := v_sous_total + v_pu * v_qte;
     end loop;
 
@@ -1252,7 +1375,6 @@ begin
         base_commission_xof = v_sous_total, total_a_payer_xof = v_sous_total + v_frais
      where id = v_sc_id;
 
-    -- Paiement declare par le client (a verifier par la boutique) : jamais "confirme" ici.
     v_pay := v_sc->'paiement';
     if v_pay is not null and jsonb_typeof(v_pay) = 'object' then
       insert into public.paiements(sous_commande_id, nature, beneficiaire_type, beneficiaire_organisation_id,
@@ -1778,6 +1900,7 @@ alter table public."parametres" enable row level security;
 alter table public."partenaires" enable row level security;
 alter table public."plans_boutiques" enable row level security;
 alter table public."plateforme_configuration" enable row level security;
+alter table public."product_variants" enable row level security;
 alter table public."produits" enable row level security;
 alter table public."profils" enable row level security;
 alter table public."push_abonnements" enable row level security;

@@ -7,6 +7,7 @@ const SC1 = "00000000-0000-4000-8000-0000000000c1";
 const SC2 = "00000000-0000-4000-8000-0000000000c2";
 const SC3 = "00000000-0000-4000-8000-0000000000c3";
 const SC4 = "00000000-0000-4000-8000-0000000000c4";
+const SC5 = "00000000-0000-4000-8000-0000000000c5";
 const BTQ = "00000000-0000-4000-8000-0000000000b1";
 const L1 = "00000000-0000-4000-8000-0000000000d1";
 const L2 = "00000000-0000-4000-8000-0000000000d2";
@@ -91,6 +92,9 @@ assert.ok(mission1);
 assert.equal(db.t.missions_logistiques.length, 1);
 assert.equal(db.t.missions_logistiques[0].statut, "proposee");
 assert.equal(db.t.missions_logistiques[0].numero_mission, 1);
+assert.match(db.t.missions_logistiques[0].code_livraison, /^\d{6}$/);
+const code1 = db.t.missions_logistiques[0].code_livraison;
+assert.equal(JSON.stringify(vue).includes("code_livraison"), false);
 r = await admin("POST", T.logi, { action: "affecter", sous_commande_id: SC1, livreur_compte_id: L1 });
 assert.equal(r.status, 200);
 assert.equal((await r.json()).inchange, true);
@@ -128,6 +132,7 @@ assert.equal(vue.profil.nom, "Moussa");
 assert.equal(vue.profil.plafond_xof, 25000);
 assert.equal(vue.missions.length, 1);
 assert.equal(vue.missions[0].statut, "proposee");
+assert.equal(JSON.stringify(vue).includes("code_livraison"), false);
 assert.equal(vue.stats.a_accepter, 1);
 assert.equal((await liv("GET", token2)).status, 200);
 assert.equal((await liv("GET")).status, 401);
@@ -162,6 +167,15 @@ r = await liv("POST", token1, { id: mission1, action: "en_route" });
 assert.equal(r.status, 200);
 assert.equal(db.t.missions_logistiques[0].statut, "en_route");
 r = await liv("POST", token1, { id: mission1, action: "livrer" });
+assert.equal(r.status, 400);
+assert.equal((await r.json()).code, "code_livraison_requis");
+const mauvaisCode1 = code1 === "000000" ? "111111" : "000000";
+r = await liv("POST", token1, { id: mission1, action: "livrer", code: mauvaisCode1 });
+assert.equal(r.status, 403);
+assert.equal((await r.json()).code, "code_livraison_invalide");
+assert.equal(db.t.missions_logistiques[0].statut, "en_route");
+assert.equal(db.t.login_attempts.filter((a) => a.ip === `mission-code:${mission1}`).length, 1);
+r = await liv("POST", token1, { id: mission1, action: "livrer", code: code1 });
 assert.equal(r.status, 200);
 assert.equal(db.t.missions_logistiques[0].statut, "livree");
 assert.equal(db.t.sous_commandes.find((s) => s.id === SC1).statut, "livree");
@@ -174,14 +188,16 @@ assert.equal((await r.json()).inchange, true);
 r = await admin("POST", T.logi, { action: "affecter", sous_commande_id: SC2, livreur_compte_id: L1 });
 assert.equal(r.status, 201);
 const mission2 = (await r.json()).mission_id;
+const code2 = db.t.missions_logistiques.find((m) => m.id === mission2).code_livraison;
+assert.match(code2, /^\d{6}$/);
 assert.equal((await liv("POST", token1, { id: mission2, action: "accepter" })).status, 200);
 assert.equal((await liv("POST", token1, { id: mission2, action: "recuperer" })).status, 200);
-r = await liv("POST", token1, { id: mission2, action: "livrer" });
+r = await liv("POST", token1, { id: mission2, action: "livrer", code: code2 });
 assert.equal(r.status, 409);
 assert.equal((await r.json()).code, "paiement_non_verifie");
 assert.equal(db.t.sous_commandes.find((s) => s.id === SC2).statut, "en_livraison");
 db.t.paiements.find((p) => p.sous_commande_id === SC2).statut = "confirme";
-assert.equal((await liv("POST", token1, { id: mission2, action: "livrer" })).status, 200);
+assert.equal((await liv("POST", token1, { id: mission2, action: "livrer", code: code2 })).status, 200);
 assert.equal(db.t.missions_logistiques.find((m) => m.id === mission2).statut, "livree");
 
 // --- Réaffectation admin avant récupération, puis annulation ---
@@ -189,6 +205,7 @@ r = await admin("POST", T.logi, { action: "affecter", sous_commande_id: SC3, liv
 assert.equal(r.status, 201);
 const mission3b = (await r.json()).mission_id;
 assert.notEqual(mission3b, mission3);
+assert.match(db.t.missions_logistiques.find((m) => m.id === mission3b).code_livraison, /^\d{6}$/);
 assert.equal(db.t.missions_logistiques.find((m) => m.id === mission3).statut, "annulee");
 assert.equal(db.t.missions_logistiques.find((m) => m.id === mission3).motif_echec, "Réaffectée par l'administration");
 assert.equal((await liv("POST", token2, { id: mission3, action: "accepter" })).status, 409);
@@ -206,5 +223,30 @@ assert.equal(vue.stats.terminees, 4);
 assert.equal(vue.historique.length, 4);
 assert.equal(vue.couriers.find((c) => c.compte_id === L1).missions_actives, 0);
 assert.deepEqual(vue.historique.map((c) => c.reference).sort(), ["SMC-TEST-1", "SMC-TEST-2", "SMC-TEST-3", "SMC-TEST-3"]);
+
+// --- Limitation des codes de livraison incorrects ---
+course(SC5);
+r = await admin("POST", T.logi, { action: "affecter", sous_commande_id: SC5, livreur_compte_id: L1 });
+assert.equal(r.status, 201);
+const mission5 = (await r.json()).mission_id;
+const code5 = db.t.missions_logistiques.find((m) => m.id === mission5).code_livraison;
+assert.match(code5, /^\d{6}$/);
+for (const action of ["accepter", "recuperer", "en_route"]) {
+  assert.equal((await liv("POST", token1, { id: mission5, action })).status, 200);
+}
+const mauvaisCode5 = code5 === "000000" ? "111111" : "000000";
+for (let i = 0; i < 5; i++) {
+  r = await liv("POST", token1, { id: mission5, action: "livrer", code: mauvaisCode5 });
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).code, "code_livraison_invalide");
+}
+assert.equal(db.t.login_attempts.filter((a) => a.ip === `mission-code:${mission5}`).length, 5);
+r = await liv("POST", token1, { id: mission5, action: "livrer", code: code5 });
+assert.equal(r.status, 429);
+assert.equal((await r.json()).code, "code_livraison_bloque");
+db.t.login_attempts = [];
+r = await liv("POST", token1, { id: mission5, action: "livrer", code: code5 });
+assert.equal(r.status, 200);
+assert.equal(db.t.missions_logistiques.find((m) => m.id === mission5).statut, "livree");
 
 console.log("Missions : parcours admin et livreur OK");

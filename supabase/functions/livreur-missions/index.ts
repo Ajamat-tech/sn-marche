@@ -1,16 +1,18 @@
 // Missions du livreur connecté (jeton livreur).
 //   GET  -> profil + missions assignées + statistiques.
-//   POST { id, action:"accepter"|"recuperer"|"en_route"|"livrer"|"echec", motif? }
+//   POST { id, action:"accepter"|"recuperer"|"en_route"|"livrer"|"echec", motif?, code? }
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { detailsCourses, type CourseDetail } from "../_shared/courses.ts";
 import { NIVEAUX } from "../_shared/livreurs.ts";
-import { libelleMission, libellePaiement, paiementNonConfirme, transitionMission } from "../_shared/missions.ts";
+import { codeLivraisonValide, libelleMission, libellePaiement, paiementNonConfirme, transitionMission } from "../_shared/missions.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIONS = ["accepter", "recuperer", "en_route", "livrer", "echec"] as const;
 const MOTIF_MAX = 200;
+const MAX_CODES_ERREUR = 5;
+const FENETRE_CODE_MIN = 10;
 
 // deno-lint-ignore no-explicit-any
 const vueProfil = (d: any) => {
@@ -135,6 +137,24 @@ Deno.serve(async (req) => {
   const maintenant = new Date().toISOString();
 
   if (action === "livrer") {
+    const code = typeof b.code === "string" ? b.code.trim() : "";
+    if (!codeLivraisonValide(code)) {
+      return json({ error: "Saisissez le code de livraison à 6 chiffres fourni par le client", code: "code_livraison_requis" }, 400);
+    }
+    const cleCode = `mission-code:${mission.id}`;
+    const depuisCode = new Date(Date.now() - FENETRE_CODE_MIN * 60 * 1000).toISOString();
+    const { count: essaisCode } = await db.from("login_attempts").select("id", { count: "exact", head: true })
+      .eq("ip", cleCode).gte("created_at", depuisCode);
+    if ((essaisCode ?? 0) >= MAX_CODES_ERREUR) {
+      return json({ error: "Trop de codes de livraison incorrects. Réessayez dans quelques minutes.", code: "code_livraison_bloque" }, 429);
+    }
+    if (!codeLivraisonValide(mission.code_livraison)) {
+      return json({ error: "Code de livraison indisponible pour cette course. Contactez SN MARKET.", code: "code_livraison_indisponible" }, 409);
+    }
+    if (code !== mission.code_livraison) {
+      await db.from("login_attempts").insert({ ip: cleCode });
+      return json({ error: "Code de livraison incorrect", code: "code_livraison_invalide" }, 403);
+    }
     const { data: paiements } = await db.from("paiements").select("*").eq("sous_commande_id", sc.id)
       .order("created_at", { ascending: false }).limit(1);
     if (paiementNonConfirme(paiements?.[0])) {
@@ -190,6 +210,7 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (action === "livrer") await db.from("login_attempts").delete().eq("ip", `mission-code:${mission.id}`);
   const actionJournal = action === "recuperer" ? "mission.recuperee" : `mission.${action}`;
   await journaliser(db, acteur, actionJournal, "mission_logistique", mission.id,
     { statut: mission.statut }, { statut: cible, ...(action === "echec" ? { motif } : {}) }, sc.boutique_id);
