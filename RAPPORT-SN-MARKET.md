@@ -453,6 +453,8 @@ Pour GitHub Actions, stocker la valeur dans **Settings → Secrets and variables
 | `.github/workflows/ci.yml` | Vérification automatique |
 | `.github/workflows/pages.yml` | Déploiement GitHub Pages |
 
+- **Avis clients commentés et modérés (2026-12-18)** : les clients peuvent joindre un commentaire facultatif (500 caractères) à leur note après livraison ; l’avis est créé `en_attente`. L’onglet admin **Avis** permet d’approuver, refuser ou masquer avec motif et journalisation (`avis.modérer`, rôles `catalogue`/`relation`). La boutique affiche jusqu’à 20 commentaires publiés dans une section dédiée, sans exposer l’identité client. Backend déployé (42/42 fonctions, migration `20261218120000_avis_moderes.sql` appliquée et historisée, sauvegarde `backups/boutique-test/avis-pre-20261218/`), 14 suites backend et validation PostgreSQL locale OK, rendu public et parcours client vérifiés en navigateur mobile local. Cache SW v69.
+
 ---
 
 **Conclusion** : SN MARKET dispose d’un socle fonctionnel sérieux pour une marketplace multiboutiques, avec une architecture simple, une sécurité applicative cohérente et une couverture de tests backend significative. Le backend et le frontend multi-boutiques sont déployés ; l’identité SN MARKET est finalisée et testée localement, mais reste à publier. La prochaine étape critique est le déploiement du rebranding et de la migration d’identité, puis la validation live avec une deuxième boutique réelle, suivie de la création de produits par les vendeurs et du renforcement de l’exploitation.

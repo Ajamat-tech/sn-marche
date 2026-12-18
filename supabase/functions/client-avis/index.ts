@@ -29,6 +29,14 @@ Deno.serve(async (req) => {
   const note = body?.note;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sousCommandeId)) return await refuser(json({ error: "Sous-commande invalide" }, 400));
   if (!Number.isInteger(note) || note < 1 || note > 5) return await refuser(json({ error: "La note doit être comprise entre 1 et 5" }, 400));
+  let commentaire: string | null = null;
+  if (body?.commentaire !== undefined && body?.commentaire !== null) {
+    if (typeof body.commentaire !== "string") return await refuser(json({ error: "Commentaire invalide" }, 400));
+    const texte = body.commentaire.replace(/\r\n?/g, "\n").trim();
+    if (texte.includes("\u0000")) return await refuser(json({ error: "Commentaire invalide" }, 400));
+    if (texte.length > 500) return await refuser(json({ error: "Le commentaire ne doit pas dépasser 500 caractères" }, 400));
+    commentaire = texte || null;
+  }
 
   const { data: sc } = await db.from("sous_commandes")
     .select("id,boutique_id,commande_principale_id,statut")
@@ -62,14 +70,14 @@ Deno.serve(async (req) => {
     cible_type: "boutique",
     cible_boutique_id: sc.boutique_id,
     note,
-    commentaire: null,
+    commentaire,
     visibilite: "public",
-    statut: "publie",
+    statut: "en_attente",
   });
   if (error) {
     if (String(error.code ?? "") === "23505") return await refuser(json({ error: "Cette commande a déjà été notée" }, 409));
     console.error("client-avis :", error.message);
     return json({ error: "Enregistrement impossible" }, 500);
   }
-  return json({ ok: true, note }, 201);
+  return json({ ok: true, note, commentaire: commentaire !== null, statut: "en_attente" }, 201);
 });

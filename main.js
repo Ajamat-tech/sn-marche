@@ -1642,7 +1642,7 @@ async function appelClientCompte(body = null, jeton = null, methode = "POST", re
   }
 }
 
-async function appelClientAvis(sousCommandeId, note, jeton) {
+async function appelClientAvis(sousCommandeId, note, commentaire, jeton) {
   if (!API_ENABLED) return { ok: false, status: 0, data: { error: "Service indisponible" } };
   try {
     const ctrl = new AbortController();
@@ -1650,7 +1650,7 @@ async function appelClientAvis(sousCommandeId, note, jeton) {
     const r = await fetch(`${API_URL}/client-avis`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` },
-      body: JSON.stringify({ sous_commande_id: sousCommandeId, note }),
+      body: JSON.stringify({ sous_commande_id: sousCommandeId, note, commentaire: commentaire || null }),
       signal: ctrl.signal
     });
     clearTimeout(t);
@@ -1780,6 +1780,11 @@ function renderAccountOrders(commandes) {
           avis = `<button type="button" class="account-link-btn account-rate-open" data-rate-open aria-expanded="false" aria-controls="accountRateBox-${escapeHtml(sc.id)}"><i class="fa-regular fa-star" aria-hidden="true"></i> Noter la boutique</button>
           <div class="account-rate-box" id="accountRateBox-${escapeHtml(sc.id)}" data-rate-box hidden>
             <div class="account-rate-stars" role="group" aria-label="Choisissez une note de 1 à 5 étoiles">${etoiles}</div>
+            <div class="account-rate-comment-head">
+              <label class="account-rate-label" for="accountRateText-${escapeHtml(sc.id)}">Commentaire (facultatif)</label>
+              <span class="account-rate-count" data-rate-count>0/500</span>
+            </div>
+            <textarea class="account-rate-text" id="accountRateText-${escapeHtml(sc.id)}" data-rate-text rows="2" maxlength="500" placeholder="Partagez votre expérience (500 caractères maximum)"></textarea>
             <div class="account-rate-actions">
               <button type="button" class="account-rate-submit" data-rate-submit disabled>Envoyer</button>
               <button type="button" class="account-link-btn" data-rate-cancel>Annuler</button>
@@ -1819,6 +1824,10 @@ function fermerBlocAvis(box) {
   if (submit) { submit.disabled = true; submit.textContent = "Envoyer"; }
   const msg = box.querySelector("[data-rate-msg]");
   if (msg) { msg.hidden = true; msg.textContent = ""; }
+  const texte = box.querySelector("[data-rate-text]");
+  if (texte) texte.value = "";
+  const compteur = box.querySelector("[data-rate-count]");
+  if (compteur) compteur.textContent = "0/500";
   const open = box.closest("[data-suborder-id]")?.querySelector("[data-rate-open]");
   if (open) { open.hidden = false; open.setAttribute("aria-expanded", "false"); }
 }
@@ -1830,6 +1839,13 @@ async function soumettreAvisBoutique(box) {
   if (!sousCommandeId || !Number.isInteger(note) || note < 1 || note > 5 || box.dataset.envoi === "1") return;
   const submit = box.querySelector("[data-rate-submit]");
   const msg = box.querySelector("[data-rate-msg]");
+  const champTexte = box.querySelector("[data-rate-text]");
+  const commentaire = champTexte ? champTexte.value.trim() : "";
+  if (commentaire.length > 500) {
+    if (msg) { msg.textContent = "Le commentaire ne doit pas dépasser 500 caractères"; msg.hidden = false; }
+    if (champTexte) champTexte.focus();
+    return;
+  }
   const jeton = await obtenirJetonClient();
   if (!jeton) {
     if (msg) { msg.textContent = "Session expirée. Reconnectez-vous."; msg.hidden = false; }
@@ -1838,9 +1854,9 @@ async function soumettreAvisBoutique(box) {
   box.dataset.envoi = "1";
   if (submit) { submit.disabled = true; submit.textContent = "Envoi…"; }
   if (msg) { msg.hidden = true; msg.textContent = ""; }
-  const res = await appelClientAvis(sousCommandeId, note, jeton);
+  const res = await appelClientAvis(sousCommandeId, note, commentaire, jeton);
   if (res.ok) {
-    showToast("Merci, votre note a été envoyée");
+    showToast("Merci, votre avis a été envoyé et sera publié après validation");
     await chargerEspaceClient(true);
     return;
   }
@@ -2632,7 +2648,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const accountOrdersRefresh = document.getElementById("accountOrdersRefresh");
   if (accountOrdersRefresh) accountOrdersRefresh.addEventListener("click", () => chargerEspaceClient(true));
   const accountOrders = document.getElementById("accountOrders");
-  if (accountOrders) accountOrders.addEventListener("click", (e) => { gererClicAvisClient(e); });
+  if (accountOrders) {
+    accountOrders.addEventListener("click", (e) => { gererClicAvisClient(e); });
+    accountOrders.addEventListener("input", (e) => {
+      const champ = e.target instanceof Element ? e.target.closest("[data-rate-text]") : null;
+      if (!champ) return;
+      const compteur = champ.closest("[data-rate-box]")?.querySelector("[data-rate-count]");
+      if (compteur) compteur.textContent = `${champ.value.length}/500`;
+    });
+  }
 
   const accountAddressAdd = document.getElementById("accountAddressAdd");
   if (accountAddressAdd) accountAddressAdd.addEventListener("click", () => {
