@@ -4,9 +4,9 @@ body.snm-modal-open { overflow: hidden; }
 .snm-product-card { position: relative; width: min(920px, 100%); max-height: min(90vh, 860px); overflow: auto; background: #FFFDF8; border-radius: 24px; box-shadow: 0 28px 70px rgba(32, 12, 0, .38); display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
 .snm-product-close { position: absolute; top: 12px; right: 12px; z-index: 2; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255, 253, 248, .94); color: #4A1700; font-size: 1.05rem; cursor: pointer; box-shadow: 0 4px 14px rgba(74, 23, 0, .18); }
 .snm-product-close:hover { background: #FF7800; color: #fff; }
-.snm-product-media { position: relative; background: linear-gradient(150deg, #FDF2D4, #FBE2B0); min-height: 320px; }
-.snm-product-img { width: 100%; height: 100%; min-height: 320px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.snm-product-img img { width: 100%; height: 100%; max-height: 560px; object-fit: cover; display: block; }
+.snm-product-media { position: relative; background: linear-gradient(150deg, #FDF2D4, #FBE2B0); min-height: 0; }
+.snm-product-img { position: relative; width: 100%; height: auto; min-height: 0; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.snm-product-img img { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center; display: block; }
 .snm-product-noimg-ico { display: none; color: #E65600; font-size: 3rem; }
 .snm-product-noimg .snm-product-noimg-ico { display: block; }
 .snm-product-badges { position: absolute; top: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -55,8 +55,8 @@ body.snm-modal-open { overflow: hidden; }
 @media (max-width: 700px) {
   .snm-product-modal { padding: 0; align-items: flex-end; }
   .snm-product-card { width: 100%; max-height: 94vh; border-radius: 22px 22px 0 0; grid-template-columns: 1fr; }
-  .snm-product-media { min-height: 220px; max-height: 34vh; }
-  .snm-product-img { min-height: 220px; }
+  .snm-product-media { min-height: 0; max-height: none; }
+  .snm-product-img { min-height: 0; }
   .snm-product-body { padding: 22px 18px 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
