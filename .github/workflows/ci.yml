@@ -144,6 +144,7 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261216100000_produits_variantes_persistance.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_code_livraison_missions.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_avis_moderes.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220100000_lot1_socle_multi_boutiques.sql
           done
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "43"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
