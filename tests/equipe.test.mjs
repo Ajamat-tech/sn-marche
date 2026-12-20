@@ -15,9 +15,10 @@ db.t.comptes = [
   mk("resp", "Resp", "admin", "responsable"),
   mk("cat", "Cat", "admin", "catalogue"),
   mk("v1", "Vendeur", "staff"),
+  mk("part", "Part", "partner"),
 ];
 const T = {};
-for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"]])
+for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"], ["part", "part", "Part", "partner"]])
   T[k] = await jeton({ sub: id, nom, role });
 const H = {};
 for (const f of ["admin-boutiques", "admin-comptes", "admin-journal", "admin-parametres", "admin-produits", "admin-commissions", "admin-contenu", "admin-equipe", "admin-acces", "admin-alertes", "boutique-media"]) H[f] = await charger(f);
@@ -70,6 +71,12 @@ assert.ok((await r.json()).every((c) => c.role !== "admin"), "l'acquisition ne v
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "creer", login: "boss", nom: "B", role: "admin", pin: "1234", boutique_id: B1 })), 403);
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "pin", id: "own", pin: "9999" })), 403);   // ne peut pas réinitialiser le PIN du propriétaire
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "pin", id: "v1", pin: "9999" })), 200);
+// Un compte partenaire est hors de admin-comptes : invisible et intouchable, même par le propriétaire.
+const comptesOwn = await (await call("admin-comptes", "GET", T.own)).json();
+assert.ok(!comptesOwn.some((c) => c.id === "part"), "le compte partenaire reste hors de admin-comptes");
+for (const action of [{ action: "pin", id: "part", pin: "9999" }, { action: "actif", id: "part", actif: false }, { action: "boutique", id: "part", boutique_id: B1 }])
+  assert.equal(await st(call("admin-comptes", "POST", T.own, action)), 403);
+assert.equal(await st(call("admin-comptes", "POST", T.own, { action: "creer", login: "part2", nom: "Part 2", role: "partner", pin: "1234", boutique_id: B1 })), 403);
 
 // --- Équipe ---
 r = await call("admin-equipe", "GET", T.acq, undefined, "?moi=1");
@@ -94,10 +101,22 @@ assert.ok(db.t.journal === undefined || true);
 
 // --- Un membre d'équipe n'entre pas dans l'espace vendeur ---
 const { verifyActeur } = await import("../supabase/functions/_shared/auth.ts");
+const { roleEquipe, exiger, permissionsDe } = await import("../supabase/functions/_shared/permissions.ts");
 const reqDe = (t) => new Request("https://x", { headers: { authorization: "Bearer " + t } });
 assert.equal(await verifyActeur(reqDe(T.acq), ["staff", "admin"], db), null);                // refusé dans une fonction vendeur
 assert.ok(await verifyActeur(reqDe(T.acq), ["admin"], db));                                  // accepté en espace admin
 assert.ok(await verifyActeur(reqDe(T.own), ["staff", "admin"], db));                         // propriétaire : inchangé
+// Un jeton partenaire n'entre ni dans l'espace staff ni dans l'espace admin.
+assert.equal(await verifyActeur(reqDe(T.part), ["staff", "admin"], db), null);
+assert.equal(await verifyActeur(reqDe(T.part), ["admin"], db), null);
+const partActeur = await verifyActeur(reqDe(T.part), ["partner"], db);
+assert.ok(partActeur);
+assert.equal(await roleEquipe(db, partActeur), "partner");                                    // jamais de repli proprietaire
+assert.deepEqual(await permissionsDe(db, partActeur), { role: "partner", permissions: [], temporaires: [] });
+const refusPart = await exiger(db, partActeur, "tableau.voir");
+assert.ok(refusPart); assert.equal(refusPart.status, 403);
+const refusPartJson = await refusPart.json();
+assert.equal(refusPartJson.code, "permission_refusee"); assert.equal(refusPartJson.role, "partner"); assert.equal(refusPartJson.accordable, false);
 
 // --- Demandes d'accès ---
 r = await call("admin-acces", "POST", T.lec, { action: "demander", permission: "boutiques.modifier", motif: "ok" });

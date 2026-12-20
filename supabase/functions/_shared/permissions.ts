@@ -76,9 +76,10 @@ export const ROLES: Record<string, { libelle: string; permissions: string[] }> =
 
 export const roleValide = (r: unknown): r is string => typeof r === "string" && r in ROLES;
 
-/** Rôle d'équipe d'un acteur (propriétaire par défaut pour les comptes historiques). */
+/** Rôle d'équipe d'un acteur (propriétaire par défaut pour les comptes historiques, jamais pour un partenaire). */
 // deno-lint-ignore no-explicit-any
 export async function roleEquipe(db: any, a: Acteur): Promise<string> {
+  if (a.role === "partner") return "partner";
   if (a.sub === ACTEUR_ROOT || a.sub === ACTEUR_HERITE) return "proprietaire";
   const { data } = await db.from("comptes").select("id,equipe_role").eq("id", a.sub);
   const r = data?.[0]?.equipe_role;
@@ -97,6 +98,7 @@ async function droitsTemporaires(db: any, a: Acteur): Promise<any[]> {
 // deno-lint-ignore no-explicit-any
 export async function permissionsDe(db: any, a: Acteur): Promise<{ role: string; permissions: string[]; temporaires: { permission: string; expire_le: string | null; usages_restants: number | null }[] }> {
   const role = await roleEquipe(db, a);
+  if (role === "partner") return { role, permissions: [], temporaires: [] };
   const temp = (await droitsTemporaires(db, a)).filter((d) => !NON_ACCORDABLES.includes(d.permission));
   return {
     role,
@@ -112,7 +114,9 @@ export async function permissionsDe(db: any, a: Acteur): Promise<{ role: string;
 // deno-lint-ignore no-explicit-any
 export async function exiger(db: any, a: Acteur, permission: string, consommer = false): Promise<Response | null> {
   if (!(permission in PERMISSIONS)) throw new Error(`Permission inconnue : ${permission}`);
+  if (a.role === "partner") return refus(permission, "partner");
   const role = await roleEquipe(db, a);
+  if (!(role in ROLES)) return refus(permission, role);
   if (ROLES[role].permissions.includes(permission)) return null;
   if (!NON_ACCORDABLES.includes(permission)) {
     const d = (await droitsTemporaires(db, a)).find((x) => x.permission === permission);
@@ -131,7 +135,7 @@ export function refus(permission: string, role: string): Response {
   return json({
     error: `Permission requise : ${PERMISSIONS[permission]}`,
     code: "permission_refusee", permission, role,
-    accordable: !NON_ACCORDABLES.includes(permission),
+    accordable: role !== "partner" && !NON_ACCORDABLES.includes(permission),
   }, 403);
 }
 
