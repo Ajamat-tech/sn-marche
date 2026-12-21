@@ -1,6 +1,6 @@
 # Lot 1 — Étape 3 : préparation base et documentation
 
-Statut : **Partie A terminée en lecture seule ; migrations et rollbacks écrits et testés localement ; aucun changement appliqué en production, aucun déploiement, aucun `git push`.**
+Statut : **Partie A terminée en lecture seule ; migrations, rollbacks et corrections de l'étape 3 validés localement sous PostgreSQL 17.12 ; aucun changement appliqué en production, aucun déploiement, aucun `git push`.**
 
 ## 1. Périmètre
 
@@ -22,6 +22,8 @@ En production :
 - les tables `organisations`, `plans_boutiques`, `partenaires` et `membres_organisation` existent déjà, ainsi que `boutiques.organisation_id`.
 
 ### 2.2 Données de test
+
+Les comptages ci-dessous proviennent uniquement de la production active `sn-marche-prod` (`sxnljgluhkldmztgyopk`, `eu-west-3`). Le projet de test `maison-casa-test` (`jnbyhtzqlwuvfjnfhkga`, `eu-west-3`) n'a pas pu être interrogé : les appels à la Management API ont échoué sur des délais d'attente `HTTP 544 Connection terminated due to connection timeout`. Aucun comptage de `maison-casa-test` n'est donc vérifié ni présenté ici ; les lignes marquées « test » ci-dessous sont des lignes de test observées dans la base de production.
 
 `commissions` contient 12 lignes : 7 annulées de test pour 469 XOF et 5 réglées pour 1260 XOF.
 
@@ -55,9 +57,9 @@ Il n'existe pas de table `events` : les tables réelles sont `commande_evenement
 
 ### 2.3 Projets et accès
 
-- Projet `rwpfvunnalddynhjrumf` : `[adresse-personnelle-retiree]'s Project`, inactif, `eu-west-1`.
 - Projet `sxnljgluhkldmztgyopk` : `sn-marche-prod`, actif, `eu-west-3`.
-- Projet `jnbyhtzqlwuvfjnfhkga` : `maison-casa-test`, actif, `eu-west-3`.
+- Projet de test `jnbyhtzqlwuvfjnfhkga` : `maison-casa-test`, actif, `eu-west-3` ; comptages non vérifiables lors de cette étape à cause des délais d'attente `HTTP 544` de la Management API.
+- Le dépôt `https://github.com/Ajamat-tech/sn-marche` est public : aucune donnée personnelle ne doit être publiée dans la documentation. L'adresse e-mail personnelle auparavant citée dans ce rapport et dans sa copie de téléchargement a été retirée.
 - `config.js` pointe vers `https://sxnljgluhkldmztgyopk.supabase.co/functions/v1` ; `supabase/.temp/linked-project.json` pointe vers `sxnljgluhkldmztgyopk`.
 - Aucun nouveau projet n'est à créer. Le jeton Management API est stocké dans `~/.supabase/access-token` et n'a jamais été affiché. Aucune URL ou mot de passe PostgreSQL direct n'est disponible localement.
 
@@ -76,6 +78,8 @@ Le snapshot `supabase/schema.sql` contient 43 tables, 6 vues, 16 fonctions, 4 s�
 Deux gardes spécifiques vérifient que la colonne `membres_organisation.user_id` existe avant de recréer l'ancienne clé étrangère et l'ancienne unicité. Cette précaution permet de rejouer la baseline après la migration D1/D2, qui renomme `user_id` en `compte_id`.
 
 Le rollback `supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql` vide le schéma public et restaure les privilèges par défaut. Il supprime aussi les objets des migrations suivantes : il est réservé à une base créée par la baseline ou à une base sauvegardée.
+
+Pour éviter un effacement accidentel d'un schéma déjà peuplé, ce rollback exige `current_setting('app.rollback_baseline', true) = 'autorise'`. Sans cette confirmation, la présence d'un objet dans `pg_class`, `pg_proc` ou `pg_type` du schéma `public` provoque l'erreur `ROLLBACK_BASELINE_REFUSE` et l'échec du script ; un schéma vide reste rollbackable. La confirmation s'ajoute ponctuellement avec `PGOPTIONS='-c app.rollback_baseline=autorise' psql ...`. Cette garde évite une erreur de cible, elle ne constitue pas une frontière de privilèges.
 
 ### 3.3 Migration D1/D2 — `membres_organisation`
 
@@ -98,7 +102,10 @@ Le rollback `supabase/rollbacks/20261220110000_lot1_membres_organisation_down.sq
 
 - ajoute `organisation_id uuid` si la colonne est absente ;
 - vérifie la présence du trigger `journal_no_update`, sinon échoue avec `JOURNAL_TRIGGER_MISSING: journal_no_update introuvable` ;
-- désactive ce trigger uniquement dans la transaction, reprend `organisation_id` depuis `boutiques.organisation_id` pour les lignes dont `boutique_id` correspond, puis réactive le trigger ;
+- crée la table temporaire `journal_organisation_avant` (`on commit drop`) qui mémorise le nombre de lignes, le nombre de lignes déjà rattachées, le nombre de lignes restant à rattacher, le nombre de lignes réellement modifiées et une empreinte MD5 agrégée calculée hors `organisation_id` ;
+- désactive `journal_no_update` uniquement dans la transaction, reprend `organisation_id` depuis `boutiques.organisation_id` pour les lignes dont `boutique_id` correspond et dont `organisation_id` est nul, récupère le nombre réel de lignes modifiées avec `GET DIAGNOSTICS`, puis réactive le trigger ;
+- contrôle que le trigger est bien réactivé, que le nombre de lignes est inchangé, que l'empreinte hors `organisation_id` est inchangée, que le nombre de lignes modifiées correspond au nombre de lignes à rattacher, que le nombre de lignes rattachées a augmenté de ce nombre et qu'aucune ligne rattachable ne reste sans `organisation_id`. Un écart lève `JOURNAL_CONTROLE_ECHEC` et annule la migration ;
+- insère une seule trace idempotente dans `journal` : `action = 'migration.journal_organisation'`, `ressource = 'journal'`, `ressource_id = '20261220120000'`, `acteur_id = 'migration:20261220120000'`, `acteur_nom = 'Migration D10'`, `acteur_role = 'service_role'`, avec les comptages et l'empreinte avant dans `avant` et les comptages et l'empreinte après dans `apres` ;
 - crée l'index `journal_organisation_idx (organisation_id, created_at desc)`.
 
 Aucune clé étrangère n'est ajoutée sur `journal.organisation_id` : la décision D10 ne la demande pas et le trigger append-only rendrait notamment `ON DELETE SET NULL` problématique. Les lignes sans boutique ou sans correspondance restent avec `organisation_id` nul ; aucune valeur n'est inventée.
@@ -123,27 +130,28 @@ Aucune ligne n'est insérée. Le rollback `supabase/rollbacks/20261220130000_lot
 
 ### 3.6 Tests locaux
 
-Les tests ont été exécutés sur des bases PostgreSQL 18.7 locales temporaires, sans connexion à la production. La CI utilise PostgreSQL 17.
+Les corrections de l'étape 3 ont été validées sur des bases PostgreSQL 17.12 locales temporaires, sans connexion à la production. La CI utilise la même version `postgres:17.12`.
 
-Résultats :
+Résultats de la validation de l'étape 3 :
 
-- baseline seule sur base vide : 43 tables, 10 triggers ;
-- baseline appliquée deux fois : idempotente avant et après D1/D2 ;
-- chaîne complète des migrations appliquée deux fois sur base vide : 44 tables, 6 vues, 16 fonctions, 4 séquences, 44 RLS, 0 policy, 44 PK, 18 uniques, 155 checks, 77 FK, 131 index, 10 triggers ;
-- copie locale du schéma live chargée depuis `schema.sql` avec deux organisations, deux boutiques et trois lignes `journal` : les migrations s'appliquent, les deux lignes rattachées à une boutique sont reprises, la ligne sans boutique reste nulle, l'index est créé ;
-- après migration, `UPDATE` et `DELETE` sur `journal` échouent toujours avec le message d'ajout seul ;
-- `membres_organisation` : `compte_id` présent, `user_id` absent, clé étrangère vers `comptes`, suppression en cascade vérifiée, ancien rôle `gerant` refusé, rôle `acquisition` accepté, compte inexistant refusé, RLS et privilèges vérifiés ;
-- `organisation_configuration` : clé de plus de 100 caractères refusée, doublon `(organisation_id, cle)` refusé, mise à jour et suppression vérifiées, accès `anon` refusé, accès `service_role` accepté ;
-- rollbacks des trois nouvelles migrations exécutés puis migrations réappliquées avec succès ;
-- garde `MEMBRES_ORGANISATION_NON_VIDE` vérifiée sur une table contenant une ligne ;
-- rollback de la baseline exécuté sur une base de test, puis baseline réappliquée avec succès.
+- baseline seule sur base vide : 43 tables, 6 vues, 16 fonctions, 0 policy ;
+- chaîne complète des migrations, avec le schéma `storage` et `storage.buckets`, appliquée deux fois sur base vide : 44 tables, 6 vues, 16 fonctions, 10 triggers non internes, une trace D10, trigger `journal_no_update` actif, colonne `journal.organisation_id` et index `journal_organisation_idx` présents ;
+- validation D10 avec données : quatre lignes `journal` injectées, dont trois rattachables à une boutique et une sans boutique ; après D10, trois lignes sont rattachées à leur organisation, la ligne sans boutique reste nulle, l'empreinte hors `organisation_id` est inchangée et une seule trace `migration.journal_organisation` est créée ; un second passage ne crée pas de doublon de trace ;
+- après migration, `UPDATE` sur `journal` échoue toujours avec le message d'ajout seul ; le rollback D10 retire la colonne et l'index, puis la migration réappliquée rétablit le rattachement et conserve une seule trace ;
+- garde du rollback de baseline sur un schéma peuplé : sans confirmation, code de sortie 3 et message `ROLLBACK_BASELINE_REFUSE`, objets conservés ; une valeur autre que `autorise` est également refusée ; avec `app.rollback_baseline=autorise`, le schéma est vidé (0 table, 0 vue, 0 fonction, 0 type) ; le rollback sans confirmation sur un schéma vide réussit ;
+- rollback puis réapplication de la migration de configuration : table absente après rollback, puis recréée avec RLS et 0 ligne ;
+- `validate-schema.py` réussit sur le snapshot : 43 tables, 6 vues, 16 fonctions, 76 clés étrangères, aucun accès `anon`/`authenticated` au snapshot ;
+- `tests/equipe.test.mjs` réussit : 14 routes `admin-*`, `boutique-media`, `vendeur-commandes` et `vendeur-statut` refusent le rôle `livreur` avec `HTTP 401` ; l'audit statique retrouve les 18 importateurs, l'exception `push-envoyer` par `memeSecret(..., config.cron_secret)`, aucun rôle `livreur` accepté et l'exigence `{ equipe: true }` lorsque `staff` et `admin` sont acceptés.
+
+Les scripts D1/D2 n'ont pas été modifiés par les corrections de l'étape 3.
 
 ### 3.7 Intégration continue
 
-`.github/workflows/ci.yml` est étendu :
+`.github/workflows/ci.yml` est étendu et utilise l'image `postgres:17.12` :
 
-- l'étape « Migrations sur la baseline » applique désormais aussi les migrations `20261220110000`, `20261220120000` et `20261220130000`, deux fois, et vérifie l'état final (44 tables, colonnes et contraintes D1/D2, D10 et configuration) ;
+- l'étape « Migrations sur la baseline » applique les migrations `20261220110000`, `20261220120000` et `20261220130000`, deux fois, et vérifie l'état final (44 tables, colonnes et contraintes D1/D2, D10 et configuration), dont une trace `migration.journal_organisation` unique et le trigger `journal_no_update` actif ;
 - une étape « Baseline sur base vide » repart d'un schéma public vide, applique toutes les migrations deux fois et vérifie les mêmes compteurs et objets ;
+- une étape « Garde du rollback baseline » tente le rollback sans confirmation et exige un échec non nul avec `ROLLBACK_BASELINE_REFUSE` et conservation des objets, puis confirme avec `app.rollback_baseline=autorise` jusqu'à un schéma vide et vérifie qu'un rollback sans confirmation réussit sur ce schéma vide ;
 - l'étape « Valider la baseline SQL » conserve les compteurs du snapshot `schema.sql` (43 tables, 6 vues, 16 fonctions, 0 policy).
 
 ## 4. Partie C — documentation
@@ -173,7 +181,11 @@ D7 reste une proposition soumise à validation ; aucune permission n'est ajouté
 - `permissionsDe()` retourne une liste vide pour un partenaire (`permissions.ts:100-101`).
 - `exiger()` refuse un partenaire avant la vérification de rôle (`permissions.ts:118-119`).
 
-Conclusion : il n'existe pas d'escalade partenaire vers les permissions staff. Le repli `proprietaire` de la ligne 86 ne concerne que les comptes non partenaires dont `equipe_role` est nul ou invalide ; il est conservé pour les 7 comptes staff historiques conformément à l'étape 2. Une évolution ultérieure devra renseigner explicitement leur rôle ou réduire ce repli, sans être appliquée à cette étape.
+Conclusion : il n'existe pas d'escalade partenaire vers les permissions staff. Le repli `proprietaire` de la ligne 86 ne concerne que les comptes non partenaires dont `equipe_role` est nul ou invalide ; il est conservé pour les 7 comptes staff historiques conformément à l'étape 2. Ce repli reste toutefois un risque latent : un compte `staff`, `vendeur` ou `livreur` dont `equipe_role` est nul ou invalide serait résolu en `proprietaire`, et `permissionsDe()` accorderait alors les permissions propriétaire si `exiger()` était atteint. Les routes HTTP actuelles ne présentent pas cette combinaison pour les fonctions importatrices : `verifyActeur()` contrôle les rôles acceptés et `exiger()` avec `{ equipe: true }` refuse un rôle sans appartenance d'équipe. Le repli ne doit pas être retiré à cette étape ; une évolution ultérieure devra renseigner explicitement `equipe_role` ou réduire ce repli.
+
+Les 18 fonctions qui importent `permissions.ts` sont les 14 `admin-*` (`admin-acces`, `admin-alertes`, `admin-avis`, `admin-boutiques`, `admin-commissions`, `admin-comptes`, `admin-contenu`, `admin-equipe`, `admin-journal`, `admin-livreurs`, `admin-missions`, `admin-parametres`, `admin-produits`, `admin-visuels`), puis `boutique-media`, `vendeur-commandes`, `vendeur-statut` et `push-envoyer`. Les 14 `admin-*` appellent `verifyActeur(req, ["admin"], ...)`. `boutique-media`, `vendeur-commandes` et `vendeur-statut` exigent les rôles `staff`/`admin` et `{ equipe: true }`. `push-envoyer` est l'exception sans `verifyActeur` : elle compare le secret cron avec `memeSecret(..., config.cron_secret)`. `push-abonnement` accepte `livreur` mais n'importe pas `permissions.ts`. Les fonctions `vendeur-catalogue`, `vendeur-image`, `vendeur-produit`, `vendeur-produit-variantes`, `vendeur-stock` et `vendeur-variantes` appellent `verifyActeur(req, ["staff", "admin"], db)` sans importer `permissions.ts`.
+
+`tests/equipe.test.mjs` couvre les non-régressions : un compte `livreur` avec `equipe_role` nul reçoit `HTTP 401` sur les 14 routes `admin-*` (GET), sur `boutique-media` (GET), sur `vendeur-commandes` (GET) et sur `vendeur-statut` (POST avec une charge utile valide). Un contrôle statique parcourt les 18 importateurs, vérifie l'exception `push-envoyer` par le motif `memeSecret(..., config.cron_secret)`, refuse la présence du rôle `livreur` dans les rôles acceptés et impose `{ equipe: true }` lorsqu'un importateur accepte à la fois `staff` et `admin`.
 
 ### 4.3 Configuration par organisation
 
@@ -197,13 +209,15 @@ Clés proposées, namespacées et sans valeur par défaut insérée :
 - `module.notifications`
 - `module.journal`
 
-Valeur proposée : `{"actif": boolean}`. L'absence de clé signifie que le module est désactivé. La clé `module.declaration_paiement` pourra être ajoutée après validation de D7. Aucun seed n'est écrit à cette étape.
+Valeur proposée : `{"actif": boolean}`. L'absence de clé signifie que le module est actif par défaut : aucune ligne n'est nécessaire pour l'activer. Une ligne n'est créée que pour désactiver explicitement un module avec `{"actif": false}`. La valeur `{"actif": true}` est équivalente à l'absence de la clé et ne doit pas être injectée par défaut. La clé `module.declaration_paiement` pourra être ajoutée après validation de D7. Aucun seed n'est écrit à cette étape.
 
-## 5. Risques et limites
+## 5. Risques, ordre de déploiement et limites
 
 - La baseline est un snapshot de la production au 2026-12-18 ; toute dérive live postérieure devra être traitée par une migration dédiée.
-- La baseline porte un horodatage antérieur aux migrations déjà appliquées en production. Si l'outil de déploiement refuse les migrations hors ordre, son application devra être planifiée explicitement avec l'historique de production.
-- La migration D1/D2 échoue volontairement si `membres_organisation` n'est pas vide ; l'état vide constaté en production doit être revérifié au moment de l'application.
-- Les lignes `journal` sans boutique rattachée restent sans `organisation_id` ; D10 ne fournit pas de règle de rattachement pour ces lignes.
-- Les tests locaux ont utilisé PostgreSQL 18.7 ; la CI cible PostgreSQL 17 et doit être exécutée avant toute application.
-- Aucune migration n'est appliquée en production, aucun déploiement et aucun `git push` n'ont été effectués.
+- La baseline `20261206000000` est antérieure aux 23 migrations déjà enregistrées en production (`20261206004454` à `20261218120000`). Elle ne doit pas être rejouée comme une migration en attente sur cette base peuplée. Après vérification que l'état de production correspond à son snapshot, `supabase migration repair --status applied 20261206000000` peut aligner l'historique : cette commande ne fait que marquer la migration dans l'historique et n'exécute jamais son SQL. Elle ne doit jamais servir à considérer D1/D2, D10 ou la configuration comme appliquées avant leur exécution réelle. Sur une base vide, la baseline reste appliquée normalement avant les migrations suivantes.
+- `20261220100000_lot1_socle_multi_boutiques.sql` n'est pas enregistrée en production alors que les objets qu'elle déclare y existent déjà (notamment `organisations`, `boutiques.organisation_id`, `plans_boutiques`, `partenaires` et `membres_organisation`). Elle est idempotente et doit être appliquée avant D1/D2, ou son état doit être strictement vérifié puis aligné par `migration repair` si l'outil l'exige ; ne pas la marquer appliquée sans ce contrôle.
+- Ordre production proposé, sous réserve d'une autorisation écrite et d'une sauvegarde vérifiable : (1) contrôler l'état live et l'équivalence avec la baseline, puis aligner l'historique de la baseline si nécessaire ; (2) appliquer `20261220100000` (socle multi-boutiques) et vérifier colonnes, contraintes et privilèges ; (3) revérifier que `membres_organisation` est vide, appliquer D1/D2 `20261220110000` et contrôler `compte_id`, les clés étrangères, les huit rôles, les index et RLS ; (4) appliquer D10 `20261220120000` et contrôler le rattachement, l'empreinte, les compteurs, le trigger actif, l'index et la trace unique ; (5) appliquer la configuration `20261220130000` et contrôler la table, RLS, les droits et l'absence de lignes par défaut ; (6) effectuer les contrôles finaux et consigner les résultats. Aucune étape n'est exécutée à ce stade.
+- Un `migration repair --status applied` ne remplace jamais l'exécution de D1/D2, D10 ou de la configuration. La migration D1/D2 échoue volontairement si `membres_organisation` n'est pas vide ; l'état vide constaté en production doit être revérifié au moment de l'application.
+- Les lignes `journal` sans boutique rattachée ou sans correspondance restent sans `organisation_id`. D10 ne fournit pas de règle de rattachement pour ces lignes. De plus, `journal.ts` continue d'insérer les nouvelles lignes sans `organisation_id` : D10 ne corrige que le passé, et une évolution séparée du helper sera nécessaire pour les écritures futures.
+- Les comptages du projet `maison-casa-test` n'ont pas pu être vérifiés (`HTTP 544`) et ne doivent pas être présentés comme acquis. Le dépôt GitHub est public : les rapports ne doivent contenir ni adresse personnelle ni secret ; l'adresse personnelle a été retirée de ce rapport et de sa copie.
+- Les tests de l'étape 3 ont utilisé PostgreSQL 17.12 local, comme la CI (`postgres:17.12`). Aucune migration n'est appliquée en production, aucun déploiement et aucun `git push` n'ont été effectués.
