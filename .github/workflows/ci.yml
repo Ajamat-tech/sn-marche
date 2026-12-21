@@ -53,6 +53,7 @@ jobs:
           npx --yes tsx@4.23.15 visuels.test.mjs
           npx --yes tsx@4.23.15 vitrine.test.mjs
           npx --yes tsx@4.23.15 equipe.test.mjs
+          npx --yes tsx@4.23.15 partenaire-auth.test.mjs
           npx --yes tsx@4.23.15 livreurs.test.mjs
           npx --yes tsx@4.23.15 commandes-admin.test.mjs
           npx --yes tsx@4.23.15 missions.test.mjs

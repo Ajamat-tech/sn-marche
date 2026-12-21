@@ -136,7 +136,7 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any, opt
     if (!(c && c.actif && c.role === d.role)) return null;
     // Un membre d'équipe (rôle autre que propriétaire) n'agit que dans l'espace admin : jamais dans l'espace vendeur.
     if (c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire" && !opts?.equipe && allowed.includes("staff")) return null;
-    return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
+    return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.role === "partner" ? null : (c.boutique_id ?? null) };
   } catch {
     return null;
   }
