@@ -1,5 +1,7 @@
 -- Lot 1 étape 3 — configuration clé/valeur par organisation.
--- Aucune ligne n'est insérée : les clés et valeurs par défaut restent à valider.
+-- Aucune ligne n'est insérée : une clé absente signifie que le module est actif ;
+-- une clé n'existe que pour désactiver explicitement un module (`{"actif": false}`) ;
+-- `{"actif": true}` équivaut à son absence.
 -- Retour arrière : supabase/rollbacks/20261220130000_lot1_organisation_configuration_down.sql
 
 begin;
