@@ -145,13 +145,53 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_code_livraison_missions.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_avis_moderes.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220100000_lot1_socle_multi_boutiques.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220110000_lot1_membres_organisation.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220120000_lot1_journal_organisation.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220130000_lot1_organisation_configuration.sql
           done
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "43"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "44"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from public.push_config")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_class where relname in ('push_config','push_abonnements','push_envois') and relrowsecurity")" = "3"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'missions_logistiques' and column_name = 'code_livraison'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'missions_logistiques_code_livraison_check'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select column_default from information_schema.columns where table_schema = 'public' and table_name = 'evaluations' and column_name = 'statut'")" = "'en_attente'::text"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'evaluations_statut_check' and pg_get_constraintdef(oid) ~ 'en_attente' and pg_get_constraintdef(oid) ~ 'refuse' and pg_get_constraintdef(oid) ~ 'masque'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'compte_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'user_id'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_compte_id_fkey' and confrelid = 'public.comptes'::regclass")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_organisation_id_compte_id_key'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_role_check' and pg_get_constraintdef(oid) ~ 'acquisition' and pg_get_constraintdef(oid) ~ 'lecture' and pg_get_constraintdef(oid) !~ 'gerant'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_indexes where schemaname = 'public' and indexname = 'journal_organisation_idx'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_pkey'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_organisation_id_fkey' and confrelid = 'public.organisations'::regclass")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_cle_check'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_class where relname = 'organisation_configuration' and relrowsecurity")" = "1"
+
+      - name: Baseline sur base vide
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          drop schema public cascade;
+          create schema public;
+          SQL
+          for passage in 1 2; do
+            for fichier in supabase/migrations/*.sql; do
+              psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$fichier"
+            done
+          done
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "44"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "10"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'compte_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
