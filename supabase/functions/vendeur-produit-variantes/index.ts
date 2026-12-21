@@ -3,6 +3,7 @@
 import { env, json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { exiger } from "../_shared/permissions.ts";
 import { imageAutorisee, slug } from "../_shared/produits.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -44,8 +45,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
   const db = getDb();
-  const acteur = await verifyActeur(req, ["staff", "admin"], db);
+  const acteur = await verifyActeur(req, ["staff", "admin"], db, { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  const refus = await exiger(db, acteur, "catalogue.modifier", true);
+  if (refus) return refus;
 
   // deno-lint-ignore no-explicit-any
   let b: any;

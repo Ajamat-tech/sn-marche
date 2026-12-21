@@ -224,6 +224,7 @@ assert.deepEqual(importateursPermissions, [
   "vendeur-commandes",
   "vendeur-image",
   "vendeur-produit",
+  "vendeur-produit-variantes",
   "vendeur-statut",
 ].sort(), "tout nouvel importateur de permissions.ts doit être audité ici");
 
