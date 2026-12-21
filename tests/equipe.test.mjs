@@ -220,6 +220,7 @@ assert.deepEqual(importateursPermissions, [
   ...FONCTIONS_ADMIN_TESTEES,
   "boutique-media",
   "push-envoyer",
+  "vendeur-catalogue",
   "vendeur-commandes",
   "vendeur-statut",
 ].sort(), "tout nouvel importateur de permissions.ts doit être audité ici");

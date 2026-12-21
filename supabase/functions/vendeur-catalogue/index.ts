@@ -5,6 +5,7 @@
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { exiger } from "../_shared/permissions.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUTS = ["active", "brouillon", "archivee"];
@@ -38,8 +39,15 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   const db = getDb();
-  const acteur = await verifyActeur(req, ["staff", "admin"], db);
+  const acteur = await verifyActeur(req, ["staff", "admin"], db, { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  if (req.method === "GET") {
+    const refus = await exiger(db, acteur, "catalogue.voir");
+    if (refus) return refus;
+  } else if (req.method === "POST") {
+    const refus = await exiger(db, acteur, "catalogue.modifier", true);
+    if (refus) return refus;
+  }
   const estAdmin = acteur.role === "admin";
 
   const url = new URL(req.url);
