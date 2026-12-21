@@ -2,6 +2,8 @@
 
 Statut : **validée le 2026-12-20 avec modifications**. Aucun code n'est modifié à cette étape.
 
+> Note du 2026-12-21 : ce document conserve la photographie validée le 20 décembre (28 permissions staff). La permission `stock.gerer`, ajoutée le 21 décembre 2026 (commit `8108930`), porte le code courant à 29 permissions. Les tableaux ci-dessous ne sont pas réécrits.
+
 ## 1. Extraction de l'existant
 
 Source : `supabase/functions/_shared/permissions.ts`.

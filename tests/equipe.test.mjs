@@ -7,7 +7,7 @@ const db = nouvelleBase();
 db.t.organisations = [{ id: ORG, nom: "P" }];
 db.t.boutiques = [{ id: B1, organisation_id: ORG, slug: "pieds-nus", nom_public: "Pieds Nus", statut: "en_attente", plan_code: "starter", modes_livraison: ["plateforme"], categories: [], est_boutique_proprietaire: false }];
 db.t.boutiques_compteurs = [{ boutique_id: B1, nb_produits: 12, nb_vendeurs: 1, nb_commandes: 0, nb_bannieres: 0 }];
-const mk = (id, nom, role, equipe_role) => ({ id, login: nom.toLowerCase(), nom, role, equipe_role: equipe_role ?? null, actif: true, pin_salt: "s", pin_hash: "h", created_at: "2026-01-01" });
+const mk = (id, nom, role, equipe_role, extra = {}) => ({ id, login: nom.toLowerCase(), nom, role, equipe_role: equipe_role ?? null, actif: true, pin_salt: "s", pin_hash: "h", created_at: "2026-01-01", ...extra });
 db.t.comptes = [
   mk("own", "Owner", "admin"),                 // compte historique sans rôle d'équipe = propriétaire
   mk("acq", "Acq", "admin", "acquisition"),
@@ -16,12 +16,12 @@ db.t.comptes = [
   mk("resp", "Resp", "admin", "responsable"),
   mk("cat", "Cat", "admin", "catalogue"),
   mk("v1", "Vendeur", "staff"),
-  mk("part", "Part", "partner"),
+  mk("part", "Part", "partner", null, { token_version: 0, pin_a_changer: false }),
   mk("liv", "Livreur", "livreur"),
 ];
 const T = {};
 for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"], ["part", "part", "Part", "partner"], ["liv", "liv", "Livreur", "livreur"]])
-  T[k] = await jeton({ sub: id, nom, role });
+  T[k] = await jeton({ sub: id, nom, role, ...(role === "partner" ? { token_version: 0 } : {}) });
 const H = {};
 for (const f of ["admin-boutiques", "admin-comptes", "admin-journal", "admin-parametres", "admin-produits", "admin-commissions", "admin-contenu", "admin-equipe", "admin-acces", "admin-alertes", "boutique-media"]) H[f] = await charger(f);
 const call = (f, m, t, c, q = "") => appel(H[f], m, f + q, t, c);

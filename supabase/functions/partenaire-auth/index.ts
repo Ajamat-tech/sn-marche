@@ -8,6 +8,7 @@ const FENETRE_MIN = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOGIN = /^[a-z0-9._-]{3,30}$/;
 const PIN = /^\d{6,8}$/;
+const ACTIONS_PIN = new Set(["changer_pin", "pin"]);
 
 type Db = { from: (table: string) => any };
 type Compte = {
@@ -20,6 +21,8 @@ type Compte = {
   actif: boolean;
   derniere_connexion?: string | null;
   boutique_id?: string | null;
+  pin_a_changer?: boolean;
+  token_version?: number;
 };
 type Membre = {
   id?: string;
@@ -158,7 +161,9 @@ Deno.serve(async (req) => {
     const { error: erreurConnexion } = await db.from("comptes").update({ derniere_connexion: maintenant }).eq("id", compte.id);
     if (erreurConnexion) return json({ error: "Erreur serveur" }, 500);
 
-    const acteur: Acteur = { sub: compte.id, nom: compte.nom, role: "partner", boutique_id: null };
+    const version = Number.isInteger(compte.token_version) ? compte.token_version! : 0;
+    const pinAChanger = compte.pin_a_changer === true;
+    const acteur: Acteur = { sub: compte.id, nom: compte.nom, role: "partner", boutique_id: null, token_version: version };
     const token = await signActeur(acteur, DUREE_SESSION);
     await journaliser(db, acteur, "connexion", "session", null);
     return json({
@@ -166,6 +171,7 @@ Deno.serve(async (req) => {
       nom: compte.nom,
       role: "partner",
       expires_in: DUREE_SESSION,
+      pin_a_changer: pinAChanger,
       compte: { id: compte.id, login: compte.login, nom: compte.nom, role: compte.role, derniere_connexion: maintenant },
       organisations: app.organisations,
       organisation_active: app.active,
@@ -174,6 +180,9 @@ Deno.serve(async (req) => {
 
   const acteur = await verifyActeur(req, ["partner"], db);
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  if (acteur.pin_a_changer === true && !ACTIONS_PIN.has(action)) {
+    return json({ error: "Changement de PIN requis", code: "pin_a_changer" }, 403);
+  }
 
   if (action === "profil") {
     const demande = lireOrganisation(b.organisation_id);
@@ -206,6 +215,13 @@ Deno.serve(async (req) => {
   }
 
   if (action === "deconnexion") {
+    const version = acteur.token_version ?? 0;
+    const { data, error } = await db.from("comptes")
+      .update({ token_version: version + 1 })
+      .eq("id", acteur.sub).eq("actif", true).eq("token_version", version)
+      .select("id");
+    if (error) return json({ error: "Erreur serveur" }, 500);
+    if (!data || data.length === 0) return json({ error: "Non autorisé" }, 401);
     await journaliser(db, acteur, "deconnexion", "session", null);
     return json({ ok: true });
   }
@@ -230,10 +246,13 @@ Deno.serve(async (req) => {
     }
 
     const rec = await newPinRecord(nouveau);
-    const { error: erreurPin } = await db.from("comptes")
-      .update({ pin_salt: rec.salt, pin_hash: rec.hash })
-      .eq("id", acteur.sub);
+    const version = acteur.token_version ?? 0;
+    const { data, error: erreurPin } = await db.from("comptes")
+      .update({ pin_salt: rec.salt, pin_hash: rec.hash, pin_a_changer: false, token_version: version + 1 })
+      .eq("id", acteur.sub).eq("actif", true).eq("token_version", version)
+      .select("id");
     if (erreurPin) return json({ error: "Erreur serveur" }, 500);
+    if (!data || data.length === 0) return json({ error: "Non autorisé" }, 401);
     await reinitialiserEssais(db, [cle]);
     await journaliser(db, acteur, "compte.pin", "compte", acteur.sub, null, { login: compte.login, origine: "partenaire" });
     return json({ ok: true });

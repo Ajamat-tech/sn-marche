@@ -27,7 +27,7 @@ Statut : vérification terminée, aucun fichier ni aucune donnée SN-Market modi
 | A8 | `admin-comptes` peut gérer un compte `partner` s’il existe | CONFIRMÉ (code), non exploitable live | `admin-comptes/index.ts:16-25` ; 0 compte partner en base |
 | A9 | Deux modèles de stock incohérents | CONFIRMÉ | `vendeur-catalogue` / `vendeur-produit-variantes` / `vendeur-stock` |
 | A10 | Fusion générale `prete` + `en_livraison` | PARTIEL | Seul `vendeur-statut` fusionne ces statuts |
-| A11 | 29 permissions | PARTIEL | 28 clés dans `_shared/permissions.ts:7-36` |
+| A11 | 28 permissions au 20 décembre | CONFIRMÉ (snapshot) | 28 clés dans `_shared/permissions.ts` au 20 décembre ; `stock.gerer` ajoutée le 21 décembre (`8108930`) |
 | B1 | Multi-boutiques non exploitable via l’API actuelle | CONFIRMÉ | 5 organisations pour 5 boutiques, 1 chacune ; 0 membre |
 | B2 | Aucun flux de reversement partenaire | CONFIRMÉ | 5 relevés de commission réglés ; 0 règlement partenaire |
 | C1 | 5 boutiques, 24 produits, 23 offres | CONFIRMÉ | API live ; 23 offres de base + 49 variantes legacy |
@@ -129,9 +129,9 @@ Seul `vendeur-statut` fusionne `prete` et `en_livraison` en `livraison`.
 
 ### A11 — Nombre de permissions
 
-`_shared/permissions.ts:7-36` contient **28 clés**, pas 29. `ROLES` contient 8 rôles : `proprietaire`, `responsable`, `acquisition`, `catalogue`, `relation`, `logistique`, `finance`, `lecture`. `RESERVEES_PROPRIETAIRE` contient 4 permissions ; `NON_ACCORDABLES` en contient 6. La matrice ne présente pas d’anomalie évidente.
+`_shared/permissions.ts` contenait **28 clés au 20 décembre**, pas 29. `ROLES` contient 8 rôles : `proprietaire`, `responsable`, `acquisition`, `catalogue`, `relation`, `logistique`, `finance`, `lecture`. `RESERVEES_PROPRIETAIRE` contient 4 permissions ; `NON_ACCORDABLES` en contient 6. La matrice ne présente pas d’anomalie évidente. La permission `stock.gerer` a été ajoutée le 21 décembre 2026 (`8108930`) et porte le code courant à 29 permissions.
 
-**Verdict : PARTIEL.** Corriger le comptage de 29 à 28.
+**Verdict : CONFIRMÉ au 20 décembre.** Le constat initial de 29 était erroné à cette date ; le code courant compte 29 permissions.
 
 ## B. Impacts des décisions ouvertes
 
@@ -238,7 +238,7 @@ Une RLS active sans politique refuse par défaut les accès anon/authenticated ;
 
 ## Corrections et points de vigilance
 
-- Le nombre de permissions est **28**, pas 29.
+- Le nombre de permissions était **28 au 20 décembre**, pas 29 ; `stock.gerer` ajoutée le 21 décembre (`8108930`) porte le code courant à **29**.
 - Le catalogue compte **1 avis publié** (Diza Shop, 5/5), pas 0.
 - Les **23 offres** de l’audit sont les offres de base ; s’y ajoutent 49 variantes legacy et 1 variante nouveau format.
 - Les **5 relevés de commission** réglés montrent que le flux de commission plateforme est actif ; l’absence de reversement partenaire ne signifie pas absence de flux financier.

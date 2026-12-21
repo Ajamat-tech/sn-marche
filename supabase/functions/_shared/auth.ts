@@ -95,7 +95,7 @@ const hmacKey = (usages: KeyUsage[]) =>
 
 /** Profils actifs : admin (tout), staff (commandes + stock), livreur (missions assignées) et partner (espace partenaire). */
 export type Profil = "staff" | "admin" | "livreur" | "partner";
-export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null };
+export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null; token_version?: number; pin_a_changer?: boolean };
 
 /** Compte principal (PIN en secret d'environnement) et PIN partagé hérité (tant qu'aucun compte staff n'existe). */
 export const ACTEUR_ROOT = "root";
@@ -136,7 +136,13 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any, opt
     if (!(c && c.actif && c.role === d.role)) return null;
     // Un membre d'équipe (rôle autre que propriétaire) n'agit que dans l'espace admin : jamais dans l'espace vendeur.
     if (c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire" && !opts?.equipe && allowed.includes("staff")) return null;
-    return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.role === "partner" ? null : (c.boutique_id ?? null) };
+    if (c.role === "partner") {
+      const version = Number.isInteger(d.token_version) ? d.token_version : -1;
+      const versionCompte = Number.isInteger(c.token_version) ? c.token_version : 0;
+      if (version < 0 || version !== versionCompte) return null;
+      return { sub: c.id, nom: c.nom, role: c.role, boutique_id: null, token_version: versionCompte, pin_a_changer: c.pin_a_changer === true };
+    }
+    return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
   } catch {
     return null;
   }

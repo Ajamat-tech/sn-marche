@@ -17,18 +17,21 @@ const STAFF = "00000000-0000-4000-8000-0000000000a6";
 const ADMIN = "00000000-0000-4000-8000-0000000000a7";
 const LIVREUR = "00000000-0000-4000-8000-0000000000a8";
 const INACTIF = "00000000-0000-4000-8000-0000000000a9";
+const P5 = "00000000-0000-4000-8000-0000000000aa";
 
 const db = nouvelleBase();
 const pin = await newPinRecord("123456");
 const mkCompte = (id, login, nom, role = "partner", extra = {}) => ({
   id, login, nom, role, equipe_role: null, actif: true,
-  pin_salt: pin.salt, pin_hash: pin.hash, derniere_connexion: null, boutique_id: null, ...extra,
+  pin_salt: pin.salt, pin_hash: pin.hash, derniere_connexion: null, boutique_id: null,
+  pin_a_changer: false, token_version: 0, ...extra,
 });
 db.t.comptes = [
   mkCompte(P1, "awa", "Awa Ndiaye"),
   mkCompte(P2, "moussa", "Moussa Ba"),
   mkCompte(P3, "sansboutique", "Sans Boutique"),
   mkCompte(P4, "isole", "Compte Isole"),
+  mkCompte(P5, "nouveau", "Compte Nouveau", "partner", { pin_a_changer: true }),
   mkCompte(VERROU, "verrou", "Compte Verrou"),
   mkCompte(INACTIF, "inactif", "Compte Inactif", "partner", { actif: false }),
   mkCompte(STAFF, "vendeur1", "Vendeur", "staff"),
@@ -57,6 +60,7 @@ db.t.membres_organisation = [
   { id: "m5", organisation_id: ORG1, compte_id: P2, role: "lecture", actif: true, created_at: D3 },
   { id: "m6", organisation_id: ORG5, compte_id: P3, role: "proprietaire", actif: true, created_at: D3 },
   { id: "m7", organisation_id: ORG2, compte_id: P2, role: "lecture", actif: false, created_at: D3 },
+  { id: "m8", organisation_id: ORG1, compte_id: P5, role: "lecture", actif: true, created_at: D3 },
 ];
 
 const H = await charger("partenaire-auth");
@@ -125,6 +129,7 @@ assert.ok(tokenA);
 assert.equal(connexion.nom, "Awa Ndiaye");
 assert.equal(connexion.role, "partner");
 assert.equal(connexion.expires_in, 28800);
+assert.equal(connexion.pin_a_changer, false);
 assert.deepEqual(Object.keys(connexion.compte).sort(), ["derniere_connexion", "id", "login", "nom", "role"]);
 assert.equal(connexion.compte.id, P1);
 assert.equal(connexion.compte.login, "awa");
@@ -142,6 +147,7 @@ assert.equal(charge.sub, P1);
 assert.equal(charge.nom, "Awa Ndiaye");
 assert.equal(charge.role, "partner");
 assert.equal(charge.boutique_id, null);
+assert.equal(charge.token_version, 0);
 assert.ok(charge.exp >= t0 + 28800 && charge.exp <= t1 + 28800);
 const { token: _jeton, ...connexionSansJeton } = connexion;
 const texteConnexion = JSON.stringify(connexionSansJeton);
@@ -198,8 +204,12 @@ const tLivreur = await jeton({ sub: LIVREUR, nom: "Livreur", role: "livreur" });
 for (const t of [tStaff, tAdmin, tLivreur, await jeton({ sub: "fantome", nom: "Fantome", role: "partner" })]) {
   assert.equal((await call({ action: "profil" }, { token: t })).status, 401);
 }
-const jetonExpire = await signActeur({ sub: P1, nom: "Awa Ndiaye", role: "partner", boutique_id: null }, -10);
+const jetonExpire = await signActeur({ sub: P1, nom: "Awa Ndiaye", role: "partner", boutique_id: null, token_version: 0 }, -10);
 assert.equal((await call({ action: "profil" }, { token: jetonExpire })).status, 401);
+for (const version of [undefined, -1, 1, "0"]) {
+  const jetonInvalide = await signActeur({ sub: P1, nom: "Awa Ndiaye", role: "partner", boutique_id: null, token_version: version });
+  assert.equal((await call({ action: "profil" }, { token: jetonInvalide })).status, 401, String(version));
+}
 const [chargeToken, signatureToken] = tokenA.split(".");
 const altere = (chargeToken[0] === "e" ? "f" : "e") + chargeToken.slice(1) + "." + signatureToken;
 assert.equal((await call({ action: "profil" }, { token: altere })).status, 401);
@@ -344,25 +354,72 @@ r = await call({ login: "moussa", pin: "123456" });
 assert.equal(r.status, 401);
 r = await call({ login: "moussa", pin: "98765432" });
 assert.equal(r.status, 200);
-const tokenB2 = (await r.json()).token;
+const b2bis = await r.json();
+assert.equal(b2bis.pin_a_changer, false);
+const tokenB2 = b2bis.token;
 
 r = await call({ action: "pin", pin_actuel: "98765432", nouveau_pin: "1234567" }, { token: tokenB2 });
 assert.equal(r.status, 200);
 compteP2 = db.t.comptes.find((c) => c.id === P2);
 assert.equal(compteP2.pin_hash, await hashPin("1234567", compteP2.pin_salt));
+assert.equal(compteP2.token_version, 2);
+assert.equal((await call({ action: "profil" }, { token: tokenB2 })).status, 401);
 r = await call({ login: "moussa", pin: "98765432" });
 assert.equal(r.status, 401);
 r = await call({ login: "moussa", pin: "1234567" });
 assert.equal(r.status, 200);
+const tokenB3 = (await r.json()).token;
+assert.equal((await call({ action: "profil" }, { token: tokenB3 })).status, 200);
 
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "654321" }, { token: tokenA });
 assert.equal(r.status, 200);
 const compteP1 = db.t.comptes.find((c) => c.id === P1);
 assert.equal(compteP1.pin_hash, await hashPin("654321", compteP1.pin_salt));
+assert.equal(compteP1.token_version, 1);
+assert.equal((await call({ action: "profil" }, { token: tokenA })).status, 401);
 r = await call({ login: "awa", pin: "123456" });
 assert.equal(r.status, 401);
 r = await call({ login: "awa", pin: "654321" });
 assert.equal(r.status, 200);
+const tokenA2 = (await r.json()).token;
+assert.equal((await call({ action: "profil" }, { token: tokenA2 })).status, 200);
+
+r = await call({ login: "nouveau", pin: "123456" });
+assert.equal(r.status, 200);
+const b5 = await r.json();
+assert.equal(b5.compte.id, P5);
+assert.equal(b5.pin_a_changer, true);
+const tokenP5 = b5.token;
+assert.equal(lectureJwt(tokenP5).token_version, 0);
+for (const corps of [
+  { action: "profil" },
+  { action: "choisir_organisation", organisation_id: ORG1 },
+  { action: "deconnexion" },
+  { action: "inconnue" },
+]) {
+  r = await call(corps, { token: tokenP5 });
+  assert.equal(r.status, 403, corps.action);
+  assert.equal((await r.json()).code, "pin_a_changer");
+}
+r = await call({ action: "changer_pin", pin_actuel: "000000", nouveau_pin: "246810" }, { token: tokenP5 });
+assert.equal(r.status, 401);
+let compteP5 = db.t.comptes.find((c) => c.id === P5);
+assert.equal(compteP5.token_version, 0);
+r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "246810" }, { token: tokenP5 });
+assert.equal(r.status, 200);
+compteP5 = db.t.comptes.find((c) => c.id === P5);
+assert.equal(compteP5.pin_a_changer, false);
+assert.equal(compteP5.token_version, 1);
+assert.equal((await call({ action: "profil" }, { token: tokenP5 })).status, 401);
+r = await call({ login: "nouveau", pin: "123456" });
+assert.equal(r.status, 401);
+r = await call({ login: "nouveau", pin: "246810" });
+assert.equal(r.status, 200);
+const b5bis = await r.json();
+assert.equal(b5bis.pin_a_changer, false);
+assert.equal(lectureJwt(b5bis.token).token_version, 1);
+const tokenP5b = b5bis.token;
+assert.equal((await call({ action: "profil" }, { token: tokenP5b })).status, 200);
 
 assert.equal((await call({ action: "deconnexion" })).status, 401);
 r = await call({ action: "deconnexion" }, { token: tokenP4 });
@@ -373,7 +430,14 @@ assert.equal(journalDeconnexion.length, 1);
 assert.equal(journalDeconnexion[0].ressource, "session");
 assert.equal(journalDeconnexion[0].acteur_role, "partner");
 assert.equal(journalDeconnexion[0].boutique_id, null);
+assert.equal(db.t.comptes.find((c) => c.id === P4).token_version, 1);
+assert.equal((await call({ action: "profil" }, { token: tokenP4 })).status, 401);
 r = await call({ action: "inconnue" }, { token: tokenP4 });
+assert.equal(r.status, 401);
+r = await call({ login: "isole", pin: "123456" });
+assert.equal(r.status, 200);
+const tokenP4b = (await r.json()).token;
+r = await call({ action: "inconnue" }, { token: tokenP4b });
 assert.equal(r.status, 400);
 assert.equal((await r.json()).error, "Action inconnue");
 
@@ -382,6 +446,6 @@ assert.ok(journalConnexions.length >= 6);
 assert.ok(journalConnexions.every((j) => j.acteur_role === "partner" && j.ressource === "session" && j.ressource_id === null && j.boutique_id === null));
 assert.ok(journalConnexions.some((j) => j.acteur_id === P1 && j.acteur_nom === "Awa Ndiaye"));
 const texteJournal = JSON.stringify(db.t.journal);
-for (const interdit of ["123456", "654321", "98765432", "1234567", "pin_hash", "pin_salt"]) assert.equal(texteJournal.includes(interdit), false);
+for (const interdit of ["123456", "654321", "98765432", "1234567", "246810", "pin_hash", "pin_salt"]) assert.equal(texteJournal.includes(interdit), false);
 
 console.log("partenaire-auth.test OK");
