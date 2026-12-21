@@ -203,6 +203,33 @@ for (const f of [...FONCTIONS_ADMIN_TESTEES, "boutique-media"]) {
 assert.equal(await st(call("vendeur-commandes", "GET", T.liv)), 401);
 assert.equal(await st(call("vendeur-statut", "POST", T.liv, { id: "CMD-ABCD1234", statut: "preparation" })), 401);
 
+// --- Catalogue et stock : permissions des membres d'équipe ---
+for (const f of ["vendeur-catalogue", "vendeur-image", "vendeur-produit", "vendeur-produit-variantes", "vendeur-stock", "vendeur-variantes"]) H[f] = await charger(f);
+for (const id of ["own", "fin", "lec", "resp", "cat", "v1"]) db.t.comptes.find((c) => c.id === id).boutique_id = B1;
+db.t.comptes.push({ ...mk("rel", "Relation", "admin", "relation"), boutique_id: B1 }, { ...mk("vlec", "Vendeur lecture", "staff", "lecture"), boutique_id: B1 });
+T.rel = await jeton({ sub: "rel", nom: "Relation", role: "admin" });
+T.vlec = await jeton({ sub: "vlec", nom: "Vendeur lecture", role: "staff" });
+db.t.produits = [...(db.t.produits ?? []), { id: "riz-test", name: "Riz test", price: 500, category: "epicerie", actif: true, boutique_proprietaire_id: null }];
+
+assert.equal(await st(call("vendeur-catalogue", "GET", T.lec)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.rel)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.vlec)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.fin)), 403);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.liv)), 401);
+for (const [f, corps] of [["vendeur-image", {}], ["vendeur-produit", {}], ["vendeur-produit-variantes", {}], ["vendeur-variantes", {}]]) {
+  for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call(f, "POST", t, corps)), 403, `${f} doit refuser un rôle sans droit d'écriture`);
+  assert.equal(await st(call(f, "POST", T.cat, corps)), 400, `${f} doit laisser passer catalogue.modifier avant de valider le corps`);
+  assert.equal(await st(call(f, "POST", T.liv, corps)), 401, `${f} doit refuser un livreur`);
+}
+for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call("vendeur-catalogue", "POST", t, { produit_id: "riz-test", prix_xof: 500 })), 403);
+r = await call("vendeur-catalogue", "POST", T.cat, { produit_id: "riz-test", prix_xof: 500 });
+assert.equal(r.status, 201, JSON.stringify(await r.clone().json()));
+for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call("vendeur-stock", "POST", t, { id: "riz-test", disponible: false })), 403);
+assert.equal(await st(call("vendeur-stock", "POST", T.liv, { id: "riz-test", disponible: false })), 401);
+assert.equal(await st(call("vendeur-stock", "POST", T.cat, { id: "riz-test", disponible: false })), 200);
+assert.equal(await st(call("vendeur-stock", "POST", T.resp, { id: "riz-test", disponible: true })), 200);
+assert.equal(await st(call("vendeur-stock", "POST", T.v1, { id: "riz-test", disponible: false })), 200);
+
 // --- Contrôle statique des fonctions qui importent permissions.ts ---
 const dossierFonctions = new URL("../supabase/functions/", import.meta.url);
 const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: true })
