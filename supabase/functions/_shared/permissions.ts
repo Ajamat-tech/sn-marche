@@ -19,6 +19,7 @@ export const PERMISSIONS: Record<string, string> = {
   "avis.modérer": "Modérer les avis clients (publier, refuser, masquer)",
   "catalogue.voir": "Voir le catalogue",
   "catalogue.modifier": "Modifier le catalogue",
+  "stock.gerer": "Gérer la disponibilité et le stock des offres",
   "finance.voir": "Voir les commissions et relevés",
   "finance.emettre": "Émettre ou annuler un relevé de commission",
   "finance.regler": "Marquer un règlement comme payé",
@@ -54,7 +55,7 @@ export const ROLES: Record<string, { libelle: string; permissions: string[] }> =
   },
   catalogue: {
     libelle: "Catalogue et qualité",
-    permissions: ["tableau.voir", "boutiques.voir", "catalogue.voir", "catalogue.modifier", "contenu.voir", "avis.modérer"],
+    permissions: ["tableau.voir", "boutiques.voir", "catalogue.voir", "catalogue.modifier", "stock.gerer", "contenu.voir", "avis.modérer"],
   },
   relation: {
     libelle: "Commandes et relation client",
