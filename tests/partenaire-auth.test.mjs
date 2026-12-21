@@ -50,13 +50,13 @@ const D1 = "2026-01-15T10:00:00.000Z";
 const D2 = "2026-02-20T09:30:00.000Z";
 const D3 = "2026-03-01T08:00:00.000Z";
 db.t.membres_organisation = [
-  { id: "m1", organisation_id: ORG1, compte_id: P1, role: "membre", actif: true, created_at: D1 },
+  { id: "m1", organisation_id: ORG1, compte_id: P1, role: "lecture", actif: true, created_at: D1 },
   { id: "m2", organisation_id: ORG2, compte_id: P1, role: "proprietaire", actif: true, created_at: D2 },
   { id: "m3", organisation_id: ORG3, compte_id: P1, role: "proprietaire", actif: true, created_at: "2026-01-01T00:00:00.000Z" },
-  { id: "m4", organisation_id: ORG4, compte_id: P1, role: "membre", actif: false, created_at: "2026-01-02T00:00:00.000Z" },
-  { id: "m5", organisation_id: ORG1, compte_id: P2, role: "membre", actif: true, created_at: D3 },
+  { id: "m4", organisation_id: ORG4, compte_id: P1, role: "lecture", actif: false, created_at: "2026-01-02T00:00:00.000Z" },
+  { id: "m5", organisation_id: ORG1, compte_id: P2, role: "lecture", actif: true, created_at: D3 },
   { id: "m6", organisation_id: ORG5, compte_id: P3, role: "proprietaire", actif: true, created_at: D3 },
-  { id: "m7", organisation_id: ORG2, compte_id: P2, role: "membre", actif: false, created_at: D3 },
+  { id: "m7", organisation_id: ORG2, compte_id: P2, role: "lecture", actif: false, created_at: D3 },
 ];
 
 const H = await charger("partenaire-auth");
@@ -133,7 +133,7 @@ assert.equal(connexion.compte.role, "partner");
 assert.ok(connexion.compte.derniere_connexion);
 assert.equal(db.t.comptes.find((c) => c.id === P1).derniere_connexion, connexion.compte.derniere_connexion);
 assert.deepEqual(connexion.organisations, [
-  { id: ORG1, nom: "Boutique Alpha", type: "partenaire", statut: "actif", role: "membre", membre_id: "m1", depuis: D1 },
+  { id: ORG1, nom: "Boutique Alpha", type: "partenaire", statut: "actif", role: "lecture", membre_id: "m1", depuis: D1 },
   { id: ORG2, nom: "Boutique Zêta", type: "partenaire", statut: "actif", role: "proprietaire", membre_id: "m2", depuis: D2 },
 ]);
 assert.deepEqual(connexion.organisation_active, connexion.organisations[0]);
@@ -187,7 +187,7 @@ const tokenB = b2.token;
 assert.equal(b2.compte.id, P2);
 assert.equal(b2.organisations.length, 1);
 assert.equal(b2.organisations[0].id, ORG1);
-assert.equal(b2.organisations[0].role, "membre");
+assert.equal(b2.organisations[0].role, "lecture");
 assert.equal(b2.organisations[0].membre_id, "m5");
 assert.equal(b2.organisation_active.id, ORG1);
 
@@ -254,7 +254,7 @@ r = await call({ action: "choisir_organisation", organisation_id: ORG1 }, { toke
 assert.equal(r.status, 200);
 b = await r.json();
 assert.equal(b.ok, true);
-assert.deepEqual(b.organisation, { id: ORG1, nom: "Boutique Alpha", type: "partenaire", statut: "actif", role: "membre", membre_id: "m1", depuis: D1 });
+assert.deepEqual(b.organisation, { id: ORG1, nom: "Boutique Alpha", type: "partenaire", statut: "actif", role: "lecture", membre_id: "m1", depuis: D1 });
 r = await call({ action: "choisir_organisation", organisation_id: ORG2 }, { token: tokenA });
 assert.equal(r.status, 200);
 assert.equal((await r.json()).organisation.id, ORG2);
