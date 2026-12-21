@@ -92,7 +92,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
@@ -167,6 +167,8 @@ jobs:
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_indexes where schemaname = 'public' and indexname = 'journal_organisation_idx'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from public.journal where action = 'migration.journal_organisation' and ressource = 'journal' and ressource_id = '20261220120000'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal and tgenabled <> 'D'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_pkey'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_organisation_id_fkey' and confrelid = 'public.organisations'::regclass")" = "1"
@@ -195,3 +197,21 @@ jobs:
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'compte_id'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
+
+      - name: Garde du rollback baseline
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set +e
+          sortie="$(PGOPTIONS='' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql 2>&1)"
+          code=$?
+          set -e
+          test "$code" -ne 0
+          printf '%s\n' "$sortie" | grep -q 'ROLLBACK_BASELINE_REFUSE'
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" -gt 0
+          PGOPTIONS='-c app.rollback_baseline=autorise' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public'")" = "0"
+          PGOPTIONS='' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "0"

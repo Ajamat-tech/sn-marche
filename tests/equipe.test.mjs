@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { nouvelleBase, charger, jeton, appel } from "./harness.mjs";
 
 const B1 = "00000000-0000-4000-8000-0000000000b1", ORG = "00000000-0000-4000-8000-0000000000a1";
@@ -16,9 +17,10 @@ db.t.comptes = [
   mk("cat", "Cat", "admin", "catalogue"),
   mk("v1", "Vendeur", "staff"),
   mk("part", "Part", "partner"),
+  mk("liv", "Livreur", "livreur"),
 ];
 const T = {};
-for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"], ["part", "part", "Part", "partner"]])
+for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"], ["part", "part", "Part", "partner"], ["liv", "liv", "Livreur", "livreur"]])
   T[k] = await jeton({ sub: id, nom, role });
 const H = {};
 for (const f of ["admin-boutiques", "admin-comptes", "admin-journal", "admin-parametres", "admin-produits", "admin-commissions", "admin-contenu", "admin-equipe", "admin-acces", "admin-alertes", "boutique-media"]) H[f] = await charger(f);
@@ -187,4 +189,55 @@ assert.equal(await st(call("vendeur-statut", "POST", T.lec, { id: "CMD-ABCD1234"
 assert.equal(await st(call("vendeur-statut", "POST", T.fin, { id: "CMD-ABCD1234", statut: "preparation" })), 403);
 assert.notEqual(await st(call("vendeur-statut", "POST", T.resp, { id: "CMD-ABCD1234", statut: "preparation" })), 403);
 assert.equal(await st(call("vendeur-commandes", "GET", T.v1)), 200);                         // vendeur inchangé
+
+// --- Un rôle livreur ne franchit ni les fonctions admin ni celles qui appliquent les permissions ---
+const FONCTIONS_ADMIN_TESTEES = [
+  "admin-acces", "admin-alertes", "admin-avis", "admin-boutiques", "admin-commissions",
+  "admin-comptes", "admin-contenu", "admin-equipe", "admin-journal", "admin-livreurs",
+  "admin-missions", "admin-parametres", "admin-produits", "admin-visuels",
+];
+for (const f of [...FONCTIONS_ADMIN_TESTEES, "boutique-media"]) {
+  H[f] = await charger(f);
+  assert.equal(await st(call(f, "GET", T.liv)), 401, `${f} doit refuser un livreur`);
+}
+assert.equal(await st(call("vendeur-commandes", "GET", T.liv)), 401);
+assert.equal(await st(call("vendeur-statut", "POST", T.liv, { id: "CMD-ABCD1234", statut: "preparation" })), 401);
+
+// --- Contrôle statique des fonctions qui importent permissions.ts ---
+const dossierFonctions = new URL("../supabase/functions/", import.meta.url);
+const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: true })
+  .filter((entree) => entree.isDirectory() && entree.name !== "_shared")
+  .map((entree) => entree.name)
+  .filter((nom) => {
+    try {
+      return readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8").includes("../_shared/permissions.ts");
+    } catch {
+      return false;
+    }
+  })
+  .sort();
+assert.deepEqual(importateursPermissions, [
+  ...FONCTIONS_ADMIN_TESTEES,
+  "boutique-media",
+  "push-envoyer",
+  "vendeur-commandes",
+  "vendeur-statut",
+].sort(), "tout nouvel importateur de permissions.ts doit être audité ici");
+
+for (const nom of importateursPermissions) {
+  const source = readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8");
+  if (nom === "push-envoyer") {
+    assert.match(source, /memeSecret\([^\n]*config\.cron_secret/, "push-envoyer : secret cron comparé explicitement");
+    continue;
+  }
+  const appelsVerify = source.split("\n").filter((ligne) => /verifyActeur\(\s*req\s*,\s*\[/.test(ligne));
+  assert.ok(appelsVerify.length > 0, `${nom} importe permissions.ts sans verifyActeur`);
+  for (const ligne of appelsVerify) {
+    const roles = [...ligne.match(/verifyActeur\(\s*req\s*,\s*\[([^\]]*)\]/, ligne)[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+    assert.ok(!roles.includes("livreur"), `${nom} accepte le rôle livreur`);
+    if (roles.includes("staff") && roles.includes("admin")) {
+      assert.match(ligne, /\{\s*equipe:\s*true\s*\}/, `${nom} doit exiger { equipe: true } pour staff/admin`);
+    }
+  }
+}
 console.log("equipe.test OK");
