@@ -2,6 +2,7 @@ import { clientIp, hashPin, json, newPinRecord, preflight, safeEqual, signActeur
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { appartenancesOrganisation, type AppartenancePartenaire } from "../_shared/scope.ts";
+import { filtrerModulesActifs, messageModuleDesactive, MODULE_TABLEAU, moduleActif } from "../_shared/configuration.ts";
 
 const DUREE_SESSION = 8 * 3600;
 const MAX_ECHECS = 5;
@@ -27,6 +28,12 @@ type Compte = {
   token_version?: number;
 };
 type Appartenance = AppartenancePartenaire;
+
+const refusModule = () => json({
+  error: messageModuleDesactive(MODULE_TABLEAU),
+  code: "module_desactive",
+  module: MODULE_TABLEAU,
+}, 403);
 
 const cleIp = (req: Request) => `partenaire-ip:${clientIp(req)}`;
 const cleLogin = (login: string) => `partenaire-login:${login}`;
@@ -99,6 +106,11 @@ Deno.serve(async (req) => {
     const app = await appartenancesOrganisation(db, compte.id, demande);
     if (!app) return json({ error: "Erreur serveur" }, 500);
     if (demande && !app.active) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
+    const actives = await filtrerModulesActifs(db, app.organisations, MODULE_TABLEAU);
+    if (!actives) return json({ error: "Erreur serveur" }, 500);
+    if (app.organisations.length > 0 && actives.length === 0) return refusModule();
+    if (demande && !actives.some((o) => o.id === demande)) return refusModule();
+    const active = demande ? actives.find((o) => o.id === demande) ?? null : actives[0] ?? null;
 
     await reinitialiserEssais(db, cles);
     const maintenant = new Date().toISOString();
@@ -109,7 +121,7 @@ Deno.serve(async (req) => {
     const pinAChanger = compte.pin_a_changer === true;
     const acteur: Acteur = { sub: compte.id, nom: compte.nom, role: "partner", boutique_id: null, token_version: version };
     const token = await signActeur(acteur, DUREE_SESSION);
-    await journaliser(db, acteur, "connexion", "session", null, null, null, null, app.active?.id ?? null);
+    await journaliser(db, acteur, "connexion", "session", null, null, null, null, active?.id ?? null);
     return json({
       token,
       nom: compte.nom,
@@ -118,7 +130,7 @@ Deno.serve(async (req) => {
       pin_a_changer: pinAChanger,
       compte: { id: compte.id, login: compte.login, nom: compte.nom, role: compte.role, derniere_connexion: maintenant },
       organisations: app.organisations,
-      organisation_active: app.active,
+      organisation_active: active,
     });
   }
 
@@ -142,11 +154,16 @@ Deno.serve(async (req) => {
     const app = await appartenancesOrganisation(db, acteur.sub, demande);
     if (!app) return json({ error: "Erreur serveur" }, 500);
     if (demande && !app.active) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
+    const actives = await filtrerModulesActifs(db, app.organisations, MODULE_TABLEAU);
+    if (!actives) return json({ error: "Erreur serveur" }, 500);
+    if (app.organisations.length > 0 && actives.length === 0) return refusModule();
+    if (demande && !actives.some((o) => o.id === demande)) return refusModule();
+    const active = demande ? actives.find((o) => o.id === demande) ?? null : actives[0] ?? null;
     return json({
       ok: true,
       compte: { id: compte.id, login: compte.login, nom: compte.nom, role: compte.role, derniere_connexion: compte.derniere_connexion ?? null },
       organisations: app.organisations,
-      organisation_active: app.active,
+      organisation_active: active,
     });
   }
 
@@ -157,6 +174,9 @@ Deno.serve(async (req) => {
     if (!app) return json({ error: "Erreur serveur" }, 500);
     const organisation = app.organisations.find((o) => o.id === demande);
     if (!organisation) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
+    const actif = await moduleActif(db, organisation.id, MODULE_TABLEAU);
+    if (actif === null) return json({ error: "Erreur serveur" }, 500);
+    if (!actif) return refusModule();
     await journaliser(db, acteur, "organisation.choisie", "organisation", organisation.id, null, null, null, organisation.id);
     return json({ ok: true, organisation });
   }

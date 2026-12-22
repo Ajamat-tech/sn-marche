@@ -1,4 +1,5 @@
 import { json, type Acteur } from "./auth.ts";
+import { messageModuleDesactive, moduleActif, moduleConnu } from "./configuration.ts";
 
 export const ROLES_ORGANISATION = [
   "proprietaire",
@@ -52,6 +53,7 @@ export type PorteePartenaire = {
 export type DemandePortee = {
   organisation_id?: unknown;
   boutique_id?: unknown;
+  module?: unknown;
 };
 
 export type ResultatPortee =
@@ -155,6 +157,20 @@ export async function resoudrePortee(db: any, acteur: Acteur, demande: DemandePo
   }
 
   const appartenance = app.active;
+  if (valeurs.module !== undefined) {
+    if (!moduleConnu(valeurs.module)) throw new Error(`Module inconnu : ${String(valeurs.module)}`);
+    const actif = await moduleActif(db, appartenance.id, valeurs.module);
+    if (actif === null) return { erreur: json({ error: "Erreur serveur" }, 500) };
+    if (!actif) {
+      return {
+        erreur: json({
+          error: messageModuleDesactive(valeurs.module),
+          code: "module_desactive",
+          module: valeurs.module,
+        }, 403),
+      };
+    }
+  }
   const boutiques = await boutiquesAutorisees(db, appartenance.id);
   if (!boutiques) return { erreur: json({ error: "Erreur serveur" }, 500) };
 
