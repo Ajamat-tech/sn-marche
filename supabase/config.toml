@@ -1,0 +1,97 @@
+project_id = "jnbyhtzqlwuvfjnfhkga"
+
+# Ces fonctions gèrent elles-mêmes l'authentification (PIN + jeton signé).
+[functions.catalogue]
+verify_jwt = false
+[functions.boutiques]
+verify_jwt = false
+[functions.commande]
+verify_jwt = false
+[functions.commande-marketplace]
+verify_jwt = false
+[functions.client-compte]
+verify_jwt = false
+[functions.client-commandes]
+verify_jwt = false
+[functions.paiement-verifier]
+verify_jwt = false
+[functions.vendeur-login]
+verify_jwt = false
+[functions.vendeur-commandes]
+verify_jwt = false
+[functions.vendeur-statut]
+verify_jwt = false
+[functions.vendeur-stock]
+verify_jwt = false
+[functions.vendeur-catalogue]
+verify_jwt = false
+[functions.vendeur-variantes]
+verify_jwt = false
+[functions.vendeur-image]
+verify_jwt = false
+[functions.vendeur-produit]
+verify_jwt = false
+[functions.vendeur-produit-variantes]
+verify_jwt = false
+[functions.admin-login]
+verify_jwt = false
+[functions.admin-produits]
+verify_jwt = false
+[functions.admin-parametres]
+verify_jwt = false
+[functions.admin-visuels]
+verify_jwt = false
+[functions.admin-comptes]
+verify_jwt = false
+[functions.admin-journal]
+verify_jwt = false
+[functions.suivi]
+verify_jwt = false
+[functions.admin-alertes]
+verify_jwt = false
+
+[functions.admin-boutiques]
+verify_jwt = false
+[functions.boutique-image]
+verify_jwt = false
+[functions.admin-commissions]
+verify_jwt = false
+[functions.contenu-site]
+verify_jwt = false
+[functions.admin-contenu]
+verify_jwt = false
+
+[functions.boutique-media]
+verify_jwt = false
+[functions.boutique-bannieres]
+verify_jwt = false
+
+[functions.admin-equipe]
+verify_jwt = false
+[functions.admin-acces]
+verify_jwt = false
+
+[functions.admin-livreurs]
+verify_jwt = false
+[functions.livreur-login]
+verify_jwt = false
+[functions.livreur-missions]
+verify_jwt = false
+[functions.admin-missions]
+verify_jwt = false
+[functions.client-avis]
+verify_jwt = false
+[functions.avis-boutique]
+verify_jwt = false
+[functions.admin-avis]
+verify_jwt = false
+[functions.push-abonnement]
+verify_jwt = false
+[functions.push-envoyer]
+verify_jwt = false
+[functions.admin-organisations]
+verify_jwt = false
+[functions.admin-partenaires]
+verify_jwt = false
+[functions.partenaire-auth]
+verify_jwt = false
