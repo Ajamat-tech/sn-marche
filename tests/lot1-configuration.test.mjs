@@ -18,8 +18,9 @@ const configSupabase = readFileSync(new URL("../supabase/config.toml", import.me
 assert.equal(/^\s*project_id\s*=/m.test(configSupabase), false, "config.toml ne doit pas figer de projet");
 assert.match(configSupabase, /^\[functions\.partenaire-auth\]$/m);
 assert.equal((configSupabase.match(/^\[functions\.[a-z0-9-]+\]$/gm) ?? []).length, 45);
-const exploitation = readFileSync(new URL("../docs/partner-dashboard/EXPLOITATION_PARTENAIRE.md", import.meta.url), "utf8");
-assert.match(exploitation, /--project-ref <ref>/);
+const readmeSupabase = readFileSync(new URL("../supabase/README.md", import.meta.url), "utf8");
+assert.match(readmeSupabase, /--project-ref <ref>/i);
+assert.match(readmeSupabase, /PIN_PEPPER/);
 
 const ORG_A = "00000000-0000-4000-8000-0000000000a1";
 const ORG_B = "00000000-0000-4000-8000-0000000000a2";
