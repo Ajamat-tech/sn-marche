@@ -32,8 +32,13 @@ export function preflight(req: Request): Response | null {
 }
 
 export function clientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for") ?? "";
-  return fwd.split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "inconnue";
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+  const fwd = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((partie) => partie.trim())
+    .filter(Boolean);
+  return fwd.at(-1) ?? "inconnue";
 }
 
 const b64u = (buf: ArrayBuffer | Uint8Array): string =>
@@ -49,7 +54,7 @@ const hex = (buf: ArrayBuffer): string =>
   [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 // Comparaison en temps constant (évite les attaques par chronométrage).
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   const x = enc.encode(a), y = enc.encode(b);
   let diff = x.length ^ y.length;
   for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
@@ -65,6 +70,40 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
     256,
   );
   return hex(bits);
+}
+
+export function pinPepper(): string {
+  return env("PIN_PEPPER");
+}
+
+async function hashPinPartenaireAvec(pin: string, salt: string, pepper: string): Promise<string> {
+  const pepperKey = await crypto.subtle.importKey("raw", enc.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", pepperKey, enc.encode(pin));
+  const key = await crypto.subtle.importKey("raw", signature, "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100_000 },
+    key,
+    256,
+  );
+  return "v2$" + hex(bits);
+}
+
+export async function hashPinPartenaire(pin: string, salt: string): Promise<string> {
+  return hashPinPartenaireAvec(pin, salt, pinPepper());
+}
+
+export async function newPartnerPinRecord(pin: string): Promise<{ salt: string; hash: string }> {
+  const pepper = pinPepper();
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  return { salt, hash: await hashPinPartenaireAvec(pin, salt, pepper) };
+}
+
+export async function pinPartenaireMatches(pin: string, salt: string, hash: string): Promise<boolean> {
+  const pepper = pinPepper();
+  if (hash.startsWith("v2$")) {
+    return safeEqual(await hashPinPartenaireAvec(pin, salt, pepper), hash);
+  }
+  return safeEqual(await hashPin(pin, salt), hash);
 }
 
 export type Role = "vendeur" | "admin";
@@ -93,9 +132,9 @@ export async function pinMatches(pin: string, role: Role, db?: any): Promise<boo
 const hmacKey = (usages: KeyUsage[]) =>
   crypto.subtle.importKey("raw", enc.encode(env("TOKEN_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, usages);
 
-/** Profils actifs : admin (tout), staff (commandes + stock) et livreur (missions assignées). */
-export type Profil = "staff" | "admin" | "livreur";
-export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null };
+/** Profils actifs : admin (tout), staff (commandes + stock), livreur (missions assignées) et partner (espace partenaire). */
+export type Profil = "staff" | "admin" | "livreur" | "partner";
+export type Acteur = { sub: string; nom: string; role: Profil; boutique_id?: string | null; token_version?: number; pin_a_changer?: boolean };
 
 /** Compte principal (PIN en secret d'environnement) et PIN partagé hérité (tant qu'aucun compte staff n'existe). */
 export const ACTEUR_ROOT = "root";
@@ -136,6 +175,12 @@ export async function verifyActeur(req: Request, allowed: Profil[], db: any, opt
     if (!(c && c.actif && c.role === d.role)) return null;
     // Un membre d'équipe (rôle autre que propriétaire) n'agit que dans l'espace admin : jamais dans l'espace vendeur.
     if (c.role === "admin" && c.equipe_role && c.equipe_role !== "proprietaire" && !opts?.equipe && allowed.includes("staff")) return null;
+    if (c.role === "partner") {
+      const version = Number.isInteger(d.token_version) ? d.token_version : -1;
+      const versionCompte = Number.isInteger(c.token_version) ? c.token_version : 0;
+      if (version < 0 || version !== versionCompte) return null;
+      return { sub: c.id, nom: c.nom, role: c.role, boutique_id: null, token_version: versionCompte, pin_a_changer: c.pin_a_changer === true };
+    }
     return { sub: c.id, nom: c.nom, role: c.role, boutique_id: c.boutique_id ?? null };
   } catch {
     return null;

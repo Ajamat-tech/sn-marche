@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { nouvelleBase, charger, jeton, appel } from "./harness.mjs";
 
 const B1 = "00000000-0000-4000-8000-0000000000b1", ORG = "00000000-0000-4000-8000-0000000000a1";
@@ -6,7 +7,7 @@ const db = nouvelleBase();
 db.t.organisations = [{ id: ORG, nom: "P" }];
 db.t.boutiques = [{ id: B1, organisation_id: ORG, slug: "pieds-nus", nom_public: "Pieds Nus", statut: "en_attente", plan_code: "starter", modes_livraison: ["plateforme"], categories: [], est_boutique_proprietaire: false }];
 db.t.boutiques_compteurs = [{ boutique_id: B1, nb_produits: 12, nb_vendeurs: 1, nb_commandes: 0, nb_bannieres: 0 }];
-const mk = (id, nom, role, equipe_role) => ({ id, login: nom.toLowerCase(), nom, role, equipe_role: equipe_role ?? null, actif: true, pin_salt: "s", pin_hash: "h", created_at: "2026-01-01" });
+const mk = (id, nom, role, equipe_role, extra = {}) => ({ id, login: nom.toLowerCase(), nom, role, equipe_role: equipe_role ?? null, actif: true, pin_salt: "s", pin_hash: "h", created_at: "2026-01-01", ...extra });
 db.t.comptes = [
   mk("own", "Owner", "admin"),                 // compte historique sans rôle d'équipe = propriétaire
   mk("acq", "Acq", "admin", "acquisition"),
@@ -15,10 +16,12 @@ db.t.comptes = [
   mk("resp", "Resp", "admin", "responsable"),
   mk("cat", "Cat", "admin", "catalogue"),
   mk("v1", "Vendeur", "staff"),
+  mk("part", "Part", "partner", null, { token_version: 0, pin_a_changer: false }),
+  mk("liv", "Livreur", "livreur"),
 ];
 const T = {};
-for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"]])
-  T[k] = await jeton({ sub: id, nom, role });
+for (const [k, id, nom, role] of [["root", "root", "Root", "admin"], ["own", "own", "Owner", "admin"], ["acq", "acq", "Acq", "admin"], ["fin", "fin", "Fin", "admin"], ["lec", "lec", "Lec", "admin"], ["resp", "resp", "Resp", "admin"], ["cat", "cat", "Cat", "admin"], ["v1", "v1", "Vendeur", "staff"], ["part", "part", "Part", "partner"], ["liv", "liv", "Livreur", "livreur"]])
+  T[k] = await jeton({ sub: id, nom, role, ...(role === "partner" ? { token_version: 0 } : {}) });
 const H = {};
 for (const f of ["admin-boutiques", "admin-comptes", "admin-journal", "admin-parametres", "admin-produits", "admin-commissions", "admin-contenu", "admin-equipe", "admin-acces", "admin-alertes", "boutique-media"]) H[f] = await charger(f);
 const call = (f, m, t, c, q = "") => appel(H[f], m, f + q, t, c);
@@ -70,6 +73,12 @@ assert.ok((await r.json()).every((c) => c.role !== "admin"), "l'acquisition ne v
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "creer", login: "boss", nom: "B", role: "admin", pin: "1234", boutique_id: B1 })), 403);
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "pin", id: "own", pin: "9999" })), 403);   // ne peut pas réinitialiser le PIN du propriétaire
 assert.equal(await st(call("admin-comptes", "POST", T.acq, { action: "pin", id: "v1", pin: "9999" })), 200);
+// Un compte partenaire est hors de admin-comptes : invisible et intouchable, même par le propriétaire.
+const comptesOwn = await (await call("admin-comptes", "GET", T.own)).json();
+assert.ok(!comptesOwn.some((c) => c.id === "part"), "le compte partenaire reste hors de admin-comptes");
+for (const action of [{ action: "pin", id: "part", pin: "9999" }, { action: "actif", id: "part", actif: false }, { action: "boutique", id: "part", boutique_id: B1 }])
+  assert.equal(await st(call("admin-comptes", "POST", T.own, action)), 403);
+assert.equal(await st(call("admin-comptes", "POST", T.own, { action: "creer", login: "part2", nom: "Part 2", role: "partner", pin: "1234", boutique_id: B1 })), 403);
 
 // --- Équipe ---
 r = await call("admin-equipe", "GET", T.acq, undefined, "?moi=1");
@@ -94,10 +103,22 @@ assert.ok(db.t.journal === undefined || true);
 
 // --- Un membre d'équipe n'entre pas dans l'espace vendeur ---
 const { verifyActeur } = await import("../supabase/functions/_shared/auth.ts");
+const { roleEquipe, exiger, permissionsDe } = await import("../supabase/functions/_shared/permissions.ts");
 const reqDe = (t) => new Request("https://x", { headers: { authorization: "Bearer " + t } });
 assert.equal(await verifyActeur(reqDe(T.acq), ["staff", "admin"], db), null);                // refusé dans une fonction vendeur
 assert.ok(await verifyActeur(reqDe(T.acq), ["admin"], db));                                  // accepté en espace admin
 assert.ok(await verifyActeur(reqDe(T.own), ["staff", "admin"], db));                         // propriétaire : inchangé
+// Un jeton partenaire n'entre ni dans l'espace staff ni dans l'espace admin.
+assert.equal(await verifyActeur(reqDe(T.part), ["staff", "admin"], db), null);
+assert.equal(await verifyActeur(reqDe(T.part), ["admin"], db), null);
+const partActeur = await verifyActeur(reqDe(T.part), ["partner"], db);
+assert.ok(partActeur);
+assert.equal(await roleEquipe(db, partActeur), "partner");                                    // jamais de repli proprietaire
+assert.deepEqual(await permissionsDe(db, partActeur), { role: "partner", permissions: [], temporaires: [] });
+const refusPart = await exiger(db, partActeur, "tableau.voir");
+assert.ok(refusPart); assert.equal(refusPart.status, 403);
+const refusPartJson = await refusPart.json();
+assert.equal(refusPartJson.code, "permission_refusee"); assert.equal(refusPartJson.role, "partner"); assert.equal(refusPartJson.accordable, false);
 
 // --- Demandes d'accès ---
 r = await call("admin-acces", "POST", T.lec, { action: "demander", permission: "boutiques.modifier", motif: "ok" });
@@ -168,4 +189,99 @@ assert.equal(await st(call("vendeur-statut", "POST", T.lec, { id: "CMD-ABCD1234"
 assert.equal(await st(call("vendeur-statut", "POST", T.fin, { id: "CMD-ABCD1234", statut: "preparation" })), 403);
 assert.notEqual(await st(call("vendeur-statut", "POST", T.resp, { id: "CMD-ABCD1234", statut: "preparation" })), 403);
 assert.equal(await st(call("vendeur-commandes", "GET", T.v1)), 200);                         // vendeur inchangé
+
+// --- Un rôle livreur ne franchit ni les fonctions admin ni celles qui appliquent les permissions ---
+const FONCTIONS_ADMIN_TESTEES = [
+  "admin-acces", "admin-alertes", "admin-avis", "admin-boutiques", "admin-commissions",
+  "admin-comptes", "admin-contenu", "admin-equipe", "admin-journal", "admin-livreurs",
+  "admin-missions", "admin-organisations", "admin-parametres", "admin-partenaires", "admin-produits", "admin-visuels",
+];
+for (const f of [...FONCTIONS_ADMIN_TESTEES, "boutique-media"]) {
+  H[f] = await charger(f);
+  assert.equal(await st(call(f, "GET", T.liv)), 401, `${f} doit refuser un livreur`);
+}
+assert.equal(await st(call("vendeur-commandes", "GET", T.liv)), 401);
+assert.equal(await st(call("vendeur-statut", "POST", T.liv, { id: "CMD-ABCD1234", statut: "preparation" })), 401);
+
+// --- Catalogue et stock : permissions des membres d'équipe ---
+for (const f of ["vendeur-catalogue", "vendeur-image", "vendeur-produit", "vendeur-produit-variantes", "vendeur-stock", "vendeur-variantes"]) H[f] = await charger(f);
+for (const id of ["own", "fin", "lec", "resp", "cat", "v1"]) db.t.comptes.find((c) => c.id === id).boutique_id = B1;
+db.t.comptes.push({ ...mk("rel", "Relation", "admin", "relation"), boutique_id: B1 }, { ...mk("vlec", "Vendeur lecture", "staff", "lecture"), boutique_id: B1 });
+T.rel = await jeton({ sub: "rel", nom: "Relation", role: "admin" });
+T.vlec = await jeton({ sub: "vlec", nom: "Vendeur lecture", role: "staff" });
+db.t.produits = [...(db.t.produits ?? []), { id: "riz-test", name: "Riz test", price: 500, category: "epicerie", actif: true, boutique_proprietaire_id: null }];
+
+assert.equal(await st(call("vendeur-catalogue", "GET", T.lec)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.rel)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.vlec)), 200);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.fin)), 403);
+assert.equal(await st(call("vendeur-catalogue", "GET", T.liv)), 401);
+for (const [f, corps] of [["vendeur-image", {}], ["vendeur-produit", {}], ["vendeur-produit-variantes", {}], ["vendeur-variantes", {}]]) {
+  for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call(f, "POST", t, corps)), 403, `${f} doit refuser un rôle sans droit d'écriture`);
+  assert.equal(await st(call(f, "POST", T.cat, corps)), 400, `${f} doit laisser passer catalogue.modifier avant de valider le corps`);
+  assert.equal(await st(call(f, "POST", T.liv, corps)), 401, `${f} doit refuser un livreur`);
+}
+for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call("vendeur-catalogue", "POST", t, { produit_id: "riz-test", prix_xof: 500 })), 403);
+r = await call("vendeur-catalogue", "POST", T.cat, { produit_id: "riz-test", prix_xof: 500 });
+assert.equal(r.status, 201, JSON.stringify(await r.clone().json()));
+for (const t of [T.lec, T.rel, T.vlec]) assert.equal(await st(call("vendeur-stock", "POST", t, { id: "riz-test", disponible: false })), 403);
+assert.equal(await st(call("vendeur-stock", "POST", T.liv, { id: "riz-test", disponible: false })), 401);
+assert.equal(await st(call("vendeur-stock", "POST", T.cat, { id: "riz-test", disponible: false })), 200);
+assert.equal(await st(call("vendeur-stock", "POST", T.resp, { id: "riz-test", disponible: true })), 200);
+assert.equal(await st(call("vendeur-stock", "POST", T.v1, { id: "riz-test", disponible: false })), 200);
+
+// --- A6 : compatibilité des comptes historiques sans rôle d'équipe ---
+// Un admin ou un staff dont equipe_role est nul reste propriétaire de secours :
+// lecture autorisée et écriture autorisée (le corps invalide prouve le passage de la permission).
+for (const t of [T.own, T.v1]) {
+  assert.equal(await st(call("vendeur-catalogue", "GET", t)), 200, "catalogue lisible sans equipe_role");
+  for (const f of ["vendeur-image", "vendeur-produit", "vendeur-produit-variantes", "vendeur-variantes", "vendeur-stock"]) {
+    assert.equal(await st(call(f, "POST", t, {})), 400, `${f} doit laisser passer un compte sans equipe_role`);
+  }
+  assert.equal(await st(call("vendeur-catalogue", "POST", t, {})), 400, "vendeur-catalogue doit laisser passer un compte sans equipe_role");
+}
+
+// --- Contrôle statique des fonctions qui importent permissions.ts ---
+const dossierFonctions = new URL("../supabase/functions/", import.meta.url);
+const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: true })
+  .filter((entree) => entree.isDirectory() && entree.name !== "_shared")
+  .map((entree) => entree.name)
+  .filter((nom) => {
+    try {
+      return readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8").includes("../_shared/permissions.ts");
+    } catch {
+      return false;
+    }
+  })
+  .sort();
+assert.deepEqual(importateursPermissions, [
+  ...FONCTIONS_ADMIN_TESTEES,
+  "boutique-media",
+  "push-envoyer",
+  "vendeur-catalogue",
+  "vendeur-commandes",
+  "vendeur-image",
+  "vendeur-produit",
+  "vendeur-produit-variantes",
+  "vendeur-statut",
+  "vendeur-stock",
+  "vendeur-variantes",
+].sort(), "tout nouvel importateur de permissions.ts doit être audité ici");
+
+for (const nom of importateursPermissions) {
+  const source = readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8");
+  if (nom === "push-envoyer") {
+    assert.match(source, /memeSecret\([^\n]*config\.cron_secret/, "push-envoyer : secret cron comparé explicitement");
+    continue;
+  }
+  const appelsVerify = source.split("\n").filter((ligne) => /verifyActeur\(\s*req\s*,\s*\[/.test(ligne));
+  assert.ok(appelsVerify.length > 0, `${nom} importe permissions.ts sans verifyActeur`);
+  for (const ligne of appelsVerify) {
+    const roles = [...ligne.match(/verifyActeur\(\s*req\s*,\s*\[([^\]]*)\]/, ligne)[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+    assert.ok(!roles.includes("livreur"), `${nom} accepte le rôle livreur`);
+    if (roles.includes("staff") && roles.includes("admin")) {
+      assert.match(ligne, /\{\s*equipe:\s*true\s*\}/, `${nom} doit exiger { equipe: true } pour staff/admin`);
+    }
+  }
+}
 console.log("equipe.test OK");

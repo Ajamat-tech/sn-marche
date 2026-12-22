@@ -53,6 +53,13 @@ jobs:
           npx --yes tsx@4.23.15 visuels.test.mjs
           npx --yes tsx@4.23.15 vitrine.test.mjs
           npx --yes tsx@4.23.15 equipe.test.mjs
+          npx --yes tsx@4.23.15 partenaire-auth.test.mjs
+          npx --yes tsx@4.23.15 partenaire-scope.test.mjs
+          npx --yes tsx@4.23.15 partenaire-permissions.test.mjs
+          npx --yes tsx@4.23.15 lot1-admin-boutiques.test.mjs
+          npx --yes tsx@4.23.15 lot1-admin-partenaires.test.mjs
+          npx --yes tsx@4.23.15 lot1-admin-organisations.test.mjs
+          npx --yes tsx@4.23.15 lot1-configuration.test.mjs
           npx --yes tsx@4.23.15 livreurs.test.mjs
           npx --yes tsx@4.23.15 commandes-admin.test.mjs
           npx --yes tsx@4.23.15 missions.test.mjs
@@ -92,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
@@ -144,13 +151,168 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261216100000_produits_variantes_persistance.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218090000_code_livraison_missions.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_avis_moderes.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220100000_lot1_socle_multi_boutiques.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220110000_lot1_membres_organisation.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220120000_lot1_journal_organisation.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220130000_lot1_organisation_configuration.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_lot1_comptes_securite.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222100000_lot1_transactions_comptes.sql
           done
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "43"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "44"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
-          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "16"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "19"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "11"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from public.push_config")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_class where relname in ('push_config','push_abonnements','push_envois') and relrowsecurity")" = "3"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'missions_logistiques' and column_name = 'code_livraison'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'missions_logistiques_code_livraison_check'")" = "1"
           test "$(psql -h localhost -U postgres -tAc "select column_default from information_schema.columns where table_schema = 'public' and table_name = 'evaluations' and column_name = 'statut'")" = "'en_attente'::text"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'evaluations_statut_check' and pg_get_constraintdef(oid) ~ 'en_attente' and pg_get_constraintdef(oid) ~ 'refuse' and pg_get_constraintdef(oid) ~ 'masque'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'compte_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'user_id'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_compte_id_fkey' and confrelid = 'public.comptes'::regclass")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_organisation_id_compte_id_key'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'membres_organisation_role_check' and pg_get_constraintdef(oid) ~ 'acquisition' and pg_get_constraintdef(oid) ~ 'lecture' and pg_get_constraintdef(oid) !~ 'gerant'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_indexes where schemaname = 'public' and indexname = 'journal_organisation_idx'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from public.journal where action = 'migration.journal_organisation' and ressource = 'journal' and ressource_id = '20261220120000'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal and tgenabled <> 'D'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_pkey'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_organisation_id_fkey' and confrelid = 'public.organisations'::regclass")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_constraint where conname = 'organisation_configuration_cle_check'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_class where relname = 'organisation_configuration' and relrowsecurity")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name = 'pin_a_changer' and column_default = 'false' and is_nullable = 'NO'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name = 'token_version' and column_default = '0' and is_nullable = 'NO'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'trg_comptes_securite' and tgrelid = 'public.comptes'::regclass and not tgisinternal and tgenabled <> 'D'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('anon', 'public.comptes_securite()', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('authenticated', 'public.comptes_securite()', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('service_role', 'public.comptes_securite()', 'EXECUTE')")" = "t"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('creer_organisation_proprietaire', 'supprimer_compte_partenaire') and p.prosecdef")" = "2"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('anon', 'public.creer_organisation_proprietaire(text,text,text,text,text,text,text,text,jsonb,text,text,text,text)', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('authenticated', 'public.creer_organisation_proprietaire(text,text,text,text,text,text,text,text,jsonb,text,text,text,text)', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('service_role', 'public.creer_organisation_proprietaire(text,text,text,text,text,text,text,text,jsonb,text,text,text,text)', 'EXECUTE')")" = "t"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('anon', 'public.supprimer_compte_partenaire(uuid,text)', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('authenticated', 'public.supprimer_compte_partenaire(uuid,text)', 'EXECUTE')")" = "f"
+          test "$(psql -h localhost -U postgres -tAc "select has_function_privilege('service_role', 'public.supprimer_compte_partenaire(uuid,text)', 'EXECUTE')")" = "t"
+
+      - name: Baseline sur base vide
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          drop schema public cascade;
+          create schema public;
+          SQL
+          for passage in 1 2; do
+            for fichier in supabase/migrations/*.sql; do
+              psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$fichier"
+            done
+          done
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "44"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "19"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_policies where schemaname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "11"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'journal_no_update' and tgrelid = 'public.journal'::regclass and not tgisinternal")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'membres_organisation' and column_name = 'compte_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'journal' and column_name = 'organisation_id'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'organisation_configuration'")" = "1"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'trg_comptes_securite' and tgrelid = 'public.comptes'::regclass and not tgisinternal and tgenabled <> 'D'")" = "1"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          do $test$
+          declare
+            v_version integer;
+            v_pin_a_changer boolean;
+          begin
+            insert into public.comptes (login, nom, role, pin_salt, pin_hash, pin_a_changer)
+            values ('ci-securite-partenaire', 'CI', 'partner', 's', 'h', false);
+            select token_version, pin_a_changer into v_version, v_pin_a_changer
+              from public.comptes where login = 'ci-securite-partenaire';
+            if v_version <> 0 or not v_pin_a_changer then
+              raise exception 'compte partenaire neuf : pin_a_changer doit etre vrai et token_version nul';
+            end if;
+
+            update public.comptes set actif = false where login = 'ci-securite-partenaire';
+            select token_version into v_version from public.comptes where login = 'ci-securite-partenaire';
+            if v_version <> 1 then
+              raise exception 'desactivation : token_version attendu 1, observe %', v_version;
+            end if;
+
+            update public.comptes set actif = true where login = 'ci-securite-partenaire';
+            update public.comptes set pin_hash = 'h2' where login = 'ci-securite-partenaire';
+            select token_version into v_version from public.comptes where login = 'ci-securite-partenaire';
+            if v_version <> 2 then
+              raise exception 'changement de pin_hash : token_version attendu 2, observe %', v_version;
+            end if;
+
+            update public.comptes set pin_hash = 'h3', token_version = token_version + 1
+              where login = 'ci-securite-partenaire';
+            select token_version into v_version from public.comptes where login = 'ci-securite-partenaire';
+            if v_version <> 3 then
+              raise exception 'pin_hash et incrementation explicite : token_version attendu 3, observe %', v_version;
+            end if;
+
+            update public.comptes set token_version = token_version + 1 where login = 'ci-securite-partenaire';
+            select token_version into v_version from public.comptes where login = 'ci-securite-partenaire';
+            if v_version <> 4 then
+              raise exception 'deconnexion : token_version attendu 4, observe %', v_version;
+            end if;
+
+            insert into public.comptes (login, nom, role, pin_salt, pin_hash, pin_a_changer)
+            values ('ci-securite-staff', 'CI', 'staff', 's', 'h', false);
+            select token_version, pin_a_changer into v_version, v_pin_a_changer
+              from public.comptes where login = 'ci-securite-staff';
+            if v_version <> 0 or v_pin_a_changer then
+              raise exception 'compte staff : pin_a_changer doit rester faux et token_version nul';
+            end if;
+
+            delete from public.comptes where login in ('ci-securite-partenaire', 'ci-securite-staff');
+          end
+          $test$;
+          SQL
+
+      - name: Rollback sécurité comptes
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261221120000_lot1_comptes_securite_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name in ('pin_a_changer', 'token_version')")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger where tgname = 'trg_comptes_securite' and tgrelid = 'public.comptes'::regclass and not tgisinternal")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "18"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "10"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_lot1_comptes_securite.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name in ('pin_a_changer', 'token_version')")" = "2"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "19"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "11"
+
+      - name: Rollback transactions comptes
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261222100000_lot1_transactions_comptes_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('creer_organisation_proprietaire', 'supprimer_compte_partenaire')")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "17"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222100000_lot1_transactions_comptes.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('creer_organisation_proprietaire', 'supprimer_compte_partenaire')")" = "2"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "19"
+
+      - name: Garde du rollback baseline
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set +e
+          sortie="$(PGOPTIONS='' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql 2>&1)"
+          code=$?
+          set -e
+          test "$code" -ne 0
+          printf '%s\n' "$sortie" | grep -q 'ROLLBACK_BASELINE_REFUSE'
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" -gt 0
+          PGOPTIONS='-c app.rollback_baseline=autorise' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "0"
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public'")" = "0"
+          PGOPTIONS='' psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261206000000_lot1_baseline_schema_down.sql
+          test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "0"

@@ -115,6 +115,23 @@ Deno.serve(async (req) => {
   const actuelle = creation ? null : await boutiqueExistante(db, id);
   if (!creation && !actuelle) return json({ error: "Boutique introuvable" }, 404);
 
+  const orgFournie = "organisation_id" in b ? b.organisation_id : undefined;
+  const orgFourniePresente = orgFournie !== undefined && orgFournie !== null && orgFournie !== "";
+  let nouvelleOrganisationId: string | null = creation ? null : actuelle.organisation_id;
+  let organisationCible: { id: string; metadata?: Record<string, unknown> | null } | null = null;
+  if (orgFourniePresente) {
+    const oid = txt(orgFournie, 36).toLowerCase();
+    if (!UUID.test(oid)) return json({ error: "Organisation invalide" }, 400);
+    const { data: orgRows, error: errOrg } = await db.from("organisations").select("*").eq("id", oid);
+    if (errOrg) return json({ error: "Erreur serveur" }, 500);
+    organisationCible = orgRows?.[0] ?? null;
+    if (!organisationCible) return json({ error: "Organisation introuvable" }, 400);
+    if (!creation && oid !== actuelle.organisation_id && actuelle.est_boutique_proprietaire === true) {
+      return json({ error: "La boutique principale ne peut pas changer d'organisation" }, 409);
+    }
+    nouvelleOrganisationId = oid;
+  }
+
   // Les champs absents d'un PATCH conservent leur valeur actuelle.
   const champ = <T>(nom: string, valeur: T): T => (nom in b ? (b[nom] as T) : valeur);
   const nomPublic = txt(champ("nom_public", actuelle?.nom_public ?? ""), 80);
@@ -255,56 +272,74 @@ Deno.serve(async (req) => {
   };
 
   if (creation) {
-    const activite = txt(b.activite, 60) || null;
-    const { data: org, error: eOrg } = await db.from("organisations").insert({
-      nom: nomPublic, type: "partenaire", statut: statutOrganisation(statut),
-      telephone, email, adresse: commun.adresse, ville: commun.ville,
-      metadata: { activite, cree_via: "admin-boutiques", slug },
-    }).select("id");
-    if (eOrg || !org?.[0]?.id) {
-      console.error("Création organisation :", eOrg?.message);
-      return json({ error: "Erreur serveur" }, 500);
+    const activite = organisationCible
+      ? (typeof organisationCible.metadata?.activite === "string" ? organisationCible.metadata.activite : null)
+      : (txt(b.activite, 60) || null);
+    let organisationId: string;
+    let organisationCreee: string | null = null;
+    if (organisationCible) {
+      organisationId = organisationCible.id;
+    } else {
+      const { data: org, error: eOrg } = await db.from("organisations").insert({
+        nom: nomPublic, type: "partenaire", statut: statutOrganisation(statut),
+        telephone, email, adresse: commun.adresse, ville: commun.ville,
+        metadata: { activite, cree_via: "admin-boutiques", slug },
+      }).select("id");
+      if (eOrg || !org?.[0]?.id) {
+        console.error("Création organisation :", eOrg?.message);
+        return json({ error: "Erreur serveur" }, 500);
+      }
+      organisationId = org[0].id;
+      organisationCreee = organisationId;
     }
     const { data, error } = await db.from("boutiques").insert({
-      ...commun, organisation_id: org[0].id, est_boutique_proprietaire: false,
+      ...commun, organisation_id: organisationId, est_boutique_proprietaire: false,
     }).select("id");
     if (error || !data?.[0]?.id) {
       console.error("Création boutique :", error?.message);
-      await db.from("organisations").delete().eq("id", org[0].id);
+      if (organisationCreee) await db.from("organisations").delete().eq("id", organisationCreee);
       if (error?.code === "23505") return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
       return json({ error: "Erreur serveur" }, 500);
     }
     await journaliser(db, acteur, "boutique.cree", "boutique", data[0].id, null, {
-      nom_public: nomPublic, slug, statut, plan_code: planCode, activite,
-    }, data[0].id);
-    return json({ ok: true, id: data[0].id, slug, organisation_id: org[0].id }, 201);
+      nom_public: nomPublic, slug, statut, plan_code: planCode, activite, organisation_id: organisationId,
+    }, data[0].id, organisationId);
+    return json({ ok: true, id: data[0].id, slug, organisation_id: organisationId }, 201);
   }
 
-  // Mise à jour : synchroniser l'organisation et journaliser les changements utiles.
-  const { data: orgActuelle } = await db.from("organisations").select("*").eq("id", actuelle.organisation_id);
-  const orgAvant = orgActuelle?.[0];
-  const { error } = await db.from("boutiques").update(commun).eq("id", id);
+  const deplacee = nouvelleOrganisationId !== actuelle.organisation_id;
+  const { error } = await db.from("boutiques").update({
+    ...commun,
+    ...(deplacee ? { organisation_id: nouvelleOrganisationId as string } : {}),
+  }).eq("id", id);
   if (error) {
     console.error("Modification boutique :", error.message);
     if (error.code === "23505") return json({ error: "Cette adresse de boutique est déjà prise" }, 409);
     return json({ error: "Erreur serveur" }, 500);
   }
-  if (orgAvant) {
-    const activite = "activite" in b ? (txt(b.activite, 60) || null) : (orgAvant.metadata?.activite ?? null);
-    const metadata = { ...(orgAvant.metadata ?? {}), activite };
+  const { data: orgRowsCible } = await db.from("organisations").select("*").eq("id", nouvelleOrganisationId);
+  const orgCible = organisationCible ?? orgRowsCible?.[0];
+  const { data: boutiquesOrg } = await db.from("boutiques").select("id").eq("organisation_id", nouvelleOrganisationId);
+  const orgSeule = (boutiquesOrg ?? []).filter((x: { id: string }) => x.id !== id).length === 0;
+  const creeVia = orgCible?.metadata?.cree_via ?? "admin-boutiques";
+  if (orgCible && orgSeule && creeVia === "admin-boutiques") {
+    const activite = "activite" in b ? (txt(b.activite, 60) || null) : (orgCible.metadata?.activite ?? null);
+    const metadata = { ...(orgCible.metadata ?? {}), activite };
     const { error: eOrg } = await db.from("organisations").update({
       nom: nomPublic, statut: statutOrganisation(statut), telephone, email,
       adresse: commun.adresse, ville: commun.ville, metadata, updated_at: new Date().toISOString(),
-    }).eq("id", actuelle.organisation_id);
+    }).eq("id", nouvelleOrganisationId);
     if (eOrg) console.error("Synchronisation organisation :", eOrg.message);
   }
   const avant = {
     nom_public: actuelle.nom_public, slug: actuelle.slug, statut: actuelle.statut,
     plan_code: actuelle.plan_code, modes_livraison: actuelle.modes_livraison,
+    organisation_id: actuelle.organisation_id,
   };
   const apres = {
     nom_public: nomPublic, slug, statut, plan_code: planCode, modes_livraison: modes,
+    organisation_id: nouvelleOrganisationId,
   };
-  await journaliser(db, acteur, "boutique.modifie", "boutique", id, avant, apres, id);
-  return json({ ok: true, id, slug });
+  await journaliser(db, acteur, deplacee ? "boutique.rattachee" : "boutique.modifie", "boutique", id, avant, apres, id, nouvelleOrganisationId);
+  return json({ ok: true, id, slug, organisation_id: nouvelleOrganisationId });
 });

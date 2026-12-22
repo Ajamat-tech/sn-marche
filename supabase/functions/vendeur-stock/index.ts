@@ -2,6 +2,7 @@
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { exiger } from "../_shared/permissions.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,8 +11,10 @@ Deno.serve(async (req) => {
   if (pre) return pre;
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
   const db = getDb();
-  const acteur = await verifyActeur(req, ["staff", "admin"], db);
+  const acteur = await verifyActeur(req, ["staff", "admin"], db, { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
+  const refus = await exiger(db, acteur, "stock.gerer", true);
+  if (refus) return refus;
 
   let id = "", offreId = "", disponible: unknown;
   try {

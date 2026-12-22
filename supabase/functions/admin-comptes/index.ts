@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
     const { data, error } = await db.from("comptes").select("*").order("created_at", { ascending: true });
     if (error) return json({ error: "Erreur serveur" }, 500);
     // deno-lint-ignore no-explicit-any
-    return json((data ?? []).filter((c: any) => droitEquipe || c.role !== "admin").map((c: any) => ({ id: c.id, login: c.login, nom: c.nom, role: c.role, equipe_role: c.equipe_role ?? null, actif: c.actif, boutique_id: c.boutique_id ?? null, created_at: c.created_at, derniere_connexion: c.derniere_connexion ?? null })));
+    return json((data ?? []).filter((c: any) => c.role !== "partner" && (droitEquipe || c.role !== "admin")).map((c: any) => ({ id: c.id, login: c.login, nom: c.nom, role: c.role, equipe_role: c.equipe_role ?? null, actif: c.actif, boutique_id: c.boutique_id ?? null, created_at: c.created_at, derniere_connexion: c.derniere_connexion ?? null })));
   }
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
     const nom = typeof b.nom === "string" ? b.nom.trim().slice(0, 60) : "";
     if (!/^[a-z0-9._-]{3,30}$/.test(login)) return json({ error: "Identifiant : 3 à 30 caractères (lettres, chiffres, . _ -)" }, 400);
     if (!nom) return json({ error: "Nom obligatoire" }, 400);
+    if (b.role === "partner") return json({ error: "Les comptes partenaires ne se gèrent pas ici" }, 403);
     if (!["staff", "admin"].includes(b.role)) return json({ error: "Rôle invalide" }, 400);
     if (b.role === "admin" && !droitEquipe) return json({ error: "Seul le propriétaire peut créer un compte administrateur (onglet Équipe)" }, 403);
     if (!pinOk(b.pin)) return json({ error: "Le PIN doit contenir de 4 à 8 chiffres" }, 400);
@@ -63,6 +64,7 @@ Deno.serve(async (req) => {
   const { data: cur } = id ? await db.from("comptes").select("*").eq("id", id) : { data: [] };
   const c = cur?.[0];
   if (!c) return json({ error: "Compte introuvable" }, 404);
+  if (c.role === "partner") return json({ error: "Les comptes partenaires ne se gèrent pas ici" }, 403);
   // Les comptes de l'équipe (admin) ne se gèrent que depuis l'onglet Équipe.
   if (c.role === "admin" && !droitEquipe) return json({ error: "Seul le propriétaire gère les comptes de l'équipe", code: "permission_refusee", permission: "equipe.gerer", accordable: false }, 403);
 
