@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { nouvelleBase, charger } from "./harness.mjs";
 import { newPinRecord } from "./functions/_shared/auth.ts";
 import {
@@ -12,6 +13,13 @@ import {
 } from "./functions/_shared/configuration.ts";
 import { resoudrePortee } from "./functions/_shared/scope.ts";
 import { appartenancesOrganisation } from "./functions/_shared/scope.ts";
+
+const configSupabase = readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8");
+assert.equal(/^\s*project_id\s*=/m.test(configSupabase), false, "config.toml ne doit pas figer de projet");
+assert.match(configSupabase, /^\[functions\.partenaire-auth\]$/m);
+assert.equal((configSupabase.match(/^\[functions\.[a-z0-9-]+\]$/gm) ?? []).length, 45);
+const exploitation = readFileSync(new URL("../docs/partner-dashboard/EXPLOITATION_PARTENAIRE.md", import.meta.url), "utf8");
+assert.match(exploitation, /--project-ref <ref>/);
 
 const ORG_A = "00000000-0000-4000-8000-0000000000a1";
 const ORG_B = "00000000-0000-4000-8000-0000000000a2";

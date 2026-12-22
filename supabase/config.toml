@@ -1,5 +1,3 @@
-project_id = "jnbyhtzqlwuvfjnfhkga"
-
 # Ces fonctions gèrent elles-mêmes l'authentification (PIN + jeton signé).
 [functions.catalogue]
 verify_jwt = false
