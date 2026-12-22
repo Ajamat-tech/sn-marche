@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nouvelleBase, charger, jeton, ENV } from "./harness.mjs";
-import { newPinRecord, hashPinPartenaire, signActeur } from "./functions/_shared/auth.ts";
+import { newPinRecord, newPartnerPinRecord, hashPinPartenaire, signActeur } from "./functions/_shared/auth.ts";
 
 const ORG1 = "00000000-0000-4000-8000-0000000000b1";
 const ORG2 = "00000000-0000-4000-8000-0000000000b2";
@@ -18,9 +18,11 @@ const ADMIN = "00000000-0000-4000-8000-0000000000a7";
 const LIVREUR = "00000000-0000-4000-8000-0000000000a8";
 const INACTIF = "00000000-0000-4000-8000-0000000000a9";
 const P5 = "00000000-0000-4000-8000-0000000000aa";
+const LEGACY = "00000000-0000-4000-8000-0000000000ab";
 
 const db = nouvelleBase();
-const pin = await newPinRecord("123456");
+const pin = await newPartnerPinRecord("123456");
+const pinLegacy = await newPinRecord("123456");
 const mkCompte = (id, login, nom, role = "partner", extra = {}) => ({
   id, login, nom, role, equipe_role: null, actif: true,
   pin_salt: pin.salt, pin_hash: pin.hash, derniere_connexion: null, boutique_id: null,
@@ -32,6 +34,7 @@ db.t.comptes = [
   mkCompte(P3, "sansboutique", "Sans Boutique"),
   mkCompte(P4, "isole", "Compte Isole"),
   mkCompte(P5, "nouveau", "Compte Nouveau", "partner", { pin_a_changer: true }),
+  mkCompte(LEGACY, "legacy", "Compte Legacy", "partner", { pin_salt: pinLegacy.salt, pin_hash: pinLegacy.hash }),
   mkCompte(VERROU, "verrou", "Compte Verrou"),
   mkCompte(INACTIF, "inactif", "Compte Inactif", "partner", { actif: false }),
   mkCompte(STAFF, "vendeur1", "Vendeur", "staff"),
@@ -61,6 +64,7 @@ db.t.membres_organisation = [
   { id: "m6", organisation_id: ORG5, compte_id: P3, role: "proprietaire", actif: true, created_at: D3 },
   { id: "m7", organisation_id: ORG2, compte_id: P2, role: "lecture", actif: false, created_at: D3 },
   { id: "m8", organisation_id: ORG1, compte_id: P5, role: "lecture", actif: true, created_at: D3 },
+  { id: "m9", organisation_id: ORG1, compte_id: LEGACY, role: "lecture", actif: true, created_at: D3 },
 ];
 
 const H = await charger("partenaire-auth");
@@ -117,6 +121,13 @@ for (const corps of [
   assert.equal(r.status, 401, corps.login);
   assert.equal((await r.json()).error, messageEchec);
 }
+const legacyAvant = db.t.comptes.find((c) => c.id === LEGACY);
+assert.ok(!legacyAvant.pin_hash.startsWith("v2$"));
+r = await call({ login: "legacy", pin: "123456" });
+assert.equal(r.status, 401);
+assert.equal((await r.json()).error, messageEchec);
+assert.equal(db.t.comptes.find((c) => c.id === LEGACY).pin_hash, pinLegacy.hash);
+assert.equal(db.t.comptes.find((c) => c.id === LEGACY).derniere_connexion, null);
 
 const ipConnexion = "10.30.0.1";
 const t0 = Math.floor(Date.now() / 1000);
@@ -382,6 +393,13 @@ assert.equal(r.status, 200);
 const tokenB3 = (await r.json()).token;
 assert.equal((await call({ action: "profil" }, { token: tokenB3 })).status, 200);
 
+const tokenLegacy = await signActeur({ sub: LEGACY, nom: "Compte Legacy", role: "partner", boutique_id: null, token_version: 0 });
+r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "654321" }, { token: tokenLegacy });
+assert.equal(r.status, 401);
+assert.equal((await r.json()).error, "PIN actuel incorrect");
+assert.equal(db.t.comptes.find((c) => c.id === LEGACY).pin_hash, pinLegacy.hash);
+assert.equal(db.t.comptes.find((c) => c.id === LEGACY).token_version, 0);
+
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "654321" }, { token: tokenA });
 assert.equal(r.status, 200);
 const compteP1 = db.t.comptes.find((c) => c.id === P1);
@@ -537,6 +555,8 @@ assert.equal(r.status, 500);
 assert.equal((await r.json()).error, "Configuration serveur incomplète");
 assert.equal(db.t.login_attempts.some((x) => x.ip === "partenaire-ip:10.71.0.1"), false);
 r = await call({ login: "awa", pin: "123456" }, { ip: "10.71.0.2" });
+assert.equal(r.status, 500);
+r = await call({ login: "legacy", pin: "123456" }, { ip: "10.71.0.3" });
 assert.equal(r.status, 500);
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "135790" }, { token: tokenP5b });
 assert.equal(r.status, 500);

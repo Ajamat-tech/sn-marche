@@ -100,10 +100,8 @@ export async function newPartnerPinRecord(pin: string): Promise<{ salt: string; 
 
 export async function pinPartenaireMatches(pin: string, salt: string, hash: string): Promise<boolean> {
   const pepper = pinPepper();
-  if (hash.startsWith("v2$")) {
-    return safeEqual(await hashPinPartenaireAvec(pin, salt, pepper), hash);
-  }
-  return safeEqual(await hashPin(pin, salt), hash);
+  const calcule = await hashPinPartenaireAvec(pin, salt, pepper);
+  return /^v2\$[0-9a-f]{64}$/.test(hash) && safeEqual(calcule, hash);
 }
 
 export type Role = "vendeur" | "admin";
