@@ -154,7 +154,7 @@ const texteConnexion = JSON.stringify(connexionSansJeton);
 for (const interdit of ["pin_hash", "pin_salt", "123456", pin.hash, pin.salt]) assert.equal(texteConnexion.includes(interdit), false);
 assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-login:awa" || x.ip === "partenaire-ip:" + ipConnexion).length, 0);
 
-r = await call({ login: "awa", pin: "123456", organisation_id: ORG2 });
+r = await call({ login: "awa", pin: "123456", organisation_id: ORG2.toUpperCase() });
 assert.equal(r.status, 200);
 let b = await r.json();
 assert.equal(b.organisation_active.id, ORG2);
@@ -268,6 +268,11 @@ assert.deepEqual(b.organisation, { id: ORG1, nom: "Boutique Alpha", type: "parte
 r = await call({ action: "choisir_organisation", organisation_id: ORG2 }, { token: tokenA });
 assert.equal(r.status, 200);
 assert.equal((await r.json()).organisation.id, ORG2);
+const journalChoix = db.t.journal.filter((j) => j.action === "organisation.choisie");
+assert.equal(journalChoix.length, 2);
+assert.ok(journalChoix.every((j) => j.acteur_id === P1 && j.acteur_role === "partner" && j.ressource === "organisation" && j.ressource_id === j.organisation_id && j.boutique_id === null && j.avant === null && j.apres === null));
+assert.deepEqual(journalChoix.map((j) => j.organisation_id), [ORG1, ORG2]);
+const journalAvantRefusChoix = db.t.journal.length;
 for (const org of [ORG3, ORG4, ORG_INCONNUE]) {
   r = await call({ action: "choisir_organisation", organisation_id: org }, { token: tokenA });
   assert.equal(r.status, 403, org);
@@ -279,6 +284,7 @@ assert.equal((await r.json()).code, "organisation_hors_portee");
 r = await call({ action: "choisir_organisation", organisation_id: ORG1 }, { token: tokenP4 });
 assert.equal(r.status, 403);
 assert.equal((await r.json()).code, "organisation_hors_portee");
+assert.equal(db.t.journal.length, journalAvantRefusChoix);
 
 for (let i = 0; i < 5; i++) {
   r = await call({ login: "verrou", pin: "000000" }, { ip: `10.40.0.${i + 1}` });
@@ -321,18 +327,22 @@ assert.equal((await r.json()).code, "pin_identique");
 assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-pin:" + P2).length, 0);
 
 const hashInitialP2 = db.t.comptes.find((c) => c.id === P2).pin_hash;
+const journalP2AvantEchecs = db.t.journal.length;
 for (let i = 0; i < 5; i++) {
   r = await call({ action: "changer_pin", pin_actuel: "000000", nouveau_pin: "654321" }, { token: tokenB });
   assert.equal(r.status, 401);
 }
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "654321" }, { token: tokenB });
 assert.equal(r.status, 429);
+assert.equal(db.t.journal.length, journalP2AvantEchecs);
 assert.equal(db.t.comptes.find((c) => c.id === P2).pin_hash, hashInitialP2);
 assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-pin:" + P2).length, 5);
 for (const a of db.t.login_attempts) if (a.ip === "partenaire-pin:" + P2) a.created_at = ancien;
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "98765432" }, { token: tokenB });
 assert.equal(r.status, 200);
 assert.equal((await r.json()).ok, true);
+assert.equal(db.t.journal.length, journalP2AvantEchecs + 1);
+assert.equal(db.t.journal.at(-1).action, "compte.pin");
 let compteP2 = db.t.comptes.find((c) => c.id === P2);
 assert.notEqual(compteP2.pin_salt, pin.salt);
 assert.notEqual(compteP2.pin_hash, hashInitialP2);
@@ -401,12 +411,33 @@ for (const corps of [
   assert.equal(r.status, 403, corps.action);
   assert.equal((await r.json()).code, "pin_a_changer");
 }
+r = await call({ action: "x".repeat(500) }, { token: tokenP5 });
+assert.equal(r.status, 403);
+assert.equal((await r.json()).code, "pin_a_changer");
+let journalP5 = db.t.journal.filter((j) => j.acteur_id === P5);
+const blocagesP5 = journalP5.filter((j) => j.action === "session.bloquee");
+assert.equal(blocagesP5.length, 5);
+assert.deepEqual(blocagesP5.map((j) => j.apres), [
+  { action: "profil", motif: "pin_a_changer" },
+  { action: "choisir_organisation", motif: "pin_a_changer" },
+  { action: "deconnexion", motif: "pin_a_changer" },
+  { action: "inconnue", motif: "pin_a_changer" },
+  { action: "inconnue", motif: "pin_a_changer" },
+]);
+assert.ok(blocagesP5.every((j) => j.ressource === "session" && j.ressource_id === null && j.avant === null && j.boutique_id === null && j.acteur_role === "partner"));
+assert.equal(JSON.stringify(journalP5).includes("x".repeat(10)), false);
+assert.equal(journalP5.some((j) => j.action === "compte.pin"), false);
+const journalP5AvantPin = db.t.journal.length;
 r = await call({ action: "changer_pin", pin_actuel: "000000", nouveau_pin: "246810" }, { token: tokenP5 });
 assert.equal(r.status, 401);
+assert.equal(db.t.journal.length, journalP5AvantPin);
 let compteP5 = db.t.comptes.find((c) => c.id === P5);
 assert.equal(compteP5.token_version, 0);
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "246810" }, { token: tokenP5 });
 assert.equal(r.status, 200);
+assert.equal(db.t.journal.length, journalP5AvantPin + 1);
+assert.equal(db.t.journal.at(-1).action, "compte.pin");
+assert.equal(db.t.journal.at(-1).acteur_id, P5);
 compteP5 = db.t.comptes.find((c) => c.id === P5);
 assert.equal(compteP5.pin_a_changer, false);
 assert.equal(compteP5.token_version, 1);
@@ -443,8 +474,16 @@ assert.equal((await r.json()).error, "Action inconnue");
 
 const journalConnexions = db.t.journal.filter((j) => j.action === "connexion");
 assert.ok(journalConnexions.length >= 6);
-assert.ok(journalConnexions.every((j) => j.acteur_role === "partner" && j.ressource === "session" && j.ressource_id === null && j.boutique_id === null));
+assert.ok(journalConnexions.every((j) => j.acteur_role === "partner" && j.ressource === "session" && j.ressource_id === null && j.boutique_id === null && Object.hasOwn(j, "organisation_id")));
 assert.ok(journalConnexions.some((j) => j.acteur_id === P1 && j.acteur_nom === "Awa Ndiaye"));
+const connexionsP1 = journalConnexions.filter((j) => j.acteur_id === P1);
+assert.equal(connexionsP1[0].organisation_id, ORG1);
+assert.equal(connexionsP1[1].organisation_id, ORG2);
+assert.ok(connexionsP1.slice(2).every((j) => j.organisation_id === ORG1));
+assert.ok(journalConnexions.filter((j) => j.acteur_id === P2).every((j) => j.organisation_id === ORG1));
+assert.ok(journalConnexions.filter((j) => j.acteur_id === P3).every((j) => j.organisation_id === ORG5));
+assert.ok(journalConnexions.filter((j) => j.acteur_id === P4).every((j) => j.organisation_id === null));
+assert.ok(db.t.journal.filter((j) => j.action === "organisation.choisie").every((j) => j.organisation_id === j.ressource_id));
 const texteJournal = JSON.stringify(db.t.journal);
 for (const interdit of ["123456", "654321", "98765432", "1234567", "246810", "pin_hash", "pin_salt"]) assert.equal(texteJournal.includes(interdit), false);
 

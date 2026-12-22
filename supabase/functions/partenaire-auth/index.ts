@@ -1,6 +1,7 @@
-import { clientIp, hashPin, json, newPinRecord, preflight, signActeur, verifyActeur, type Acteur } from "../_shared/auth.ts";
+import { clientIp, hashPin, json, newPinRecord, preflight, safeEqual, signActeur, verifyActeur, type Acteur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { appartenancesOrganisation, type AppartenancePartenaire } from "../_shared/scope.ts";
 
 const DUREE_SESSION = 8 * 3600;
 const MAX_ECHECS = 5;
@@ -9,6 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOGIN = /^[a-z0-9._-]{3,30}$/;
 const PIN = /^\d{6,8}$/;
 const ACTIONS_PIN = new Set(["changer_pin", "pin"]);
+const ACTIONS_SESSION = new Set(["profil", "choisir_organisation", "deconnexion"]);
 
 type Db = { from: (table: string) => any };
 type Compte = {
@@ -24,27 +26,7 @@ type Compte = {
   pin_a_changer?: boolean;
   token_version?: number;
 };
-type Membre = {
-  id?: string;
-  organisation_id: string;
-  role: string;
-  created_at?: string | null;
-};
-type Organisation = {
-  id: string;
-  nom: string;
-  type?: string | null;
-  statut: string;
-};
-type Appartenance = {
-  id: string;
-  nom: string;
-  type: string | null;
-  statut: string;
-  role: string;
-  membre_id: string | null;
-  depuis: string | null;
-};
+type Appartenance = AppartenancePartenaire;
 
 const cleIp = (req: Request) => `partenaire-ip:${clientIp(req)}`;
 const cleLogin = (login: string) => `partenaire-login:${login}`;
@@ -52,7 +34,7 @@ const clePin = (compteId: string) => `partenaire-pin:${compteId}`;
 
 const lireOrganisation = (v: unknown): string | undefined | null => {
   if (v === undefined || v === null || v === "") return undefined;
-  return typeof v === "string" && UUID.test(v) ? v : null;
+  return typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null;
 };
 
 async function tropEssais(db: Db, cles: string[]): Promise<boolean> {
@@ -73,44 +55,6 @@ async function enregistrerEchec(db: Db, cles: string[]): Promise<void> {
 
 async function reinitialiserEssais(db: Db, cles: string[]): Promise<void> {
   for (const cle of cles) await db.from("login_attempts").delete().eq("ip", cle);
-}
-
-async function appartenances(db: Db, compteId: string, demande?: string): Promise<{ organisations: Appartenance[]; active: Appartenance | null } | null> {
-  const { data: membres, error } = await db.from("membres_organisation")
-    .select("*")
-    .eq("compte_id", compteId)
-    .eq("actif", true);
-  if (error) return null;
-
-  const ids = [...new Set(((membres ?? []) as Membre[]).map((m) => m.organisation_id))];
-  const parId = new Map<string, Organisation>();
-  if (ids.length > 0) {
-    const { data: orgs, error: erreurOrganisations } = await db.from("organisations")
-      .select("id, nom, type, statut")
-      .in("id", ids);
-    if (erreurOrganisations) return null;
-    for (const org of (orgs ?? []) as Organisation[]) {
-      if (org.statut === "actif") parId.set(org.id, org);
-    }
-  }
-
-  const organisations: Appartenance[] = [];
-  for (const membre of (membres ?? []) as Membre[]) {
-    const org = parId.get(membre.organisation_id);
-    if (!org) continue;
-    organisations.push({
-      id: org.id,
-      nom: org.nom,
-      type: org.type ?? null,
-      statut: org.statut,
-      role: membre.role,
-      membre_id: membre.id ?? null,
-      depuis: membre.created_at ?? null,
-    });
-  }
-  organisations.sort((a, b) => a.nom.localeCompare(b.nom, "fr") || a.id.localeCompare(b.id));
-  const active = demande ? organisations.find((o) => o.id === demande) ?? null : organisations[0] ?? null;
-  return { organisations, active };
 }
 
 Deno.serve(async (req) => {
@@ -145,14 +89,14 @@ Deno.serve(async (req) => {
     if (error) return json({ error: "Erreur serveur" }, 500);
     const compte = ((comptes ?? []) as Compte[])[0] ?? null;
     const empreinte = await hashPin(pin, compte?.pin_salt ?? "inconnu");
-    const valide = Boolean(compte && compte.actif === true && compte.role === "partner" && empreinte === compte.pin_hash);
+    const valide = Boolean(compte && compte.actif === true && compte.role === "partner" && typeof compte.pin_hash === "string" && safeEqual(empreinte, compte.pin_hash));
 
     if (!valide || !compte) {
       await enregistrerEchec(db, cles);
       return json({ error: "Identifiant ou PIN incorrect" }, 401);
     }
 
-    const app = await appartenances(db, compte.id, demande);
+    const app = await appartenancesOrganisation(db, compte.id, demande);
     if (!app) return json({ error: "Erreur serveur" }, 500);
     if (demande && !app.active) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
 
@@ -165,7 +109,7 @@ Deno.serve(async (req) => {
     const pinAChanger = compte.pin_a_changer === true;
     const acteur: Acteur = { sub: compte.id, nom: compte.nom, role: "partner", boutique_id: null, token_version: version };
     const token = await signActeur(acteur, DUREE_SESSION);
-    await journaliser(db, acteur, "connexion", "session", null);
+    await journaliser(db, acteur, "connexion", "session", null, null, null, null, app.active?.id ?? null);
     return json({
       token,
       nom: compte.nom,
@@ -181,6 +125,8 @@ Deno.serve(async (req) => {
   const acteur = await verifyActeur(req, ["partner"], db);
   if (!acteur) return json({ error: "Non autorisé" }, 401);
   if (acteur.pin_a_changer === true && !ACTIONS_PIN.has(action)) {
+    const actionJournal = ACTIONS_SESSION.has(action) ? action : "inconnue";
+    await journaliser(db, acteur, "session.bloquee", "session", null, null, { action: actionJournal, motif: "pin_a_changer" });
     return json({ error: "Changement de PIN requis", code: "pin_a_changer" }, 403);
   }
 
@@ -193,7 +139,7 @@ Deno.serve(async (req) => {
     if (error) return json({ error: "Erreur serveur" }, 500);
     const compte = ((comptes ?? []) as Compte[])[0];
     if (!compte) return json({ error: "Non autorisé" }, 401);
-    const app = await appartenances(db, acteur.sub, demande);
+    const app = await appartenancesOrganisation(db, acteur.sub, demande);
     if (!app) return json({ error: "Erreur serveur" }, 500);
     if (demande && !app.active) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
     return json({
@@ -207,10 +153,11 @@ Deno.serve(async (req) => {
   if (action === "choisir_organisation") {
     const demande = lireOrganisation(b.organisation_id);
     if (!demande) return json({ error: "Organisation invalide", code: "organisation_invalide" }, 400);
-    const app = await appartenances(db, acteur.sub);
+    const app = await appartenancesOrganisation(db, acteur.sub);
     if (!app) return json({ error: "Erreur serveur" }, 500);
     const organisation = app.organisations.find((o) => o.id === demande);
     if (!organisation) return json({ error: "Organisation non autorisée", code: "organisation_hors_portee" }, 403);
+    await journaliser(db, acteur, "organisation.choisie", "organisation", organisation.id, null, null, null, organisation.id);
     return json({ ok: true, organisation });
   }
 
@@ -240,7 +187,7 @@ Deno.serve(async (req) => {
     if (!compte) return json({ error: "Non autorisé" }, 401);
 
     const empreinte = await hashPin(actuel, compte.pin_salt);
-    if (empreinte !== compte.pin_hash) {
+    if (typeof compte.pin_hash !== "string" || !safeEqual(empreinte, compte.pin_hash)) {
       await enregistrerEchec(db, [cle]);
       return json({ error: "PIN actuel incorrect" }, 401);
     }
