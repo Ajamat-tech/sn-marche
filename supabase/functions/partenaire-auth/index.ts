@@ -46,18 +46,33 @@ const lireOrganisation = (v: unknown): string | undefined | null => {
 
 async function tropEssais(db: Db, cles: string[]): Promise<boolean> {
   const depuis = new Date(Date.now() - FENETRE_MIN * 60 * 1000).toISOString();
-  for (const cle of cles) {
-    const { count } = await db.from("login_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("ip", cle)
-      .gte("created_at", depuis);
-    if ((count ?? 0) >= MAX_ECHECS) return true;
+  try {
+    for (const cle of cles) {
+      const { count, error } = await db.from("login_attempts")
+        .select("id", { count: "exact", head: true })
+        .eq("ip", cle)
+        .gte("created_at", depuis);
+      if (error || typeof count !== "number") return true;
+      if (count >= MAX_ECHECS) return true;
+    }
+    return false;
+  } catch (erreur) {
+    console.error("Lecture des tentatives de connexion impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+    return true;
   }
-  return false;
 }
 
-async function enregistrerEchec(db: Db, cles: string[]): Promise<void> {
-  for (const cle of cles) await db.from("login_attempts").insert({ ip: cle });
+async function enregistrerEchec(db: Db, cles: string[]): Promise<boolean> {
+  try {
+    for (const cle of cles) {
+      const { error } = await db.from("login_attempts").insert({ ip: cle });
+      if (error) return false;
+    }
+    return true;
+  } catch (erreur) {
+    console.error("Enregistrement d'une tentative de connexion impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+    return false;
+  }
 }
 
 async function reinitialiserEssais(db: Db, cles: string[]): Promise<void> {
@@ -99,7 +114,7 @@ Deno.serve(async (req) => {
     const valide = Boolean(compte && compte.actif === true && compte.role === "partner" && typeof compte.pin_hash === "string" && safeEqual(empreinte, compte.pin_hash));
 
     if (!valide || !compte) {
-      await enregistrerEchec(db, cles);
+      if (!(await enregistrerEchec(db, cles))) return json({ error: "Erreur serveur" }, 500);
       return json({ error: "Identifiant ou PIN incorrect" }, 401);
     }
 
@@ -208,7 +223,7 @@ Deno.serve(async (req) => {
 
     const empreinte = await hashPin(actuel, compte.pin_salt);
     if (typeof compte.pin_hash !== "string" || !safeEqual(empreinte, compte.pin_hash)) {
-      await enregistrerEchec(db, [cle]);
+      if (!(await enregistrerEchec(db, [cle]))) return json({ error: "Erreur serveur" }, 500);
       return json({ error: "PIN actuel incorrect" }, 401);
     }
 

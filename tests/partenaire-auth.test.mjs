@@ -487,4 +487,31 @@ assert.ok(db.t.journal.filter((j) => j.action === "organisation.choisie").every(
 const texteJournal = JSON.stringify(db.t.journal);
 for (const interdit of ["123456", "654321", "98765432", "1234567", "246810", "pin_hash", "pin_salt"]) assert.equal(texteJournal.includes(interdit), false);
 
+// A2 — panne de login_attempts : refus fermé, sans connexion ni écriture du compte.
+const fromOrigine = db.from;
+const compteIsoleAvant = db.t.comptes.find((c) => c.id === P4).derniere_connexion;
+db.from = (t) => {
+  if (t !== "login_attempts") return fromOrigine(t);
+  return {
+    select() { return this; }, eq() { return this; }, gte() { return this; },
+    then(res, rej) { return Promise.resolve({ data: null, count: null, error: { message: "panne de lecture simulée" } }).then(res, rej); },
+  };
+};
+r = await call({ login: "isole", pin: "123456" }, { ip: "10.60.0.1" });
+assert.equal(r.status, 429);
+assert.equal((await r.json()).token, undefined);
+assert.equal(db.t.comptes.find((c) => c.id === P4).derniere_connexion, compteIsoleAvant);
+db.from = (t) => {
+  if (t !== "login_attempts") return fromOrigine(t);
+  return {
+    select() { return { eq() { return { gte() { return Promise.resolve({ count: 0, error: null }); } }; } }; },
+    insert() { return Promise.resolve({ data: null, error: { message: "panne d'écriture simulée" } }); },
+  };
+};
+r = await call({ login: "isole", pin: "000000" }, { ip: "10.60.0.2" });
+assert.equal(r.status, 500);
+assert.equal((await r.json()).error, "Erreur serveur");
+assert.equal(db.t.comptes.find((c) => c.id === P4).derniere_connexion, compteIsoleAvant);
+db.from = fromOrigine;
+
 console.log("partenaire-auth.test OK");
