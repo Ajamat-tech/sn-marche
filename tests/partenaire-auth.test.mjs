@@ -69,7 +69,7 @@ const ipNeuve = () => `10.20.0.${++ipSeq}`;
 const call = (corps, opts = {}) => {
   const methode = opts.methode ?? "POST";
   const ip = opts.ip ?? ipNeuve();
-  const headers = { "content-type": "application/json", "x-forwarded-for": ip };
+  const headers = { "content-type": "application/json", "x-forwarded-for": ip, ...(opts.headers ?? {}) };
   if (opts.token) headers.authorization = "Bearer " + opts.token;
   const body = ["GET", "HEAD", "OPTIONS"].includes(methode) || corps === undefined
     ? undefined
@@ -513,5 +513,18 @@ assert.equal(r.status, 500);
 assert.equal((await r.json()).error, "Erreur serveur");
 assert.equal(db.t.comptes.find((c) => c.id === P4).derniere_connexion, compteIsoleAvant);
 db.from = fromOrigine;
+
+// A3 — l'adresse de confiance est Cloudflare, sinon la dernière entrée XFF.
+r = await call({ login: "inconnu-a3", pin: "123456" }, { headers: { "cf-connecting-ip": "10.70.0.1", "x-forwarded-for": "198.51.100.1, 10.70.0.2" } });
+assert.equal(r.status, 401);
+assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-ip:10.70.0.1").length, 1);
+assert.equal(db.t.login_attempts.some((x) => x.ip.includes("10.70.0.2") || x.ip.includes("198.51.100.1")), false);
+r = await call({ login: "inconnu-a3", pin: "123456" }, { headers: { "cf-connecting-ip": "", "x-forwarded-for": "198.51.100.1, 10.70.0.2" } });
+assert.equal(r.status, 401);
+assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-ip:10.70.0.2").length, 1);
+assert.equal(db.t.login_attempts.some((x) => x.ip.includes("198.51.100.1")), false);
+r = await call({ login: "inconnu-a3", pin: "123456" }, { headers: { "cf-connecting-ip": "", "x-forwarded-for": " , " } });
+assert.equal(r.status, 401);
+assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-ip:inconnue").length, 1);
 
 console.log("partenaire-auth.test OK");

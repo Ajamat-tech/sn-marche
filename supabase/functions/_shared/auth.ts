@@ -32,8 +32,13 @@ export function preflight(req: Request): Response | null {
 }
 
 export function clientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for") ?? "";
-  return fwd.split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "inconnue";
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+  const fwd = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((partie) => partie.trim())
+    .filter(Boolean);
+  return fwd.at(-1) ?? "inconnue";
 }
 
 const b64u = (buf: ArrayBuffer | Uint8Array): string =>
