@@ -4,6 +4,11 @@
 -- Aucune donnée existante n'est supprimée ni modifiée.
 -- La contrainte de rôle de membres_organisation est volontairement conservée telle quelle :
 -- sa réconciliation avec les 8 rôles de permissions.ts appartient à l'étape 3.
+--
+-- Retour arrière : aucun retour arrière dédié. Ces objets appartiennent à la baseline
+-- 20261206000000_lot1_baseline_schema.sql et sont partagés par les migrations suivantes ;
+-- les supprimer pour annuler cette migration casserait le schéma de référence. La restauration
+-- se fait à partir de la baseline et de la sauvegarde, jamais par un drop de ces objets.
 
 create table if not exists public.organisations (
   id uuid not null default gen_random_uuid(),
@@ -111,13 +116,3 @@ grant all on public.organisations to service_role;
 grant all on public.plans_boutiques to service_role;
 grant all on public.partenaires to service_role;
 grant all on public.membres_organisation to service_role;
-
--- Retour arrière (uniquement si ces objets ont été créés par cette migration et
--- qu'aucune donnée métier ne doit être conservée ; sur la base live, la migration est un no-op) :
---   drop index if exists public.boutiques_organisation_idx;
---   alter table public.boutiques drop constraint if exists boutiques_organisation_id_fkey;
---   alter table public.boutiques drop column if exists organisation_id;
---   drop table if exists public.membres_organisation;
---   drop table if exists public.partenaires;
---   drop table if exists public.plans_boutiques;
---   drop table if exists public.organisations;
