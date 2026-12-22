@@ -230,6 +230,17 @@ assert.equal(await st(call("vendeur-stock", "POST", T.cat, { id: "riz-test", dis
 assert.equal(await st(call("vendeur-stock", "POST", T.resp, { id: "riz-test", disponible: true })), 200);
 assert.equal(await st(call("vendeur-stock", "POST", T.v1, { id: "riz-test", disponible: false })), 200);
 
+// --- A6 : compatibilité des comptes historiques sans rôle d'équipe ---
+// Un admin ou un staff dont equipe_role est nul reste propriétaire de secours :
+// lecture autorisée et écriture autorisée (le corps invalide prouve le passage de la permission).
+for (const t of [T.own, T.v1]) {
+  assert.equal(await st(call("vendeur-catalogue", "GET", t)), 200, "catalogue lisible sans equipe_role");
+  for (const f of ["vendeur-image", "vendeur-produit", "vendeur-produit-variantes", "vendeur-variantes", "vendeur-stock"]) {
+    assert.equal(await st(call(f, "POST", t, {})), 400, `${f} doit laisser passer un compte sans equipe_role`);
+  }
+  assert.equal(await st(call("vendeur-catalogue", "POST", t, {})), 400, "vendeur-catalogue doit laisser passer un compte sans equipe_role");
+}
+
 // --- Contrôle statique des fonctions qui importent permissions.ts ---
 const dossierFonctions = new URL("../supabase/functions/", import.meta.url);
 const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: true })
