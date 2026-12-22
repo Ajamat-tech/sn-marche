@@ -3,6 +3,13 @@
 //  - root (PIN principal), PIN partagé hérité et comptes admin sans rôle d'équipe = « proprietaire » (compatibilité).
 //  - Un rôle sans la permission peut l'obtenir par une demande d'accès approuvée (table demandes_acces).
 import { json, type Acteur, ACTEUR_HERITE, ACTEUR_ROOT } from "./auth.ts";
+import {
+  type DemandePortee,
+  type ResultatPortee,
+  type RoleOrganisation,
+  resoudrePortee,
+  roleOrganisationValide,
+} from "./scope.ts";
 
 export const PERMISSIONS: Record<string, string> = {
   "tableau.voir": "Voir le tableau de bord et les alertes",
@@ -75,6 +82,123 @@ export const ROLES: Record<string, { libelle: string; permissions: string[] }> =
   },
 };
 
+export const PERMISSIONS_PARTENAIRE: Record<string, string> = {
+  "partenaire.tableau.voir": "Voir le tableau de bord partenaire",
+  "partenaire.organisation.voir": "Voir le profil de l'organisation",
+  "partenaire.organisation.modifier": "Modifier l'identité, les horaires et le logo de l'organisation",
+  "partenaire.organisation.encaissement": "Modifier les coordonnées d'encaissement de l'organisation",
+  "partenaire.boutiques.voir": "Voir les boutiques autorisées",
+  "partenaire.boutiques.modifier": "Modifier les informations, visuels, horaires et règles de livraison d'une boutique",
+  "partenaire.boutiques.exploiter": "Ouvrir/fermer une boutique et accepter ou refuser les commandes",
+  "partenaire.catalogue.voir": "Voir le catalogue de la boutique",
+  "partenaire.catalogue.modifier": "Modifier le catalogue de la boutique",
+  "partenaire.stock.voir": "Voir le stock et les mouvements",
+  "partenaire.stock.gerer": "Ajuster le stock et enregistrer un mouvement",
+  "partenaire.commandes.voir": "Voir les commandes de la boutique",
+  "partenaire.commandes.gerer": "Traiter les commandes (accepter, préparer, remettre au livreur, annuler)",
+  "partenaire.livraison.voir": "Voir les missions de livraison de la boutique",
+  "partenaire.livraison.gerer": "Gérer les missions de livraison de la boutique",
+  "partenaire.finance.voir": "Voir les commissions, relevés et abonnement de la boutique",
+  "partenaire.avis.voir": "Voir les avis concernant la boutique",
+  "partenaire.avis.repondre": "Répondre publiquement à un avis",
+  "partenaire.avis.signaler": "Signaler un avis à la plateforme",
+  "partenaire.equipe.voir": "Voir les membres de l'organisation",
+  "partenaire.equipe.gerer": "Gérer les membres, rôles, activation et PIN",
+  "partenaire.journal.voir": "Voir le journal d'activité de l'organisation",
+};
+
+const PARTENAIRE_TOUTES = Object.keys(PERMISSIONS_PARTENAIRE);
+const PARTENAIRE_PROPRIETAIRE = ["partenaire.organisation.encaissement", "partenaire.equipe.gerer"];
+
+export const ROLES_PARTENAIRE: Record<RoleOrganisation, { libelle: string; permissions: string[] }> = {
+  proprietaire: { libelle: "Propriétaire", permissions: PARTENAIRE_TOUTES },
+  responsable: {
+    libelle: "Responsable",
+    permissions: PARTENAIRE_TOUTES.filter((p) => !PARTENAIRE_PROPRIETAIRE.includes(p)),
+  },
+  acquisition: {
+    libelle: "Acquisition",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.boutiques.modifier",
+      "partenaire.catalogue.voir",
+    ],
+  },
+  catalogue: {
+    libelle: "Catalogue",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.catalogue.voir",
+      "partenaire.catalogue.modifier",
+      "partenaire.stock.voir",
+      "partenaire.stock.gerer",
+      "partenaire.avis.voir",
+      "partenaire.avis.signaler",
+    ],
+  },
+  relation: {
+    libelle: "Relation client",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.boutiques.exploiter",
+      "partenaire.catalogue.voir",
+      "partenaire.stock.voir",
+      "partenaire.commandes.voir",
+      "partenaire.commandes.gerer",
+      "partenaire.livraison.voir",
+      "partenaire.avis.voir",
+      "partenaire.avis.repondre",
+      "partenaire.avis.signaler",
+    ],
+  },
+  logistique: {
+    libelle: "Logistique",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.boutiques.exploiter",
+      "partenaire.catalogue.voir",
+      "partenaire.stock.voir",
+      "partenaire.commandes.voir",
+      "partenaire.commandes.gerer",
+      "partenaire.livraison.voir",
+      "partenaire.livraison.gerer",
+    ],
+  },
+  finance: {
+    libelle: "Finance",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.commandes.voir",
+      "partenaire.finance.voir",
+    ],
+  },
+  lecture: {
+    libelle: "Lecture seule",
+    permissions: [
+      "partenaire.tableau.voir",
+      "partenaire.organisation.voir",
+      "partenaire.boutiques.voir",
+      "partenaire.catalogue.voir",
+      "partenaire.stock.voir",
+      "partenaire.commandes.voir",
+      "partenaire.livraison.voir",
+      "partenaire.avis.voir",
+      "partenaire.avis.signaler",
+      "partenaire.equipe.voir",
+    ],
+  },
+};
+
 export const roleValide = (r: unknown): r is string => typeof r === "string" && r in ROLES;
 
 /** Rôle d'équipe d'un acteur (propriétaire par défaut pour les comptes historiques, jamais pour un partenaire). */
@@ -138,6 +262,47 @@ export function refus(permission: string, role: string): Response {
     code: "permission_refusee", permission, role,
     accordable: role !== "partner" && !NON_ACCORDABLES.includes(permission),
   }, 403);
+}
+
+export function permissionsPartenaire(role: RoleOrganisation): string[] {
+  return [...ROLES_PARTENAIRE[role].permissions];
+}
+
+export function aPermissionPartenaire(role: unknown, permission: unknown): boolean {
+  return roleOrganisationValide(role)
+    && typeof permission === "string"
+    && Object.hasOwn(ROLES_PARTENAIRE, role)
+    && ROLES_PARTENAIRE[role].permissions.includes(permission);
+}
+
+export function refusPartenaire(permission: unknown, role: string): Response {
+  const connue = typeof permission === "string" && Object.hasOwn(PERMISSIONS_PARTENAIRE, permission);
+  return json({
+    error: connue ? `Permission requise : ${PERMISSIONS_PARTENAIRE[permission]}` : "Permission requise",
+    code: "permission_refusee",
+    ...(connue ? { permission } : {}),
+    role,
+    accordable: false,
+  }, 403);
+}
+
+// deno-lint-ignore no-explicit-any
+export async function exigerPartenaire(
+  db: any,
+  a: Acteur,
+  permission: string,
+  demande: DemandePortee = {},
+): Promise<ResultatPortee> {
+  if (a.role !== "partner") return { erreur: refusPartenaire(permission, a.role) };
+  if (typeof permission !== "string" || !Object.hasOwn(PERMISSIONS_PARTENAIRE, permission)) {
+    return { erreur: refusPartenaire(permission, "partner") };
+  }
+  const resolution = await resoudrePortee(db, a, demande);
+  if (resolution.erreur) return resolution;
+  if (!aPermissionPartenaire(resolution.portee.role, permission)) {
+    return { erreur: refusPartenaire(permission, resolution.portee.role) };
+  }
+  return resolution;
 }
 
 /** Qui peut décider d'une demande : propriétaire pour tout ; autres seulement s'ils ont eux-mêmes la permission (rôle, pas temporaire) et le droit `equipe.gerer` n'est pas requis. */
