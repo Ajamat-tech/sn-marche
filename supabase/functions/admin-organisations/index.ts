@@ -1,5 +1,5 @@
 import { exiger } from "../_shared/permissions.ts";
-import { json, newPinRecord, preflight, verifyActeur } from "../_shared/auth.ts";
+import { json, newPartnerPinRecord, preflight, verifyActeur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 
@@ -145,6 +145,15 @@ Deno.serve(async (req) => {
     if (errLogin) return json({ error: "Erreur serveur" }, 500);
     if (existants && existants.length > 0) return json({ error: "Cet identifiant existe déjà" }, 409);
 
+    const pin = await genererPin();
+    let rec: { salt: string; hash: string };
+    try {
+      rec = await newPartnerPinRecord(pin);
+    } catch (erreur) {
+      console.error("Préparation du PIN propriétaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
+    }
+
     const maintenant = new Date().toISOString();
     const { data: orgs, error: errOrg } = await db.from("organisations").insert({
       nom, type, statut,
@@ -163,8 +172,6 @@ Deno.serve(async (req) => {
     }
     const orgId = orgs[0].id as string;
 
-    const pin = await genererPin();
-    const rec = await newPinRecord(pin);
     const { data: comptes, error: errCompte } = await db.from("comptes").insert({
       login,
       nom: nomProprietaire,

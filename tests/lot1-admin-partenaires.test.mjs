@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nouvelleBase, charger, jeton, appel } from "./harness.mjs";
-import { hashPin } from "./functions/_shared/auth.ts";
+import { hashPinPartenaire } from "./functions/_shared/auth.ts";
 
 const ORG1 = "10000000-0000-4000-8000-000000000001";
 const ORG2 = "10000000-0000-4000-8000-000000000002";
@@ -104,7 +104,7 @@ assert.equal(awa.pin_a_changer, true);
 assert.equal(awa.token_version, 0);
 assert.equal(awa.equipe_role, null);
 assert.equal(awa.boutique_id, null);
-assert.equal(awa.pin_hash, await hashPin(PIN1, awa.pin_salt));
+assert.equal(awa.pin_hash, await hashPinPartenaire(PIN1, awa.pin_salt));
 const m1 = membre(ORG1, P1);
 assert.ok(m1);
 assert.equal(m1.id, M1);
@@ -134,7 +134,7 @@ assert.equal("pin_temporaire" in cree2, false);
 assert.equal(cree2.role_organisation, "responsable");
 const moussa = compte("moussa.resp");
 assert.equal(moussa.id, P2);
-assert.equal(moussa.pin_hash, await hashPin("654321", moussa.pin_salt));
+assert.equal(moussa.pin_hash, await hashPinPartenaire("654321", moussa.pin_salt));
 assert.equal(moussa.pin_a_changer, true);
 assert.equal(membre(ORG1, P2).role, "responsable");
 
@@ -146,7 +146,7 @@ const P3 = cree3.id;
 const M3 = cree3.membre_id;
 const PIN3 = cree3.pin_temporaire;
 assert.match(PIN3, /^\d{6}$/);
-assert.equal(compte("fatou.owner").pin_hash, await hashPin(PIN3, compte("fatou.owner").pin_salt));
+assert.equal(compte("fatou.owner").pin_hash, await hashPinPartenaire(PIN3, compte("fatou.owner").pin_salt));
 
 // Un partenaire ne peut pas appeler l'API admin
 const tP1 = await jeton({ sub: P1, nom: "Awa Owner", role: "partner" });
@@ -375,7 +375,7 @@ assert.equal(reset.pin_a_changer, true);
 assert.equal(reset.token_revoque, true);
 assert.equal(compte("awa.owner").token_version, 2);
 assert.equal(compte("awa.owner").pin_a_changer, true);
-assert.equal(compte("awa.owner").pin_hash, await hashPin(PIN_TEMP, compte("awa.owner").pin_salt));
+assert.equal(compte("awa.owner").pin_hash, await hashPinPartenaire(PIN_TEMP, compte("awa.owner").pin_salt));
 const journalPin = db.t.journal.slice(avantJournal);
 assert.equal(journalPin.length, 2);
 assert.ok(journalPin.every((x) => x.action === "partenaire.pin" && x.ressource === "compte" && x.ressource_id === P1 && x.avant === null && x.apres.token_version === 2));
@@ -389,7 +389,7 @@ const resetExplicite = await r.json();
 assert.equal("pin_temporaire" in resetExplicite, false);
 assert.equal(compte("awa.owner").token_version, 3);
 assert.equal(compte("awa.owner").pin_a_changer, true);
-assert.equal(compte("awa.owner").pin_hash, await hashPin("87654321", compte("awa.owner").pin_salt));
+assert.equal(compte("awa.owner").pin_hash, await hashPinPartenaire("87654321", compte("awa.owner").pin_salt));
 assert.equal(db.t.journal.length - avantJournal, 2);
 assert.ok(db.t.journal.slice(avantJournal).every((x) => x.action === "partenaire.pin" && x.apres.token_version === 3));
 

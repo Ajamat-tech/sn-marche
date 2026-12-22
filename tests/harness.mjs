@@ -1,6 +1,6 @@
 // Banc d'essai : exécute la copie des fonctions Edge (Deno.serve) préparée par tests/prepare.sh,
 // avec une base et un stockage simulés.
-const ENV = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", TOKEN_SECRET: "secret-de-test", ALLOW_ANY_ORIGIN: "1" };
+export const ENV = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", TOKEN_SECRET: "secret-de-test", ALLOW_ANY_ORIGIN: "1", PIN_PEPPER: "poivre-de-test" };
 const handlers = [];
 globalThis.Deno = { env: { get: (k) => ENV[k] }, serve: (h) => handlers.push(h) };
 

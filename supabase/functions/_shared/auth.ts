@@ -72,6 +72,40 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
   return hex(bits);
 }
 
+export function pinPepper(): string {
+  return env("PIN_PEPPER");
+}
+
+async function hashPinPartenaireAvec(pin: string, salt: string, pepper: string): Promise<string> {
+  const pepperKey = await crypto.subtle.importKey("raw", enc.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", pepperKey, enc.encode(pin));
+  const key = await crypto.subtle.importKey("raw", signature, "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100_000 },
+    key,
+    256,
+  );
+  return "v2$" + hex(bits);
+}
+
+export async function hashPinPartenaire(pin: string, salt: string): Promise<string> {
+  return hashPinPartenaireAvec(pin, salt, pinPepper());
+}
+
+export async function newPartnerPinRecord(pin: string): Promise<{ salt: string; hash: string }> {
+  const pepper = pinPepper();
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  return { salt, hash: await hashPinPartenaireAvec(pin, salt, pepper) };
+}
+
+export async function pinPartenaireMatches(pin: string, salt: string, hash: string): Promise<boolean> {
+  const pepper = pinPepper();
+  if (hash.startsWith("v2$")) {
+    return safeEqual(await hashPinPartenaireAvec(pin, salt, pepper), hash);
+  }
+  return safeEqual(await hashPin(pin, salt), hash);
+}
+
 export type Role = "vendeur" | "admin";
 
 /** Génère salt + empreinte pour un nouveau PIN (utilisé par admin-comptes). */

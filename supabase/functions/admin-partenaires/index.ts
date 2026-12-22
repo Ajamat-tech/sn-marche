@@ -1,5 +1,5 @@
 import { exiger } from "../_shared/permissions.ts";
-import { json, newPinRecord, preflight, verifyActeur, type Acteur } from "../_shared/auth.ts";
+import { json, newPartnerPinRecord, preflight, verifyActeur, type Acteur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { roleOrganisationValide } from "../_shared/scope.ts";
@@ -181,7 +181,13 @@ Deno.serve(async (req) => {
     const { data: existants, error: errLogin } = await db.from("comptes").select("id").eq("login", login);
     if (errLogin) return json({ error: "Erreur serveur" }, 500);
     if (existants && existants.length > 0) return json({ error: "Cet identifiant existe déjà" }, 409);
-    const rec = await newPinRecord(pin);
+    let rec: { salt: string; hash: string };
+    try {
+      rec = await newPartnerPinRecord(pin);
+    } catch (erreur) {
+      console.error("Préparation du PIN partenaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
+    }
     const { data: comptes, error: errCompte } = await db.from("comptes").insert({
       login,
       nom,
@@ -300,7 +306,13 @@ Deno.serve(async (req) => {
       pin = await genererPin();
       genere = true;
     }
-    const rec = await newPinRecord(pin);
+    let rec: { salt: string; hash: string };
+    try {
+      rec = await newPartnerPinRecord(pin);
+    } catch (erreur) {
+      console.error("Préparation du nouveau PIN partenaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
+    }
     const version = Number.isInteger(compte.token_version) ? compte.token_version : 0;
     const nouvelleVersion = version + 1;
     const { data: comptes, error } = await db.from("comptes").update({

@@ -1,4 +1,4 @@
-import { clientIp, hashPin, json, newPinRecord, preflight, safeEqual, signActeur, verifyActeur, type Acteur } from "../_shared/auth.ts";
+import { clientIp, json, newPartnerPinRecord, pinPartenaireMatches, preflight, signActeur, verifyActeur, type Acteur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { appartenancesOrganisation, type AppartenancePartenaire } from "../_shared/scope.ts";
@@ -110,8 +110,17 @@ Deno.serve(async (req) => {
     const { data: comptes, error } = await db.from("comptes").select("*").eq("login", login);
     if (error) return json({ error: "Erreur serveur" }, 500);
     const compte = ((comptes ?? []) as Compte[])[0] ?? null;
-    const empreinte = await hashPin(pin, compte?.pin_salt ?? "inconnu");
-    const valide = Boolean(compte && compte.actif === true && compte.role === "partner" && typeof compte.pin_hash === "string" && safeEqual(empreinte, compte.pin_hash));
+    let valide = false;
+    try {
+      if (compte && compte.actif === true && compte.role === "partner" && typeof compte.pin_hash === "string") {
+        valide = await pinPartenaireMatches(pin, compte.pin_salt ?? "inconnu", compte.pin_hash);
+      } else {
+        await pinPartenaireMatches(pin, "inconnu", "v2$" + "0".repeat(64));
+      }
+    } catch (erreur) {
+      console.error("Vérification du PIN partenaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
+    }
 
     if (!valide || !compte) {
       if (!(await enregistrerEchec(db, cles))) return json({ error: "Erreur serveur" }, 500);
@@ -221,13 +230,25 @@ Deno.serve(async (req) => {
     const compte = ((comptes ?? []) as Compte[])[0];
     if (!compte) return json({ error: "Non autorisé" }, 401);
 
-    const empreinte = await hashPin(actuel, compte.pin_salt);
-    if (typeof compte.pin_hash !== "string" || !safeEqual(empreinte, compte.pin_hash)) {
-      if (!(await enregistrerEchec(db, [cle]))) return json({ error: "Erreur serveur" }, 500);
-      return json({ error: "PIN actuel incorrect" }, 401);
+    try {
+      const actuelValide = typeof compte.pin_hash === "string"
+        && await pinPartenaireMatches(actuel, compte.pin_salt, compte.pin_hash);
+      if (!actuelValide) {
+        if (!(await enregistrerEchec(db, [cle]))) return json({ error: "Erreur serveur" }, 500);
+        return json({ error: "PIN actuel incorrect" }, 401);
+      }
+    } catch (erreur) {
+      console.error("Vérification du PIN partenaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
     }
 
-    const rec = await newPinRecord(nouveau);
+    let rec: { salt: string; hash: string };
+    try {
+      rec = await newPartnerPinRecord(nouveau);
+    } catch (erreur) {
+      console.error("Préparation du nouveau PIN partenaire impossible :", erreur instanceof Error ? erreur.message : "erreur inconnue");
+      return json({ error: "Configuration serveur incomplète" }, 500);
+    }
     const version = acteur.token_version ?? 0;
     const { data, error: erreurPin } = await db.from("comptes")
       .update({ pin_salt: rec.salt, pin_hash: rec.hash, pin_a_changer: false, token_version: version + 1 })

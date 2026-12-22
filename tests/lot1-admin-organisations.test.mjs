@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nouvelleBase, charger, jeton, appel } from "./harness.mjs";
-import { hashPin } from "./functions/_shared/auth.ts";
+import { hashPinPartenaire } from "./functions/_shared/auth.ts";
 
 const ADMIN = "ad000000-0000-4000-8000-000000000001";
 const ACQ = "ad000000-0000-4000-8000-000000000002";
@@ -105,7 +105,7 @@ assert.equal(awa.pin_a_changer, true);
 assert.equal(awa.token_version, 0);
 assert.equal(awa.equipe_role, null);
 assert.equal(awa.boutique_id, null);
-assert.equal(awa.pin_hash, await hashPin(PIN_AWA, awa.pin_salt));
+assert.equal(awa.pin_hash, await hashPinPartenaire(PIN_AWA, awa.pin_salt));
 
 const membresAwa = db.t.membres_organisation.filter((m) => m.compte_id === awa.id);
 assert.equal(membresAwa.length, 1);

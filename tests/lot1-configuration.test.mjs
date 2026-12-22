@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nouvelleBase, charger } from "./harness.mjs";
-import { newPinRecord } from "./functions/_shared/auth.ts";
+import { newPartnerPinRecord } from "./functions/_shared/auth.ts";
 import {
   MODULES_PARTENAIRES,
   MODULE_TABLEAU,
@@ -157,7 +157,7 @@ const echec = {
 
 {
   const db = nouvelle();
-  const pin = await newPinRecord("123456");
+  const pin = await newPartnerPinRecord("123456");
   const mkCompte = (id, login) => ({
     id, login, nom: login, role: "partner", equipe_role: null, actif: true,
     pin_salt: pin.salt, pin_hash: pin.hash, derniere_connexion: null, boutique_id: null,

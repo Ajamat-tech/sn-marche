@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { nouvelleBase, charger, jeton } from "./harness.mjs";
-import { newPinRecord, hashPin, signActeur } from "./functions/_shared/auth.ts";
+import { nouvelleBase, charger, jeton, ENV } from "./harness.mjs";
+import { newPinRecord, hashPinPartenaire, signActeur } from "./functions/_shared/auth.ts";
 
 const ORG1 = "00000000-0000-4000-8000-0000000000b1";
 const ORG2 = "00000000-0000-4000-8000-0000000000b2";
@@ -346,7 +346,8 @@ assert.equal(db.t.journal.at(-1).action, "compte.pin");
 let compteP2 = db.t.comptes.find((c) => c.id === P2);
 assert.notEqual(compteP2.pin_salt, pin.salt);
 assert.notEqual(compteP2.pin_hash, hashInitialP2);
-assert.equal(compteP2.pin_hash, await hashPin("98765432", compteP2.pin_salt));
+assert.match(compteP2.pin_hash, /^v2\$/);
+assert.equal(compteP2.pin_hash, await hashPinPartenaire("98765432", compteP2.pin_salt));
 assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-pin:" + P2).length, 0);
 const journalPin = db.t.journal.filter((j) => j.action === "compte.pin" && j.acteur_id === P2);
 assert.equal(journalPin.length, 1);
@@ -371,7 +372,7 @@ const tokenB2 = b2bis.token;
 r = await call({ action: "pin", pin_actuel: "98765432", nouveau_pin: "1234567" }, { token: tokenB2 });
 assert.equal(r.status, 200);
 compteP2 = db.t.comptes.find((c) => c.id === P2);
-assert.equal(compteP2.pin_hash, await hashPin("1234567", compteP2.pin_salt));
+assert.equal(compteP2.pin_hash, await hashPinPartenaire("1234567", compteP2.pin_salt));
 assert.equal(compteP2.token_version, 2);
 assert.equal((await call({ action: "profil" }, { token: tokenB2 })).status, 401);
 r = await call({ login: "moussa", pin: "98765432" });
@@ -384,7 +385,8 @@ assert.equal((await call({ action: "profil" }, { token: tokenB3 })).status, 200)
 r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "654321" }, { token: tokenA });
 assert.equal(r.status, 200);
 const compteP1 = db.t.comptes.find((c) => c.id === P1);
-assert.equal(compteP1.pin_hash, await hashPin("654321", compteP1.pin_salt));
+assert.match(compteP1.pin_hash, /^v2\$/);
+assert.equal(compteP1.pin_hash, await hashPinPartenaire("654321", compteP1.pin_salt));
 assert.equal(compteP1.token_version, 1);
 assert.equal((await call({ action: "profil" }, { token: tokenA })).status, 401);
 r = await call({ login: "awa", pin: "123456" });
@@ -526,5 +528,21 @@ assert.equal(db.t.login_attempts.some((x) => x.ip.includes("198.51.100.1")), fal
 r = await call({ login: "inconnu-a3", pin: "123456" }, { headers: { "cf-connecting-ip": "", "x-forwarded-for": " , " } });
 assert.equal(r.status, 401);
 assert.equal(db.t.login_attempts.filter((x) => x.ip === "partenaire-ip:inconnue").length, 1);
+
+// A4 — le poivre est obligatoire, même pour un ancien hash sans préfixe.
+const pepperInitial = ENV.PIN_PEPPER;
+ENV.PIN_PEPPER = "";
+r = await call({ login: "isole", pin: "123456" }, { ip: "10.71.0.1" });
+assert.equal(r.status, 500);
+assert.equal((await r.json()).error, "Configuration serveur incomplète");
+assert.equal(db.t.login_attempts.some((x) => x.ip === "partenaire-ip:10.71.0.1"), false);
+r = await call({ login: "awa", pin: "123456" }, { ip: "10.71.0.2" });
+assert.equal(r.status, 500);
+r = await call({ action: "changer_pin", pin_actuel: "123456", nouveau_pin: "135790" }, { token: tokenP5b });
+assert.equal(r.status, 500);
+assert.equal((await r.json()).error, "Configuration serveur incomplète");
+ENV.PIN_PEPPER = pepperInitial;
+assert.match(compteP1.pin_hash, /^v2\$/);
+assert.equal(await hashPinPartenaire("654321", compteP1.pin_salt) === compteP1.pin_hash, true);
 
 console.log("partenaire-auth.test OK");
