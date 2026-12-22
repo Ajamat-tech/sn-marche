@@ -194,7 +194,7 @@ assert.equal(await st(call("vendeur-commandes", "GET", T.v1)), 200);            
 const FONCTIONS_ADMIN_TESTEES = [
   "admin-acces", "admin-alertes", "admin-avis", "admin-boutiques", "admin-commissions",
   "admin-comptes", "admin-contenu", "admin-equipe", "admin-journal", "admin-livreurs",
-  "admin-missions", "admin-parametres", "admin-produits", "admin-visuels",
+  "admin-missions", "admin-organisations", "admin-parametres", "admin-partenaires", "admin-produits", "admin-visuels",
 ];
 for (const f of [...FONCTIONS_ADMIN_TESTEES, "boutique-media"]) {
   H[f] = await charger(f);
