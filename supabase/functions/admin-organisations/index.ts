@@ -154,59 +154,31 @@ Deno.serve(async (req) => {
       return json({ error: "Configuration serveur incomplète" }, 500);
     }
 
-    const maintenant = new Date().toISOString();
-    const { data: orgs, error: errOrg } = await db.from("organisations").insert({
-      nom, type, statut,
-      telephone: txt(b.telephone, 30) || null,
-      email: email || null,
-      adresse: txt(b.adresse, 200) || null,
-      ville: txt(b.ville, 80) || null,
-      pays: codePays,
-      metadata: { activite, cree_via: "admin-organisations" },
-      created_at: maintenant,
-      updated_at: maintenant,
-    }).select("id");
-    if (errOrg || !orgs?.[0]?.id) {
-      console.error("Création organisation :", errOrg?.message ?? "identifiant absent");
+    const { data: creation, error: errCreation } = await db.rpc("creer_organisation_proprietaire", {
+      p_nom: nom,
+      p_type: type,
+      p_statut: statut,
+      p_telephone: txt(b.telephone, 30) || null,
+      p_email: email || null,
+      p_adresse: txt(b.adresse, 200) || null,
+      p_ville: txt(b.ville, 80) || null,
+      p_pays: codePays,
+      p_metadata: { activite, cree_via: "admin-organisations" },
+      p_login: login,
+      p_nom_proprietaire: nomProprietaire,
+      p_pin_salt: rec.salt,
+      p_pin_hash: rec.hash,
+    });
+    if (errCreation || !creation || typeof creation.organisation_id !== "string" || typeof creation.compte_id !== "string" || typeof creation.membre_id !== "string") {
+      if (errCreation?.code === "23505" || String(errCreation?.message ?? "").includes("LOGIN_EXISTANT")) {
+        return json({ error: "Cet identifiant existe déjà" }, 409);
+      }
+      console.error("Création transactionnelle organisation :", errCreation?.message ?? "réponse incomplète");
       return json({ error: "Erreur serveur" }, 500);
     }
-    const orgId = orgs[0].id as string;
-
-    const { data: comptes, error: errCompte } = await db.from("comptes").insert({
-      login,
-      nom: nomProprietaire,
-      role: "partner",
-      pin_salt: rec.salt,
-      pin_hash: rec.hash,
-      actif: true,
-      pin_a_changer: true,
-      token_version: 0,
-      boutique_id: null,
-      equipe_role: null,
-      derniere_connexion: null,
-    }).select("id, login, nom");
-    if (errCompte || !comptes?.[0]?.id) {
-      await db.from("organisations").delete().eq("id", orgId);
-      if (errCompte?.code === "23505") return json({ error: "Cet identifiant existe déjà" }, 409);
-      console.error("Création propriétaire :", errCompte?.message ?? "identifiant absent");
-      return json({ error: "Erreur serveur" }, 500);
-    }
-    const compteId = comptes[0].id as string;
-
-    const { data: membres, error: errMembre } = await db.from("membres_organisation").insert({
-      organisation_id: orgId,
-      compte_id: compteId,
-      role: "proprietaire",
-      actif: true,
-    }).select("id");
-    if (errMembre || !membres?.[0]?.id) {
-      await db.from("comptes").delete().eq("id", compteId);
-      await db.from("organisations").delete().eq("id", orgId);
-      if (errMembre?.code === "23505") return json({ error: "Ce compte est déjà membre de l'organisation" }, 409);
-      console.error("Création membre propriétaire :", errMembre?.message ?? "identifiant absent");
-      return json({ error: "Erreur serveur" }, 500);
-    }
-    const membreId = membres[0].id as string;
+    const orgId = creation.organisation_id as string;
+    const compteId = creation.compte_id as string;
+    const membreId = creation.membre_id as string;
     const proprietaireReponse = { compte_id: compteId, membre_id: membreId, login, nom: nomProprietaire, role: "proprietaire", actif: true };
     await journaliser(db, acteur, "organisation.cree", "organisation", orgId, null, {
       nom, type, statut, activite,

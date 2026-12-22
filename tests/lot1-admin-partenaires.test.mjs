@@ -444,8 +444,18 @@ assert.equal(nbJournaux(), avantJournal);
 
 r = await post(tAcq, { action: "supprimer", compte_id: F_LIBRE, confirmation: "mauvais" });
 assert.equal(r.status, 400);
+db.rpcErreur = "ERREUR_SIMULEE";
+r = await post(tAcq, { action: "supprimer", compte_id: F_LIBRE, confirmation: "fixture.libre" });
+assert.equal(r.status, 500);
+assert.equal((await r.json()).error, "Erreur serveur");
+assert.ok(compte("fixture.libre"));
+assert.equal(db.t.membres_organisation.filter((m) => m.compte_id === F_LIBRE).length, 1);
+assert.equal(nbJournaux(), avantJournal);
+db.rpcErreur = null;
 r = await post(tAcq, { action: "supprimer", compte_id: F_LIBRE, confirmation: "  FIXTURE.LIBRE  " });
 assert.equal(r.status, 200);
+assert.equal(db.rpcs.at(-1)[0], "supprimer_compte_partenaire");
+assert.equal(db.rpcs.at(-1)[1].p_compte_id, F_LIBRE);
 const suppr = await r.json();
 assert.equal(suppr.ok, true);
 assert.equal(suppr.supprime, true);

@@ -37,7 +37,60 @@ class Q {
 export function nouvelleBase() {
   const db = { unique: { comptes: ["login"], demandes_acces: [] }, t: {}, files: new Set(), rpcs: [], rpcErreur: null };
   db.from = (t) => new Q(db, t);
-  db.rpc = async (n, a) => { db.rpcs.push([n, a]); return db.rpcErreur ? { data: null, error: { message: db.rpcErreur } } : { data: { slug: "x", nom_public: "X", comptes_desactives: 1 }, error: null }; };
+  db.rpc = async (n, a) => {
+    db.rpcs.push([n, a]);
+    if (db.rpcErreur) return { data: null, error: { code: db.rpcErreurCode ?? "P0001", message: db.rpcErreur } };
+    const maintenant = new Date().toISOString();
+    if (n === "creer_organisation_proprietaire") {
+      const comptes = (db.t.comptes ??= []);
+      const organisations = (db.t.organisations ??= []);
+      const membres = (db.t.membres_organisation ??= []);
+      if (comptes.some((c) => c.login === a.p_login)) return { data: null, error: { code: "23505", message: "LOGIN_EXISTANT" } };
+      const organisation = {
+        id: crypto.randomUUID(), nom: a.p_nom, type: a.p_type, statut: a.p_statut,
+        telephone: a.p_telephone ?? null, email: a.p_email ?? null, adresse: a.p_adresse ?? null,
+        ville: a.p_ville ?? null, pays: a.p_pays ?? "SN", metadata: a.p_metadata ?? {},
+        created_at: maintenant, updated_at: maintenant,
+      };
+      const compte = {
+        id: crypto.randomUUID(), login: a.p_login, nom: a.p_nom_proprietaire, role: "partner",
+        pin_salt: a.p_pin_salt, pin_hash: a.p_pin_hash, actif: true, pin_a_changer: true,
+        token_version: 0, boutique_id: null, equipe_role: null, derniere_connexion: null,
+      };
+      const membre = {
+        id: crypto.randomUUID(), organisation_id: organisation.id, compte_id: compte.id,
+        role: "proprietaire", actif: true, created_at: maintenant,
+      };
+      if (db.rpcErreurApresMutation) return { data: null, error: { code: "P0001", message: "ERREUR_SIMULEE" } };
+      organisations.push(organisation); comptes.push(compte); membres.push(membre);
+      return { data: { organisation_id: organisation.id, compte_id: compte.id, membre_id: membre.id, login: compte.login, nom: compte.nom }, error: null };
+    }
+    if (n === "supprimer_compte_partenaire") {
+      const comptes = (db.t.comptes ??= []);
+      const membres = (db.t.membres_organisation ??= []);
+      const journal = (db.t.journal ??= []);
+      const compte = comptes.find((c) => c.id === a.p_compte_id);
+      if (!compte) return { data: null, error: { code: "P0002", message: "COMPTE_INTROUVABLE" } };
+      if (compte.role !== "partner") return { data: null, error: { code: "P0001", message: "COMPTE_NON_PARTENAIRE" } };
+      if (String(a.p_confirmation ?? "").trim().toLowerCase() !== String(compte.login).toLowerCase()) {
+        return { data: null, error: { code: "22023", message: "CONFIRMATION_INCORRECTE" } };
+      }
+      const appartenances = membres.filter((m) => m.compte_id === a.p_compte_id);
+      for (const m of appartenances) {
+        if (m.role === "proprietaire" && m.actif === true && !membres.some((m2) => m2.organisation_id === m.organisation_id && m2.id !== m.id && m2.role === "proprietaire" && m2.actif === true)) {
+          return { data: null, error: { code: "P0001", message: "DERNIER_PROPRIETAIRE_ACTIF" } };
+        }
+      }
+      if ((compte.derniere_connexion !== null && compte.derniere_connexion !== undefined) || journal.some((j) => j.acteur_id === a.p_compte_id || (j.ressource === "compte" && j.ressource_id === a.p_compte_id))) {
+        return { data: null, error: { code: "P0001", message: "HISTORIQUE_PRESENT" } };
+      }
+      const organisations = [...new Set(appartenances.map((m) => m.organisation_id))];
+      db.t.membres_organisation = membres.filter((m) => m.compte_id !== a.p_compte_id);
+      db.t.comptes = comptes.filter((c) => c.id !== a.p_compte_id);
+      return { data: { compte_id: a.p_compte_id, login: compte.login, nom: compte.nom, organisations }, error: null };
+    }
+    return { data: { slug: "x", nom_public: "X", comptes_desactives: 1 }, error: null };
+  };
   db.storage = { from: (bucket) => ({
     upload: async (p) => { db.files.add(bucket + "/" + p); return { error: null }; },
     remove: async (ps) => { ps.forEach((p) => db.files.delete(bucket + "/" + p)); return { error: null }; },

@@ -276,4 +276,18 @@ const echec = {
   assert.equal(db.t.journal.length > journalAvant, true);
 }
 
+// A5 : RPC transactionnelles et privilèges fermés
+const migrationA5 = readFileSync(new URL("../supabase/migrations/20261222100000_lot1_transactions_comptes.sql", import.meta.url), "utf8");
+const rollbackA5 = readFileSync(new URL("../supabase/rollbacks/20261222100000_lot1_transactions_comptes_down.sql", import.meta.url), "utf8");
+assert.match(migrationA5, /create or replace function public\.creer_organisation_proprietaire\(/);
+assert.match(migrationA5, /create or replace function public\.supprimer_compte_partenaire\(/);
+assert.match(migrationA5, /security definer/g);
+assert.match(migrationA5, /revoke all on function public\.creer_organisation_proprietaire[^;]+ from public, anon, authenticated;/);
+assert.match(migrationA5, /grant execute on function public\.creer_organisation_proprietaire[^;]+ to service_role;/);
+assert.match(migrationA5, /revoke all on function public\.supprimer_compte_partenaire[^;]+ from public, anon, authenticated;/);
+assert.match(migrationA5, /grant execute on function public\.supprimer_compte_partenaire[^;]+ to service_role;/);
+assert.match(migrationA5, /for update/);
+assert.match(rollbackA5, /drop function if exists public\.supprimer_compte_partenaire\(uuid, text\);/);
+assert.match(rollbackA5, /drop function if exists public\.creer_organisation_proprietaire\(/);
+
 console.log("lot1-configuration.test OK");

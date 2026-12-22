@@ -357,21 +357,33 @@ Deno.serve(async (req) => {
     if (aDejaConnexion || (journalActeur.data ?? []).length > 0 || (journalCible.data ?? []).length > 0) {
       return json({ error: "Suppression impossible : ce compte possède déjà un historique. Désactivez le compte pour le conserver." }, 409);
     }
-    for (const membre of membres ?? []) {
-      const { error } = await db.from("membres_organisation").delete().eq("id", membre.id);
-      if (error) {
-        console.error("Suppression membre partenaire :", error.message);
-        return json({ error: "Erreur serveur" }, 500);
+    const { data: suppression, error: errSuppression } = await db.rpc("supprimer_compte_partenaire", {
+      p_compte_id: compteId,
+      p_confirmation: String(b.confirmation ?? ""),
+    });
+    if (errSuppression || !suppression || typeof suppression.compte_id !== "string") {
+      const message = String(errSuppression?.message ?? "");
+      if (errSuppression?.code === "P0002" || message.includes("COMPTE_INTROUVABLE")) return json({ error: "Compte introuvable" }, 404);
+      if (errSuppression?.code === "22023" || message.includes("CONFIRMATION_INCORRECTE")) {
+        return json({ error: "Confirmation incorrecte : saisissez l'identifiant du compte" }, 400);
       }
-    }
-    const { data: supprimes, error } = await db.from("comptes").delete().eq("id", compteId).eq("role", "partner").select("id");
-    if (error || !supprimes || supprimes.length === 0) {
-      console.error("Suppression compte partenaire :", error?.message ?? "compte introuvable");
+      if (message.includes("DERNIER_PROPRIETAIRE_ACTIF")) {
+        return json({ error: "Impossible de supprimer le dernier propriétaire actif d'une organisation" }, 409);
+      }
+      if (message.includes("HISTORIQUE_PRESENT")) {
+        return json({ error: "Suppression impossible : ce compte possède déjà un historique. Désactivez le compte pour le conserver." }, 409);
+      }
+      if (message.includes("COMPTE_NON_PARTENAIRE")) return json({ error: "Action interdite sur ce compte" }, 403);
+      console.error("Suppression transactionnelle compte partenaire :", errSuppression?.message ?? "réponse incomplète");
       return json({ error: "Erreur serveur" }, 500);
     }
-    const organisations = (membres ?? []).map((m: any) => m.organisation_id);
+    const organisations = Array.isArray(suppression.organisations)
+      ? suppression.organisations.filter((id: any) => typeof id === "string")
+      : [];
     await journaliserComptes(db, acteur, "partenaire.supprime", compteId, {
-      login: compte.login, nom: compte.nom, organisations,
+      login: typeof suppression.login === "string" ? suppression.login : compte.login,
+      nom: typeof suppression.nom === "string" ? suppression.nom : compte.nom,
+      organisations,
     }, null, organisations);
     return json({ ok: true, compte_id: compteId, supprime: true });
   }
