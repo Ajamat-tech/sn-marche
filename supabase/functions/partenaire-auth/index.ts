@@ -1,5 +1,6 @@
 import { clientIp, json, newPartnerPinRecord, pinPartenaireMatches, preflight, signActeur, verifyActeur, type Acteur } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
+import { permissionsPartenaire } from "../_shared/permissions.ts";
 import { journaliser } from "../_shared/journal.ts";
 import { appartenancesOrganisation, type AppartenancePartenaire } from "../_shared/scope.ts";
 import { filtrerModulesActifs, messageModuleDesactive, MODULE_TABLEAU, moduleActif } from "../_shared/configuration.ts";
@@ -14,6 +15,7 @@ const ACTIONS_PIN = new Set(["changer_pin", "pin"]);
 const ACTIONS_SESSION = new Set(["profil", "choisir_organisation", "deconnexion"]);
 
 type Db = { from: (table: string) => any };
+const permissionsDe = (o: AppartenancePartenaire | null) => (o ? permissionsPartenaire(o.role) : []);
 type Compte = {
   id: string;
   login: string;
@@ -155,6 +157,7 @@ Deno.serve(async (req) => {
       compte: { id: compte.id, login: compte.login, nom: compte.nom, role: compte.role, derniere_connexion: maintenant },
       organisations: app.organisations,
       organisation_active: active,
+      permissions: permissionsDe(active),
     });
   }
 
@@ -188,6 +191,7 @@ Deno.serve(async (req) => {
       compte: { id: compte.id, login: compte.login, nom: compte.nom, role: compte.role, derniere_connexion: compte.derniere_connexion ?? null },
       organisations: app.organisations,
       organisation_active: active,
+      permissions: permissionsDe(active),
     });
   }
 
@@ -202,7 +206,7 @@ Deno.serve(async (req) => {
     if (actif === null) return json({ error: "Erreur serveur" }, 500);
     if (!actif) return refusModule();
     await journaliser(db, acteur, "organisation.choisie", "organisation", organisation.id, null, null, null, organisation.id);
-    return json({ ok: true, organisation });
+    return json({ ok: true, organisation, permissions: permissionsPartenaire(organisation.role) });
   }
 
   if (action === "deconnexion") {
