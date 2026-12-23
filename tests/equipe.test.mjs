@@ -248,7 +248,7 @@ const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: t
   .map((entree) => entree.name)
   .filter((nom) => {
     try {
-      return readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8").includes("../_shared/permissions.ts");
+      return /\.\.\/_shared\/(permissions|partenaire)\.ts/.test(readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8"));
     } catch {
       return false;
     }
@@ -257,6 +257,15 @@ const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: t
 assert.deepEqual(importateursPermissions, [
   ...FONCTIONS_ADMIN_TESTEES,
   "boutique-media",
+  "partenaire-auth",
+  "partenaire-avis",
+  "partenaire-catalogue",
+  "partenaire-commandes",
+  "partenaire-finances",
+  "partenaire-journal",
+  "partenaire-organisation",
+  "partenaire-statistiques",
+  "partenaire-stock",
   "push-envoyer",
   "vendeur-catalogue",
   "vendeur-commandes",
@@ -269,7 +278,13 @@ assert.deepEqual(importateursPermissions, [
 ].sort(), "tout nouvel importateur de permissions.ts doit être audité ici");
 
 for (const nom of importateursPermissions) {
-  const source = readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8");
+  let source = readFileSync(new URL(`${nom}/index.ts`, dossierFonctions), "utf8");
+  if (nom.startsWith("partenaire-") && nom !== "partenaire-auth") {
+    // Fonctions de lecture partenaire : tout passe par le socle, dont l'accès est audité comme les autres.
+    assert.match(source, /^Deno\.serve\(lecturePartenaire\(\{ permission: "partenaire\.[a-z]+\.voir", module: /m, `${nom} doit passer par lecturePartenaire`);
+    source = readFileSync(new URL("_shared/partenaire.ts", dossierFonctions), "utf8");
+    assert.match(source, /verifyActeur\(req, \["partner"\], db\)/, "socle partenaire : rôle partner uniquement");
+  }
   if (nom === "push-envoyer") {
     assert.match(source, /memeSecret\([^\n]*config\.cron_secret/, "push-envoyer : secret cron comparé explicitement");
     continue;

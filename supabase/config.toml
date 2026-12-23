@@ -93,3 +93,19 @@ verify_jwt = false
 verify_jwt = false
 [functions.partenaire-auth]
 verify_jwt = false
+[functions.partenaire-organisation]
+verify_jwt = false
+[functions.partenaire-commandes]
+verify_jwt = false
+[functions.partenaire-catalogue]
+verify_jwt = false
+[functions.partenaire-stock]
+verify_jwt = false
+[functions.partenaire-statistiques]
+verify_jwt = false
+[functions.partenaire-finances]
+verify_jwt = false
+[functions.partenaire-avis]
+verify_jwt = false
+[functions.partenaire-journal]
+verify_jwt = false
