@@ -328,6 +328,13 @@ assert.deepEqual([d.evenements.map((e) => e.id), d.pagination.total], [[1], 3]);
 assert.deepEqual((await lireA("partenaire-journal", { page: 9 })).evenements, []);
 await attendre(get("partenaire-journal", { organisation_id: ORG_A, action: "a,b" }, PROPRIO), 400, "parametre_invalide");
 
+{
+  const journal = db.t.journal;
+  db.t.journal = [jrn(1, ORG_A, A1, "commande.creee", "client", "SECRET_CLIENT", T("08")), jrn(2, ORG_A, A1, "mission.livree", "livreur", "SECRET_LIVREUR", T("09"))];
+  assert.deepEqual((await lireA("partenaire-journal")).evenements.map((e) => e.auteur), ["Livreur", "Client"]);
+  db.t.journal = journal;
+}
+
 // ---------- Lecture seule et colonnes ----------
 assert.equal(JSON.stringify(db.t), avant, "aucune écriture en base");
 assert.equal(db.rpcs.length, 0);

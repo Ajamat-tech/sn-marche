@@ -3,10 +3,10 @@
 // `avant`/`apres` ne sont pas renvoyés (ils peuvent contenir des données client ou internes).
 import { borner, compter, lecturePartenaire, lireBornes, lirePage, lireTout, pagination, parametreInvalide } from "../_shared/partenaire.ts";
 
-/** Les membres et vendeurs sont nommés ; l'équipe SN Market et les livreurs restent anonymes. */
+/** Les membres et vendeurs sont nommés ; l'équipe SN Market, les livreurs et les clients restent anonymes. */
 function auteur(role: unknown, nom: unknown): string {
   if (role === "partner" || role === "staff") return String(nom ?? "");
-  return role === "livreur" ? "Livreur" : "SN Market";
+  return role === "livreur" ? "Livreur" : role === "client" ? "Client" : "SN Market";
 }
 
 Deno.serve(lecturePartenaire({ permission: "partenaire.journal.voir", module: "module.journal" }, async (c) => {

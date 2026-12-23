@@ -228,8 +228,9 @@ Deno.serve(async (req) => {
       statut: "annulee", motif_echec: motif || "Annulée par l'administration", updated_at: maintenant,
     }).eq("id", id).eq("statut", m.statut).select("id");
     if (!maj?.length) return json({ error: "La mission a changé entre-temps", code: "conflit" }, 409);
+    const { data: scs } = await db.from("sous_commandes").select("id,boutique_id").eq("id", m.sous_commande_id);
     await journaliser(db, acteur, "mission.annulee", "mission_logistique", id,
-      { statut: m.statut }, { statut: "annulee", motif }, null);
+      { statut: m.statut }, { statut: "annulee", motif }, scs?.[0]?.boutique_id ?? null);
     return json({ ok: true, statut: "annulee" });
   }
 
