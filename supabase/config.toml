@@ -109,3 +109,13 @@ verify_jwt = false
 verify_jwt = false
 [functions.partenaire-journal]
 verify_jwt = false
+[functions.partenaire-clients]
+verify_jwt = false
+[functions.partenaire-equipe]
+verify_jwt = false
+[functions.partenaire-promotions]
+verify_jwt = false
+[functions.partenaire-assistance]
+verify_jwt = false
+[functions.partenaire-notifications]
+verify_jwt = false

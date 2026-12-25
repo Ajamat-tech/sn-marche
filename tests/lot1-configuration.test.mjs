@@ -17,7 +17,7 @@ import { appartenancesOrganisation } from "./functions/_shared/scope.ts";
 const configSupabase = readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8");
 assert.equal(/^\s*project_id\s*=/m.test(configSupabase), false, "config.toml ne doit pas figer de projet");
 assert.match(configSupabase, /^\[functions\.partenaire-auth\]$/m);
-assert.equal((configSupabase.match(/^\[functions\.[a-z0-9-]+\]$/gm) ?? []).length, 53);
+assert.equal((configSupabase.match(/^\[functions\.[a-z0-9-]+\]$/gm) ?? []).length, 58);
 const readmeSupabase = readFileSync(new URL("../supabase/README.md", import.meta.url), "utf8");
 assert.match(readmeSupabase, /--project-ref <ref>/i);
 assert.match(readmeSupabase, /PIN_PEPPER/);
