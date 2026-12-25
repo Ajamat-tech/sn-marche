@@ -56,6 +56,8 @@ jobs:
           npx --yes tsx@4.23.15 partenaire-auth.test.mjs
           npx --yes tsx@4.23.15 partenaire-scope.test.mjs
           npx --yes tsx@4.23.15 partenaire-permissions.test.mjs
+          npx --yes tsx@4.23.15 partenaire-lecture.test.mjs
+          npx --yes tsx@4.23.15 journal-organisation.test.mjs
           npx --yes tsx@4.23.15 lot1-admin-boutiques.test.mjs
           npx --yes tsx@4.23.15 lot1-admin-partenaires.test.mjs
           npx --yes tsx@4.23.15 lot1-admin-organisations.test.mjs

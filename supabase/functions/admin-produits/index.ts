@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       return json({ error: "Erreur serveur" }, 500);
     }
     await journaliser(db, acteur, "produit.supprime", "produit", id,
-      { name: existant.name, price: existant.price, category: existant.category, actif: existant.actif }, { supprime: true });
+      { name: existant.name, price: existant.price, category: existant.category, actif: existant.actif }, { supprime: true }, existant.boutique_proprietaire_id ?? null);
     return json({ ok: true });
   }
 
@@ -109,6 +109,6 @@ Deno.serve(async (req) => {
     console.error("Upsert produit :", error.message);
     return json({ error: "Erreur serveur" }, 500);
   }
-  await journaliser(db, acteur, creation ? "produit.cree" : "produit.modifie", "produit", id, resume(existant), resume(row));
+  await journaliser(db, acteur, creation ? "produit.cree" : "produit.modifie", "produit", id, resume(existant), resume(row), existant?.boutique_proprietaire_id ?? null);
   return json({ ok: true, id });
 });

@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
       if (fichiers?.length) await st.remove(fichiers.map((f: { name: string }) => `${cible.slug}/${f.name}`));
     } catch { /* ignoré */ }
     await journaliser(db, acteur, "boutique.supprime", "boutique", sid,
-      { nom_public: cible.nom_public, slug: cible.slug, statut: cible.statut, plan_code: cible.plan_code }, res, sid);
+      { nom_public: cible.nom_public, slug: cible.slug, statut: cible.statut, plan_code: cible.plan_code }, res, sid, cible.organisation_id ?? null); // la boutique n'existe plus : organisation lue avant
     return json({ ok: true, ...res });
   }
 

@@ -5,17 +5,18 @@ const handlers = [];
 globalThis.Deno = { env: { get: (k) => ENV[k] }, serve: (h) => handlers.push(h) };
 
 class Q {
-  constructor(db, t) { this.db = db; this.t = t; this.f = []; this.op = "select"; this.ord = null; this.single = false; }
-  select(c, o) { if (o?.count && o?.head) this.cnt = true; return this; }
+  constructor(db, t) { this.db = db; this.t = t; this.f = []; this.op = "select"; this.ord = []; this.single = false; }
+  select(c, o) { (this.db.selects ??= []).push([this.t, c]); this.cols = c; if (o?.count && o?.head) this.cnt = true; return this; }
   eq(k, v) { this.f.push((r) => r[k] === v); return this; }
   lt(k, v) { this.f.push((r) => r[k] != null && r[k] < v); return this; }
   is(k, v) { this.f.push((r) => (r[k] ?? null) === v); return this; }
   or(expr) { const conds = expr.split(",").map((c) => { const [k, op, ...v] = c.split("."); const val = v.join("."); return (r) => op === "is" ? (r[k] ?? null) === null : r[k] === val; }); this.f.push((r) => conds.some((c) => c(r))); return this; }
   upsert(p, o) { this.op = "upsert"; this.pay = p; this.key = o?.onConflict ?? "id"; return this; }
-  limit() { return this; }
+  limit(n) { this.max = n; return this; }
+  range(a, b) { this.plage = [a, b]; return this; }
   gte(k, v) { this.f.push((r) => r[k] >= v); return this; }
   in(k, vs) { this.f.push((r) => vs.includes(r[k])); return this; }
-  order(k) { this.ord = k; return this; }
+  order(k, o) { this.ord.push([k, o?.ascending === false ? -1 : 1]); return this; }
   insert(p) { this.op = "insert"; this.pay = p; return this; }
   update(p) { this.op = "update"; this.pay = p; return this; }
   delete() { this.op = "delete"; return this; }
@@ -29,8 +30,12 @@ class Q {
     if (this.op === "update") { m.forEach((r) => Object.assign(r, this.pay)); return { data: m, error: null }; }
     if (this.op === "delete") { this.db.t[this.t] = rows.filter((r) => !m.includes(r)); return { data: m, error: null }; }
     if (this.cnt) return { data: null, count: m.length, error: null };
-    let out = [...m]; if (this.ord) out.sort((a, b) => a[this.ord] - b[this.ord]);
+    let out = [...m];
+    if (this.ord.length) out.sort((a, b) => { for (const [k, sens] of this.ord) if (a[k] !== b[k]) return a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -1 : 1) * sens; return 0; });
+    if (this.plage) out = out.slice(this.plage[0], this.plage[1] + 1);
+    out = out.slice(0, Math.min(this.max ?? 1000, 1000));   // comme PostgREST : 1000 lignes au plus par réponse
     out = out.map((r) => ({ ...r }));   // comme la vraie base : des copies
+    if (this.db.projeter && this.cols && this.cols !== "*") out = out.map((r) => Object.fromEntries(this.cols.split(",").map((c) => [c.trim(), r[c.trim()] ?? null])));   // colonnes demandées seulement
     return { data: this.single ? (out[0] ?? null) : out, error: null };
   }
 }
