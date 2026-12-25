@@ -153,6 +153,7 @@ assert.deepEqual(connexion.organisations, [
   { id: ORG2, nom: "Boutique Zêta", type: "partenaire", statut: "actif", role: "proprietaire", membre_id: "m2", depuis: D2 },
 ]);
 assert.deepEqual(connexion.organisation_active, connexion.organisations[0]);
+assert.ok(Array.isArray(connexion.permissions) && connexion.permissions.length > 0 && connexion.permissions.every((p) => typeof p === "string" && p.startsWith("partenaire.")), "permissions de l'organisation active");
 const charge = lectureJwt(tokenA);
 assert.equal(charge.sub, P1);
 assert.equal(charge.nom, "Awa Ndiaye");

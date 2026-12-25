@@ -1,6 +1,7 @@
 import { json, preflight } from "../_shared/auth.ts";
 import { verifyClient } from "../_shared/client.ts";
 import { getDb, lireParametres } from "../_shared/db.ts";
+import { organisationDeBoutique } from "../_shared/journal.ts";
 import { JOURS_LONGS, creneauJour, jourDeDate, planningBoutique } from "../_shared/horaires.ts";
 
 const ZONE_B_LAT_MAX = 14.72;
@@ -379,6 +380,7 @@ Deno.serve(async (req) => {
           heure,
         },
         boutique_id: sc.boutique_id ?? null,
+        organisation_id: await organisationDeBoutique(db, sc.boutique_id),
       });
       if (eJournal) console.error("Journal commande :", eJournal.message);
     }
