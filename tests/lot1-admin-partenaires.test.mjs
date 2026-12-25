@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { nouvelleBase, charger, jeton, appel } from "./harness.mjs";
+import { readFileSync } from "node:fs";
 import { hashPinPartenaire } from "./functions/_shared/auth.ts";
+import { ROLES_PARTENAIRE } from "./functions/_shared/permissions.ts";
+
+// L'onglet Partenaires d'admin.html : mêmes rôles que le serveur, aucun innerHTML, console ni stockage.
+const ecran = readFileSync(new URL("../admin.html", import.meta.url), "utf8").split("/* ===== PARTENAIRES ===== */")[1].split("/* ===== INITIALISATION ===== */")[0];
+assert.deepEqual(new Function("return " + ecran.match(/const ROLES_PARTENAIRE = (\{.*?\});/)[1])(), Object.fromEntries(Object.entries(ROLES_PARTENAIRE).map(([k, v]) => [k, v.libelle])));
+assert.doesNotMatch(ecran, /\.innerHTML|insertAdjacentHTML|console\.|store\.|Storage/);
 
 const ORG1 = "10000000-0000-4000-8000-000000000001";
 const ORG2 = "10000000-0000-4000-8000-000000000002";
