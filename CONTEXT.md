@@ -38,7 +38,7 @@ Développeur : Ajamat Digitale (travaille en français). Déploiement : GitHub P
 | `config.js` | **Configuration unique** : `API_URL` (Supabase) et numéro WhatsApp, lue par toutes les pages |
 | `suivi.html` | Suivi de commande client (numéro + 4 derniers chiffres du téléphone, frise de statut, actualisation 20 s) |
 | `a-propos.html`, `mentions-legales.html`, `conditions.html`, `confidentialite.html` | Pages d'information autonomes (styles `accueil.css`), liens de pied de page |
-| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), boutiques (création/statut/contacts/logo/bannière), livreurs, courses, frais, équipe, fiche client, export CSV |
+| `admin.html` | Espace administrateur autonome : PIN, tableau de bord, catalogue (produits/packs/prix/archivage), boutiques (création/statut/contacts/logo/bannière), livreurs, courses, frais, équipe, partenaires (organisations, membres, rôles, PIN temporaire), fiche client, export CSV |
 | `livreur.html` | Espace livreur autonome : identifiant + PIN, missions assignées, accepter/récupérer/en route/livrer/échec, filtres et actualisation 30 s |
 | `sw.js` | Service worker (cache `sn-marche-cache-vN`, **incrémenter N à chaque déploiement**) |
 | `offline.html`, `manifest.json`, `icons/`, `images/` | PWA et médias |
