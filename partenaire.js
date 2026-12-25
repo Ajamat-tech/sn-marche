@@ -32,12 +32,12 @@
     { id: "statistiques", titre: "Statistiques", icone: "fa-chart-line", perm: "partenaire.tableau.voir", texte: "Ventes, commandes et produits sur la période de votre choix." },
     { id: "finances", titre: "Finances", icone: "fa-wallet", perm: "partenaire.finance.voir", texte: "Commissions et relevés de vos boutiques." },
     { id: "reglements", titre: "Règlements", icone: "fa-file-invoice-dollar", perm: "partenaire.finance.voir", texte: "Statut de vos relevés de commission." },
-    { id: "promotions", titre: "Promotions", icone: "fa-tags", perm: "partenaire.promotions.voir", texte: "Promotions en cours et à venir." },
+    { id: "promotions", titre: "Promotions", icone: "fa-tags", perm: "partenaire.promotions.voir", texte: "Produits vendus à prix promotionnel." },
     { id: "vitrine", titre: "Vitrine", icone: "fa-store", perm: "partenaire.boutiques.modifier", texte: "Ce que voient vos clients : identité, horaires, contacts." },
     { id: "avis", titre: "Avis", icone: "fa-star", perm: "partenaire.avis.voir", texte: "Avis de vos clients et réponses." },
     { id: "equipe", titre: "Équipe", icone: "fa-user-group", perm: "partenaire.equipe.voir", texte: "Membres de l'organisation et leurs rôles." },
-    { id: "assistance", titre: "Assistance", icone: "fa-headset", perm: "partenaire.assistance.voir", texte: "Vos demandes à l'équipe SN Market." },
-    { id: "notifications", titre: "Notifications", icone: "fa-bell", perm: "partenaire.notifications.voir", texte: "Alertes et messages de votre organisation." },
+    { id: "assistance", titre: "Assistance", icone: "fa-headset", perm: "partenaire.assistance.voir", texte: "Joindre l'équipe SN Market." },
+    { id: "notifications", titre: "Notifications", icone: "fa-bell", perm: "partenaire.notifications.voir", texte: "Commandes, avis et relevés récents de votre organisation." },
     { id: "journal", titre: "Journal", icone: "fa-clock-rotate-left", perm: "partenaire.journal.voir", texte: "Historique des actions de l'organisation." },
   ];
 
@@ -342,7 +342,7 @@
     if (!module) return h("div", {}, enTete("Page introuvable"), h("div", { class: "carte vide" }, icone("fa-compass"), h("p", { text: "Cette page n'existe pas." }), h("div", { class: "actions" }, h("a", { class: "btn", href: "#/accueil" }, "Retour à l'accueil"))));
     if (!aPermission(module.perm)) return h("div", {}, enTete("Accès non autorisé"), h("div", { class: "carte vide" }, icone("fa-lock"), h("p", { text: "Votre rôle ne donne pas accès à cette section." })));
     if (module.id === "accueil") return vueAccueil();
-    return ECRANS[module.id] ? ECRANS[module.id](module, detailCourant()) : vueModule(module);
+    return ECRANS[module.id](module, detailCourant());
   }
 
   function vueAccueil() {
@@ -449,11 +449,13 @@
     zone.classList.remove("en-chargement");
     if (r.status === 200) {
       if (!(params && params.boutique_id) && Array.isArray(r.data.boutiques)) etat.boutiques = r.data.boutiques.map(function (b) { return { id: b.id, nom: b.nom || b.nom_public }; });
-      return zone.replaceChildren(h("div", { class: "pile" }, afficher(r.data)));
+      const horsPlan = r.data.boutiques_hors_plan || [];
+      return zone.replaceChildren(h("div", { class: "pile" },
+        horsPlan.length ? h("p", { class: "aide", text: "Non compris, car hors de leur plan : " + horsPlan.join(", ") + "." }) : null, afficher(r.data)));
     }
     if (discret && r.status === 403) return zone.replaceChildren();
     if (r.status === 403 || r.status === 404) return zone.replaceChildren(vide(r.data.error || "Cette information n'est pas accessible.", r.status === 404 ? "fa-compass" : "fa-lock"));
-    const texte = r.status === 0 ? r.data.error : r.status === 400 ? "Ces critères ne sont pas valides. Vérifiez les dates." : "Le service rencontre un problème. Réessayez dans un instant.";
+    const texte = r.status === 0 ? r.data.error : r.status === 400 ? "Ces critères ne sont pas valides. Vérifiez les filtres." : "Le service rencontre un problème. Réessayez dans un instant.";
     zone.replaceChildren(h("div", { class: "carte vide", role: "alert" }, icone("fa-triangle-exclamation"), h("p", { text: texte }),
       h("div", { class: "actions centre" }, h("button", { class: "btn btn-secondaire", type: "button", onclick: function () { remplir(zone, fonction, params, afficher, discret); } }, icone("fa-rotate-right"), "Réessayer"))));
   }
@@ -463,12 +465,12 @@
     const f = etat.filtres[module.id] = etat.filtres[module.id] || {};
     const zone = h("div", { class: "zone" });
     const emplacement = h("div", { class: "champ", hidden: true });
-    const recharger = function () { return remplir(zone, o.fonction, Object.assign({ boutique_id: etat.boutique }, f), function (d) { majBoutiques(); return o.afficher(d, allerPage); }); };
+    const recharger = function () { return remplir(zone, o.fonction, Object.assign({ boutique_id: o.sansBoutique ? "" : etat.boutique }, f), function (d) { majBoutiques(); return o.afficher(d, allerPage); }); };
     const allerPage = function (n) { f.page = n; recharger(); zone.scrollIntoView({ block: "start" }); };
     const changer = function (cle, valeur) { f[cle] = valeur; delete f.page; recharger(); };
 
     function majBoutiques() {
-      if (emplacement.firstChild || etat.boutiques.length < 2) return;
+      if (o.sansBoutique || emplacement.firstChild || etat.boutiques.length < 2) return;
       emplacement.hidden = false;
       emplacement.append(h("label", { for: "f-boutique", text: "Boutique" }),
         h("select", { id: "f-boutique", onchange: function (e) { etat.boutique = e.target.value; delete f.page; recharger(); } },
@@ -481,7 +483,7 @@
         ? h("select", { id: id, onchange: function (e) { changer(x.cle, e.target.value); } },
           h("option", { value: "", text: x.tous }),
           Object.keys(x.options).map(function (k) { return h("option", { value: k, selected: f[x.cle] === k, text: x.options[k] }); }))
-        : h("input", { id: id, type: "date", value: f[x.cle] || "", onchange: function (e) { changer(x.cle, e.target.value); } });
+        : h("input", { id: id, type: x.type || "date", maxlength: x.type ? "60" : false, value: f[x.cle] || "", onchange: function (e) { changer(x.cle, e.target.value); } });
       return h("div", { class: "champ" }, h("label", { for: id, text: x.titre }), controle);
     });
     majBoutiques();
@@ -790,6 +792,129 @@
     });
   }
 
+  function vueClients(module, reference) {
+    if (reference) return ecranDetail("clients", "Tous les clients", "Fiche client", "partenaire-clients", { client: reference }, afficherClient);
+    return ecran(module, {
+      fonction: "partenaire-clients",
+      filtres: [{ cle: "q", titre: "Nom ou téléphone", type: "search" }],
+      afficher: function (d, aller) {
+        return [
+          chiffres([{ titre: "Clients", valeur: nb(d.resume.nb_clients) }, { titre: "Avec plusieurs commandes", valeur: nb(d.resume.nb_fideles) }]),
+          d.clients.length ? tableau("Clients", [
+            { titre: "Client", cellule: function (c) { return h("a", { class: "lien", href: "#/clients/" + encodeURIComponent(c.reference) }, c.nom || "Sans nom"); } },
+            { titre: "Téléphone", cellule: function (c) { return c.telephone_masque || "-"; } },
+            { titre: "Commandes", nombre: true, cellule: function (c) { return nb(c.nb_commandes); } },
+            { titre: "Achats livrés", nombre: true, cellule: function (c) { return fcfa(c.achats_xof); } },
+            { titre: "Dernière commande", cellule: function (c) { return dateFr(c.derniere_commande); } },
+          ], d.clients) : vide("Aucun client pour ces critères.", "fa-users"),
+          pages(d.pagination, aller),
+        ];
+      },
+    });
+  }
+  function afficherClient(d) {
+    const c = d.client;
+    return [
+      carte(c.nom || "Sans nom", "fa-user", definitions([
+        ["Téléphone", c.telephone ? h("a", { class: "lien", href: "tel:" + String(c.telephone).replace(/[^\d+]/g, "") }, c.telephone) : null],
+        ["Dernière adresse", [c.adresse, c.ville].filter(Boolean).join(", ")], ["Instructions", c.instructions],
+        ["Commandes", nb(c.nb_commandes) + ", dont " + nb(c.nb_livrees) + " livrée" + (c.nb_livrees > 1 ? "s" : "")], ["Achats livrés", fcfa(c.achats_xof)],
+      ])),
+      tableau("Commandes du client", [
+        { titre: "Commande", cellule: function (x) { return aPermission("partenaire.commandes.voir") ? h("a", { class: "lien", href: "#/commandes/" + encodeURIComponent(x.reference) }, x.reference) : x.reference; } },
+        { titre: "Date", cellule: function (x) { return dateFr(x.date, true); } },
+        { titre: "Boutique", cellule: function (x) { return x.boutique || "-"; } },
+        { titre: "Produits", nombre: true, cellule: function (x) { return fcfa(x.montant_xof); } },
+        { titre: "Statut", cellule: badgeCommande },
+      ], d.commandes),
+      d.pagination.pages > 1 ? h("p", { class: "aide", text: "Les " + nb(d.commandes.length) + " commandes les plus récentes sont affichées." }) : null,
+    ];
+  }
+
+  function vueEquipe(module) {
+    return ecran(module, {
+      fonction: "partenaire-equipe",
+      sansBoutique: true,
+      afficher: function (d) {
+        return [
+          chiffres([{ titre: "Membres", valeur: nb(d.resume.nb_membres) }, { titre: "Accès actifs", valeur: nb(d.resume.nb_actifs) }, { titre: "Propriétaires actifs", valeur: nb(d.resume.nb_proprietaires) }]),
+          tableau("Membres de l'équipe", [
+            { titre: "Nom", cellule: function (m) { return (m.nom || "-") + (m.vous ? " (vous)" : ""); } },
+            { titre: "Identifiant", cellule: function (m) { return m.login || "-"; } },
+            { titre: "Rôle", cellule: function (m) { return m.role_libelle; } },
+            { titre: "Dernière connexion", cellule: function (m) { return m.derniere_connexion ? dateFr(m.derniere_connexion, true) : "Jamais"; } },
+            { titre: "Accès", cellule: function (m) { return [m.actif ? badge("Actif", "ok") : badge("Désactivé", "erreur"), m.pin_a_changer ? [" ", badge("PIN à changer", "attention")] : null]; } },
+          ], d.membres),
+          h("p", { class: "aide", text: "Pour ajouter un membre ou changer un rôle, contactez l'administration SN Market." }),
+        ];
+      },
+    });
+  }
+
+  function vuePromotions(module) {
+    return ecran(module, {
+      fonction: "partenaire-promotions",
+      afficher: function (d, aller) {
+        return [
+          chiffres([{ titre: "Produits en promotion", valeur: nb(d.resume.nb_produits) }, { titre: "Prix promotionnels", valeur: nb(d.resume.nb_prix_promotionnels) }, { titre: "Remise la plus forte", valeur: nb(d.resume.remise_max_pct) + " %" }]),
+          d.promotions.length ? tableau("Prix promotionnels", [
+            { titre: "Produit", cellule: function (p) { return h("span", { class: "produit" }, image(p.image), h("span", { text: p.nom + (p.options ? " (" + p.options + ")" : "") })); } },
+            { titre: "Boutique", cellule: function (p) { return p.boutique || "-"; } },
+            { titre: "Prix normal", nombre: true, cellule: function (p) { return fcfa(p.prix_xof); } },
+            { titre: "Prix promotionnel", nombre: true, cellule: function (p) { return fcfa(p.prix_promotionnel_xof); } },
+            { titre: "Remise", nombre: true, cellule: function (p) { return nb(p.remise_pct) + " %"; } },
+          ], d.promotions) : vide("Aucun prix promotionnel en vigueur.", "fa-tags"),
+          pages(d.pagination, aller),
+          h("p", { class: "aide", text: "Ces prix s'appliquent sans date de fin. Les promotions programmées ne sont pas encore disponibles." }),
+        ];
+      },
+    });
+  }
+
+  function vueAssistance(module) {
+    return ecran(module, {
+      fonction: "partenaire-assistance",
+      sansBoutique: true,
+      afficher: function (d) {
+        const c = d.contact, whatsapp = String(c.whatsapp || "").replace(/\D/g, "");
+        return [
+          whatsapp || c.telephone || c.email ? carte("Joindre SN Market", "fa-headset", definitions([
+            ["Téléphone", c.telephone ? h("a", { class: "lien", href: "tel:" + c.telephone.replace(/[^\d+]/g, "") }, c.telephone) : null],
+            ["E-mail", c.email ? h("a", { class: "lien", href: "mailto:" + c.email }, c.email) : null],
+          ]), whatsapp ? h("p", { class: "actions" }, h("a", { class: "btn", href: "https://wa.me/" + whatsapp, target: "_blank", rel: "noopener noreferrer" }, h("i", { class: "fa-brands fa-whatsapp", "aria-hidden": "true" }), "Écrire sur WhatsApp")) : null)
+            : vide("Aucun contact n'est renseigné pour le moment.", "fa-headset"),
+          h("p", { class: "aide", text: "Précisez votre boutique et la référence de la commande. Ne donnez jamais votre code PIN. Le suivi des demandes en ligne n'est pas encore disponible." }),
+        ];
+      },
+    });
+  }
+
+  const TYPES_NOTIFICATION = { commande: "Commandes", avis: "Avis", releve: "Relevés" };
+  function vueNotifications(module) {
+    const icones = { commande: "fa-bag-shopping", avis: "fa-star", releve: "fa-file-invoice-dollar" };
+    const titre = function (n) {
+      if (n.type === "commande") return "Commande " + n.reference + " reçue, " + fcfa(n.montant_xof);
+      if (n.type === "avis") return "Nouvel avis : " + n.note + " sur 5";
+      return "Relevé " + n.reference + " émis, " + fcfa(n.montant_xof);
+    };
+    const lien = function (n) { return n.type === "avis" ? "#/avis" : (n.type === "commande" ? "#/commandes/" : "#/reglements/") + encodeURIComponent(n.cible); };
+    return ecran(module, {
+      fonction: "partenaire-notifications",
+      filtres: [{ cle: "type", titre: "Type", tous: "Tous les types", options: TYPES_NOTIFICATION }].concat(DATES),
+      afficher: function (d, aller) {
+        return [
+          h("p", { class: "aide", text: "Du " + dateFr(d.periode.du) + " au " + dateFr(d.periode.au) + "." }),
+          d.notifications.length ? tableau("Notifications", [
+            { titre: "Date", cellule: function (n) { return dateFr(n.date, true); } },
+            { titre: "Événement", cellule: function (n) { return h("a", { class: "lien", href: lien(n) }, icone(icones[n.type]), " " + titre(n)); } },
+            { titre: "Boutique", cellule: function (n) { return n.boutique || "-"; } },
+          ], d.notifications) : vide(d.types.length ? "Aucun événement pour ces critères." : "Votre rôle ne reçoit pas de notification pour le moment.", "fa-bell"),
+          pages(d.pagination, aller),
+        ];
+      },
+    });
+  }
+
   /* Accueil : un bloc par droit. Un module désactivé n'affiche rien. */
   function blocsAccueil() {
     const zones = [];
@@ -819,15 +944,8 @@
   const ECRANS = {
     commandes: vueCommandes, produits: vueProduits, stock: vueStock, statistiques: vueStatistiques, finances: vueFinances,
     reglements: vueReglements, vitrine: vueVitrine, avis: vueAvis, journal: vueJournal,
+    clients: vueClients, equipe: vueEquipe, promotions: vuePromotions, assistance: vueAssistance, notifications: vueNotifications,
   };
-
-  function vueModule(module) {
-    return h("div", {},
-      enTete(module.titre, module.texte),
-      h("div", { class: "carte vide" }, icone("fa-plug-circle-bolt"),
-        h("p", { text: "Cette section est en cours de raccordement aux données de votre organisation." }),
-        h("p", { class: "aide", text: "Elle s'affichera ici dès sa mise en service." })));
-  }
 
   function vueProfil() {
     const compte = etat.compte || {};

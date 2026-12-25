@@ -38,6 +38,7 @@ db.t.membres_organisation = [
 export const boutique = (id, organisation_id, nom_public, extra = {}) => ({ id, organisation_id, slug: nom_public.toLowerCase(), nom_public, statut: "active", plan_code: "starter", wave_link: "https://pay.exemple/" + nom_public, om_numero: "77", ...extra });
 db.t.boutiques = [boutique(A1, ORG_A, "Un"), boutique(A2, ORG_A, "Deux", { statut: "suspendue" }), boutique(B1, ORG_B, "Rivale")];
 db.t.organisation_configuration = [];
+db.t.contenu_site = [];
 
 export const JOUR = "2026-12-10", T = (h) => `${JOUR}T${h}:00:00.000Z`;
 db.t.commandes_principales = [

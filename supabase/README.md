@@ -45,6 +45,9 @@ openssl rand -hex 32
 ```
 Enregistrer la valeur avec `supabase secrets set PIN_PEPPER=<valeur>` avant de déployer ces fonctions. Ne jamais écrire le pepper dans le dépôt, les journaux ou les rapports. Les PIN partenaires sont stockés avec le préfixe `v2$` : HMAC-SHA256 du PIN avec `PIN_PEPPER`, puis PBKDF2-SHA256 à 100 000 itérations avec un sel par compte. Les anciens hash partenaires sans préfixe sont refusés : réinitialiser leur PIN depuis l'administration avant toute connexion. La perte ou la rotation de `PIN_PEPPER` invalide tous les hash `v2$` ; prévoir la réinitialisation de tous les PIN partenaires avant toute rotation.
 
+### Blocage des modules partenaires selon le plan
+Désactivé par défaut. `supabase secrets set PARTENAIRE_BLOCAGE_PLAN=actif` l'active et `supabase secrets unset PARTENAIRE_BLOCAGE_PLAN` le retire, sans redéployer. La grille est `plans_boutiques.fonctionnalites` : `statistiques_avancees` commande Statistiques, `marketing_avance` commande Promotions ; seule la valeur `false` bloque. Les organisations de type `interne` ne sont jamais bloquées.
+
 Pour les notifications Web Push, générer une paire VAPID P-256 et enregistrer :
 ```
 supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:contact@votre-domaine.sn

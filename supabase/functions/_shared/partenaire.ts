@@ -2,8 +2,9 @@
 // Même contrôle d'accès que partenaire-auth : jeton HMAC, token_version, PIN à changer, modules, portée organisation/boutiques.
 // Ces fonctions n'écrivent jamais en base : GET uniquement.
 import { json, preflight, verifyActeur, type Acteur } from "./auth.ts";
-import { filtrerModulesActifs, messageModuleDesactive, MODULE_TABLEAU, moduleActif, type ModulePartenaire } from "./configuration.ts";
+import { filtrerModulesActifs, messageModuleDesactive, messageModuleHorsPlan, MODULE_TABLEAU, moduleActif, type ModulePartenaire } from "./configuration.ts";
 import { getDb } from "./db.ts";
+import { boutiquesHorsPlan } from "./plans.ts";
 import { aPermissionPartenaire, exigerPartenaire } from "./permissions.ts";
 import { appartenancesOrganisation, type BoutiquePartenaire, type PorteePartenaire } from "./scope.ts";
 
@@ -36,6 +37,9 @@ export const parametreInvalide = (nom: string) =>
 
 export const refusModule = (module: ModulePartenaire) =>
   new Refus(json({ error: messageModuleDesactive(module), code: "module_desactive", module }, 403));
+
+export const refusPlan = (module: ModulePartenaire) =>
+  new Refus(json({ error: messageModuleHorsPlan(module), code: "plan_insuffisant", module }, 403));
 
 /** Module actif ? Une clé absente signifie actif ; une erreur de lecture interrompt la requête. */
 // deno-lint-ignore no-explicit-any
@@ -81,7 +85,11 @@ export function lecturePartenaire(
         throw refusModule(exigence.module);
       }
 
-      const boutiques = boutiqueDemandee ? [portee.boutiqueActive!] : portee.boutiques;
+      const demandees = boutiqueDemandee ? [portee.boutiqueActive!] : portee.boutiques;
+      // Le plan est propre à chaque boutique : celles dont le plan exclut le module sortent du calcul.
+      const horsPlan = await boutiquesHorsPlan(db, portee.organisation, demandees, exigence.module);
+      if (horsPlan.size > 0 && horsPlan.size === demandees.length) throw refusPlan(exigence.module);
+      const boutiques = demandees.filter((b) => !horsPlan.has(b.id));
       const noms = new Map(boutiques.map((b) => [b.id, b.nom_public]));
       const corps = await traiter({
         db, acteur, portee, boutiques, params,
@@ -91,7 +99,8 @@ export function lecturePartenaire(
       });
       return json({
         organisation: { id: portee.organisation.id, nom: portee.organisation.nom },
-        boutiques: boutiques.map((b) => ({ id: b.id, nom: b.nom_public, statut: b.statut })),
+        boutiques: demandees.map((b) => ({ id: b.id, nom: b.nom_public, statut: b.statut })),
+        ...(horsPlan.size > 0 ? { boutiques_hors_plan: demandees.filter((b) => horsPlan.has(b.id)).map((b) => b.nom_public) } : {}),
         ...(corps as Record<string, unknown>),
       });
     } catch (erreur) {

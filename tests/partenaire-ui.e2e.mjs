@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const SITE = "http://site.test/", API = "http://api.test/functions/v1/";
 const TYPES = { html: "text/html", js: "application/javascript", css: "text/css", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2" };
 const H = {};
-for (const f of ["auth", "organisation", "commandes", "catalogue", "stock", "statistiques", "finances", "avis", "journal"]) H["partenaire-" + f] = await charger("partenaire-" + f);
+for (const f of ["auth", "organisation", "commandes", "catalogue", "stock", "statistiques", "finances", "avis", "journal", "clients", "equipe", "promotions", "assistance", "notifications"]) H["partenaire-" + f] = await charger("partenaire-" + f);
 
 db.t.evaluations[0].commentaire = "<img src=x onerror=\"window.pirate=1\"> Très bien";
 for (let i = 0; i < 60; i++) {
@@ -74,6 +74,11 @@ const ATTENDUS = {
   reglements: ["600 FCFA", "En retard", "Réglé"],
   avis: ["3,33 / 5", "<img src=x", "Note sans commentaire"],
   journal: ["Disponibilité modifiée", "Vendeur Un", "SN Market"],
+  clients: ["Fatou", "77*****33", "Ibou", "Awa"],
+  equipe: ["(vous)", "Relation client", "Désactivé", "PIN à changer"],
+  promotions: ["Riz", "900 FCFA", "10 %", "sans date de fin"],
+  assistance: ["Écrire sur WhatsApp", "pas encore disponible"],
+  notifications: ["Commande SMC-SR reçue", "Du "],
   vitrine: ["Orange Money", "Suspendue", "a@exemple.sn"],
 };
 for (const [nom, taille] of [["mobile", { width: 390, height: 844 }], ["bureau", { width: 1280, height: 900 }]]) {
@@ -102,6 +107,13 @@ await aller(p, "reglements");
 await p.click("text=REL-51"); await calme(p);
 contient(await p.innerText("#contenu"), "SMC-S5", "400 FCFA");
 contient(await aller(p, "commandes/SMC-SB"), "Commande introuvable");
+await aller(p, "clients");
+await p.fill("#f-q", "fatou"); await p.press("#f-q", "Enter"); await calme(p);
+assert.equal(await p.locator(".tableau tbody tr").count(), 1);
+await p.click("text=Fatou"); await calme(p);
+contient(await p.innerText("#contenu"), "771112233", "SMC-S1", "Rue 10");
+await capture(p, "mobile-client");
+contient(await aller(p, "clients/SMC-SB"), "Client introuvable");
 
 // Filtres, pagination et boutique ; le choix de boutique ne modifie pas l'accueil.
 await aller(p, "commandes");
@@ -146,6 +158,7 @@ assert.deepEqual(p.erreurs, []);
 // ---------- Autres rôles ----------
 const cat = await ouvrir(compteDe.catalogue);
 const stats = await aller(cat, "statistiques");
+contient(await aller(cat, "clients"), "Votre rôle ne donne pas accès");
 contient(stats, "sans les montants"); assert.ok(!stats.includes("FCFA"));
 contient(await aller(cat, "commandes"), "Votre rôle ne donne pas accès");
 appels.length = 0; await aller(cat, "accueil");

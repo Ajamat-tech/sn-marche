@@ -1,7 +1,7 @@
 // Espace partenaire L3 (lecture seule) : accès, cloisonnement par organisation et boutique, permissions, agrégats.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { charger, jeton } from "./harness.mjs";
+import { charger, ENV, jeton } from "./harness.mjs";
 import { ORG_A, ORG_B, A1, A2, B1, ROLES, compteDe, BI, VIDE, NOUVEAU, INACTIF, RETIRE, SUSPENDU, STAFF, ADMIN, LIVREUR, db, JOUR, T, RA, RB, jrn, sc, ligne } from "./partenaire-donnees.mjs";
 import { ROLES_PARTENAIRE } from "./functions/_shared/permissions.ts";
 
@@ -15,6 +15,11 @@ const FONCTIONS = {
   "partenaire-finances": ["partenaire.finance.voir", "module.finance"],
   "partenaire-avis": ["partenaire.avis.voir", "module.avis"],
   "partenaire-journal": ["partenaire.journal.voir", "module.journal"],
+  "partenaire-clients": ["partenaire.clients.voir", "module.clients"],
+  "partenaire-equipe": ["partenaire.equipe.voir", "module.equipe"],
+  "partenaire-promotions": ["partenaire.promotions.voir", "module.promotions"],
+  "partenaire-assistance": ["partenaire.assistance.voir", "module.assistance"],
+  "partenaire-notifications": ["partenaire.notifications.voir", "module.notifications"],
 };
 
 const H = {};
@@ -35,7 +40,7 @@ const PROPRIO = await jetonDe(compteDe.proprietaire);
 const lireA = async (f, params = {}, token = PROPRIO) => (await attendre(get(f, { organisation_id: ORG_A, ...params }, token), 200)).d;
 const avant = JSON.stringify(db.t);
 
-// ---------- Contrôles communs aux huit fonctions ----------
+// ---------- Contrôles communs à toutes les fonctions ----------
 for (const [f, [permission, module]] of Object.entries(FONCTIONS)) {
   assert.equal((await get(f, {}, null, "OPTIONS")).status, 204);
   for (const m of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal((await get(f, {}, PROPRIO, m)).status, 405, `${f} ${m}`);
@@ -229,6 +234,176 @@ await attendre(get("partenaire-journal", { organisation_id: ORG_A, action: "a,b"
   db.t.journal = [jrn(1, ORG_A, A1, "commande.creee", "client", "SECRET_CLIENT", T("08")), jrn(2, ORG_A, A1, "mission.livree", "livreur", "SECRET_LIVREUR", T("09"))];
   assert.deepEqual((await lireA("partenaire-journal")).evenements.map((e) => e.auteur), ["Livreur", "Client"]);
   db.t.journal = journal;
+}
+
+// ---------- Clients ----------
+d = await lireA("partenaire-clients");
+assert.deepEqual(d.resume, { nb_clients: 3, nb_fideles: 2 });
+assert.deepEqual(d.clients.map((x) => [x.nom, x.telephone_masque, x.nb_commandes, x.nb_livrees, x.achats_xof, x.reference]), [
+  ["Awa", "77*****00", 2, 1, 2000, "CMD-H2"], ["Fatou", "77*****33", 4, 2, 9000, "SMC-S4"], ["Ibou", "77*****66", 1, 1, 3000, "SMC-S2"],
+]);
+assert.doesNotMatch(JSON.stringify(d), /771112233|774445566|778889900|Rue/, "liste : ni téléphone complet ni adresse");
+for (const [q, noms] of [["FATOU", ["Fatou"]], ["+221 77 444", ["Ibou"]], ["7788", ["Awa"]], ["zzz", []], ["+", []], ["a,b", []]]) {
+  assert.deepEqual((await lireA("partenaire-clients", { q })).clients.map((x) => x.nom), q.startsWith("+221") ? [] : noms, q);
+}
+assert.deepEqual((await lireA("partenaire-clients", { q: "+221 774445566" })).clients.map((x) => x.nom), ["Ibou"]);
+assert.deepEqual((await lireA("partenaire-clients", { page: 2, limite: 2 })).clients.map((x) => x.nom), ["Ibou"]);
+d = await lireA("partenaire-clients", { client: "SMC-S1" });
+assert.deepEqual([d.client.nom, d.client.telephone, d.client.adresse, d.client.nb_commandes], ["Fatou", "771112233", "Rue 10", 4]);
+assert.deepEqual(d.commandes.map((x) => x.reference), ["SMC-S4", "SMC-S3", "SMC-S1", "SMC-S5"], "la commande du même client chez Beta reste invisible");
+for (const client of ["SMC-SB", "CMD-B", "SMC-INCONNUE"]) await attendre(get("partenaire-clients", { organisation_id: ORG_A, client }, PROPRIO), 404, "client_introuvable");
+await attendre(get("partenaire-clients", { organisation_id: ORG_A, boutique_id: A2, client: "SMC-S1" }, PROPRIO), 404);
+for (const p of [{ client: "a,b" }, { q: "x".repeat(61) }]) await attendre(get("partenaire-clients", { organisation_id: ORG_A, ...p }, PROPRIO), 400, "parametre_invalide");
+{
+  // Le même numéro écrit autrement désigne le même client ; un numéro absent ne regroupe rien.
+  const commandes = db.t.commandes;
+  db.t.commandes = [...commandes, { ...commandes[0], id: "CMD-H3", tel: "+221 77 888 99 00" }, { ...commandes[0], id: "CMD-H4", tel: "" }, { ...commandes[0], id: "CMD-H5", tel: "" }];
+  assert.equal((await lireA("partenaire-clients")).resume.nb_clients, 5);
+  assert.equal((await lireA("partenaire-clients", { client: "CMD-H3" })).client.nb_commandes, 3);
+  db.t.commandes = commandes;
+}
+
+// ---------- Équipe ----------
+d = await lireA("partenaire-equipe");
+assert.deepEqual(d.resume, { nb_membres: 12, nb_actifs: 10, nb_proprietaires: 2 });
+assert.deepEqual(d.membres.filter((m) => m.vous).map((m) => [m.role, m.role_libelle, m.actif]), [["proprietaire", "Propriétaire", true]]);
+assert.equal(d.membres.filter((m) => m.pin_a_changer).length, 1);
+assert.ok(d.membres.slice(-2).every((m) => !m.actif), "accès désactivés en fin de liste");
+assert.doesNotMatch(JSON.stringify(d), /pin_salt|pin_hash|token_version|compte_id/);
+d = await lireA("partenaire-equipe", {}, await jetonDe(compteDe.lecture));
+assert.ok(d.membres.every((m) => !("pin_a_changer" in m)));
+
+// ---------- Promotions ----------
+d = await lireA("partenaire-promotions");
+assert.deepEqual([d.campagnes_disponibles, d.resume], [false, { nb_prix_promotionnels: 1, nb_produits: 1, remise_max_pct: 10 }]);
+assert.deepEqual(d.promotions.map((p) => [p.nom, p.boutique, p.prix_xof, p.prix_promotionnel_xof, p.remise_pct]), [["Riz", "Deux", 1000, 900, 10]]);
+db.t.product_variants[0].promo_price_fcfa = 1500;
+assert.deepEqual((await lireA("partenaire-promotions", { boutique_id: A1 })).promotions.map((p) => [p.options, p.remise_pct]), [["M", 25]]);
+db.t.product_variants[0].promo_price_fcfa = null;
+
+// ---------- Assistance ----------
+d = await lireA("partenaire-assistance");
+assert.equal(d.suivi_disponible, false);
+assert.match(d.contact.whatsapp, /^\d+$/);
+assert.equal(d.contact.email, null);
+
+// ---------- Notifications ----------
+const jour = { du: JOUR, au: JOUR };
+d = await lireA("partenaire-notifications", jour);
+assert.deepEqual(d.types, ["commande", "avis", "releve"]);
+assert.equal(d.pagination.total, 12);
+assert.deepEqual(d.notifications.slice(0, 2).map((n) => [n.type, n.cible]), [["commande", "CMD-H2"], ["commande", "CMD-H1"]]);
+d = await lireA("partenaire-notifications", { ...jour, type: "releve" });
+assert.deepEqual(d.notifications.map((n) => n.reference), ["REL-53", "REL-51", "REL-54"], "relevé annulé exclu");
+for (const [role, types] of [["acquisition", []], ["catalogue", ["avis"]], ["finance", ["commande", "releve"]], ["logistique", ["commande"]]]) {
+  d = await lireA("partenaire-notifications", jour, await jetonDe(compteDe[role]));
+  assert.deepEqual(d.types, types, role);
+  assert.ok(d.notifications.every((n) => types.includes(n.type)));
+}
+db.t.organisation_configuration = [{ organisation_id: ORG_A, cle: "module.reglements", valeur: { actif: false } }];
+assert.deepEqual((await lireA("partenaire-notifications", jour)).types, ["commande", "avis"]);
+db.t.organisation_configuration = [];
+await attendre(get("partenaire-notifications", { organisation_id: ORG_A, type: "toString" }, PROPRIO), 400, "parametre_invalide");
+assert.equal((await lireA("partenaire-notifications")).periode.au, new Date().toISOString().slice(0, 10));
+
+// ---------- Stock par variante (décision D5) ----------
+{
+  // Un produit à variantes ignore le stock de son offre de base ; sans variante active, l'offre compte.
+  const offres = db.t.offres_boutique;
+  const base = { ...offres[0], id: "oS", produit_id: "seul", sku_boutique: "base", stock_disponible: 0 };
+  db.t.offres_boutique = [...offres, base];
+  const stock = async () => (await lireA("partenaire-stock", { boutique_id: A1 })).articles.filter((a) => a.nom === "Sans offre").map((a) => a.sku);
+  const fiche = async () => (await lireA("partenaire-catalogue", { boutique_id: A1 })).produits.find((p) => p.nom === "Sans offre");
+  assert.deepEqual(await stock(), ["seul-m"]);
+  assert.deepEqual([(await fiche()).disponible, (await fiche()).offre.stock], [true, null]);
+  db.t.product_variants[0].stock = 0; base.stock_disponible = 9;
+  assert.equal((await fiche()).disponible, false);
+  db.t.product_variants[0].actif = false;
+  assert.deepEqual(await stock(), ["base"]);
+  assert.deepEqual([(await fiche()).disponible, (await fiche()).offre.stock], [true, 9]);
+  db.t.product_variants[0].actif = true; db.t.product_variants[0].stock = 20;
+  db.t.offres_boutique = [...offres, base, { ...base, id: "oT", sku_boutique: "taille-s", taille: "S" }];
+  db.t.product_variants[0].actif = false;
+  assert.deepEqual(await stock(), ["taille-s"], "variantes portées par les offres");
+  db.t.product_variants[0].actif = true;
+  db.t.offres_boutique = offres;
+}
+
+// ---------- Blocage selon le plan (décision D11) ----------
+{
+  const starter = { catalogue: true, commandes: true, gestion_stock: true, marketing_avance: false, statistiques_avancees: false };
+  const premium = { catalogue: true, commandes: true, gestion_stock: true, marketing_avance: true, statistiques_avancees: true, rapports_avances: true };
+  const { plans_boutiques: plans, organisations } = db.t;
+  const [a1, a2] = db.t.boutiques;
+  db.t.plans_boutiques = [{ ...plans[0], fonctionnalites: starter }, { ...plans[0], code: "premium", fonctionnalites: premium }];
+  const BLOQUES = ["partenaire-statistiques", "partenaire-promotions"];
+  const statuts = async (params = {}) => {
+    const s = {};
+    for (const f of Object.keys(FONCTIONS)) s[f] = (await get(f, { organisation_id: ORG_A, ...params }, PROPRIO)).status;
+    return Object.keys(s).filter((f) => s[f] !== 200);
+  };
+  const modulesFermes = async () => Object.entries((await lireA("partenaire-organisation")).modules).filter(([, v]) => !v).map(([m]) => m);
+
+  // Réglage absent ou différent de "actif" : rien n'est bloqué et la grille n'est pas lue.
+  for (const valeur of [undefined, "", "0", "false", "inactif", "true"]) {
+    ENV.PARTENAIRE_BLOCAGE_PLAN = valeur;
+    db.selects = [];
+    assert.deepEqual(await statuts(), [], String(valeur));
+    assert.deepEqual(await modulesFermes(), []);
+    assert.ok(!db.selects.some(([t, c]) => t === "plans_boutiques" && c.includes("fonctionnalites")));
+  }
+
+  ENV.PARTENAIRE_BLOCAGE_PLAN = "actif";
+  // Starter : Statistiques et Promotions seulement ; les modules absents de la grille restent ouverts.
+  assert.deepEqual(await statuts(), BLOQUES);
+  assert.deepEqual((await modulesFermes()).sort(), ["module.promotions", "module.statistiques"]);
+  for (const f of BLOQUES) {
+    const r = await attendre(get(f, { organisation_id: ORG_A }, PROPRIO), 403, "plan_insuffisant");
+    assert.equal(r.d.module, FONCTIONS[f][1]);
+  }
+  // La permission est contrôlée avant le plan ; un module désactivé garde son propre message.
+  await attendre(get("partenaire-promotions", { organisation_id: ORG_A }, await jetonDe(compteDe.finance)), 403, "permission_refusee");
+  db.t.organisation_configuration = [{ organisation_id: ORG_A, cle: "module.promotions", valeur: { actif: false } }];
+  await attendre(get("partenaire-promotions", { organisation_id: ORG_A }, PROPRIO), 403, "module_desactive");
+  db.t.organisation_configuration = [];
+  // Organisation sans boutique : aucun plan, donc aucun blocage.
+  await attendre(get("partenaire-statistiques", {}, await jetonDe(VIDE)), 200);
+
+  // Interne : jamais bloquée, même en Starter.
+  db.t.organisations = organisations.map((o) => o.id === ORG_A ? { ...o, type: "interne" } : o);
+  assert.deepEqual(await statuts(), []);
+  assert.deepEqual(await modulesFermes(), []);
+  db.t.organisations = organisations;
+
+  // Premium : tout est ouvert.
+  a1.plan_code = a2.plan_code = "premium";
+  assert.deepEqual(await statuts(), []);
+  assert.deepEqual(await modulesFermes(), []);
+
+  // Plans mélangés : seules les boutiques dont le plan inclut le module sont comptées, et c'est signalé.
+  a2.plan_code = "starter";
+  assert.deepEqual(await modulesFermes(), []);
+  const p = { du: "2026-01-01", au: JOUR };
+  const mixte = await lireA("partenaire-statistiques", p), seule = await lireA("partenaire-statistiques", { ...p, boutique_id: A1 });
+  assert.deepEqual(mixte.boutiques_hors_plan, ["Deux"]);
+  assert.ok(seule.ventes.nb_ventes > 0);
+  assert.deepEqual(mixte.ventes, seule.ventes);
+  assert.ok(!("boutiques_hors_plan" in seule));
+  assert.deepEqual(await statuts({ boutique_id: A2 }), BLOQUES);
+
+  // Fonctionnalité absente de la grille d'un plan : ouverte.
+  db.t.plans_boutiques = [{ ...plans[0], fonctionnalites: {} }, { ...plans[0], code: "premium", fonctionnalites: null }];
+  assert.deepEqual(await statuts(), []);
+
+  // Grille illisible : erreur, jamais une ouverture ou un blocage au hasard.
+  const from = db.from;
+  db.from = (t) => { const q = from(t); if (t === "plans_boutiques") q.run = () => ({ data: null, error: { message: "panne simulée" } }); return q; };
+  assert.equal((await get("partenaire-promotions", { organisation_id: ORG_A }, PROPRIO)).status, 500);
+  db.from = from;
+
+  delete ENV.PARTENAIRE_BLOCAGE_PLAN;
+  a1.plan_code = a2.plan_code = "starter";
+  db.t.plans_boutiques = plans;
 }
 
 // ---------- Lecture seule et colonnes ----------

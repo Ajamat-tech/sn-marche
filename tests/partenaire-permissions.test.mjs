@@ -35,6 +35,15 @@ const ATTENDU = {
     "partenaire.avis.signaler",
     "partenaire.equipe.voir",
     "partenaire.equipe.gerer",
+    "partenaire.clients.voir",
+    "partenaire.clients.modifier",
+    "partenaire.promotions.voir",
+    "partenaire.promotions.gerer",
+    "partenaire.finance.declarer_paiement",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   responsable: [
     "partenaire.tableau.voir",
@@ -57,6 +66,15 @@ const ATTENDU = {
     "partenaire.avis.repondre",
     "partenaire.avis.signaler",
     "partenaire.equipe.voir",
+    "partenaire.clients.voir",
+    "partenaire.clients.modifier",
+    "partenaire.promotions.voir",
+    "partenaire.promotions.gerer",
+    "partenaire.finance.declarer_paiement",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   acquisition: [
     "partenaire.tableau.voir",
@@ -64,6 +82,12 @@ const ATTENDU = {
     "partenaire.boutiques.voir",
     "partenaire.boutiques.modifier",
     "partenaire.catalogue.voir",
+    "partenaire.promotions.voir",
+    "partenaire.promotions.gerer",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   catalogue: [
     "partenaire.tableau.voir",
@@ -75,6 +99,12 @@ const ATTENDU = {
     "partenaire.stock.gerer",
     "partenaire.avis.voir",
     "partenaire.avis.signaler",
+    "partenaire.promotions.voir",
+    "partenaire.promotions.gerer",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   relation: [
     "partenaire.tableau.voir",
@@ -89,6 +119,13 @@ const ATTENDU = {
     "partenaire.avis.voir",
     "partenaire.avis.repondre",
     "partenaire.avis.signaler",
+    "partenaire.clients.voir",
+    "partenaire.clients.modifier",
+    "partenaire.promotions.voir",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   logistique: [
     "partenaire.tableau.voir",
@@ -101,6 +138,11 @@ const ATTENDU = {
     "partenaire.commandes.gerer",
     "partenaire.livraison.voir",
     "partenaire.livraison.gerer",
+    "partenaire.clients.voir",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   finance: [
     "partenaire.tableau.voir",
@@ -108,6 +150,11 @@ const ATTENDU = {
     "partenaire.boutiques.voir",
     "partenaire.commandes.voir",
     "partenaire.finance.voir",
+    "partenaire.finance.declarer_paiement",
+    "partenaire.assistance.voir",
+    "partenaire.assistance.creer",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
   lecture: [
     "partenaire.tableau.voir",
@@ -120,6 +167,10 @@ const ATTENDU = {
     "partenaire.avis.voir",
     "partenaire.avis.signaler",
     "partenaire.equipe.voir",
+    "partenaire.promotions.voir",
+    "partenaire.assistance.voir",
+    "partenaire.notifications.voir",
+    "partenaire.notifications.gerer",
   ],
 };
 
@@ -181,16 +232,17 @@ const nouvelle = () => {
 
 assert.deepEqual([...ROLES_ORGANISATION], ROLES);
 assert.deepEqual(Object.keys(ROLES_PARTENAIRE), ROLES);
-assert.equal(Object.keys(PERMISSIONS_PARTENAIRE).length, 22);
-assert.equal(ATTENDU.proprietaire.length, 22);
-assert.equal(ATTENDU.responsable.length, 20);
-assert.equal(ATTENDU.acquisition.length, 5);
-assert.equal(ATTENDU.catalogue.length, 9);
-assert.equal(ATTENDU.relation.length, 12);
-assert.equal(ATTENDU.logistique.length, 10);
-assert.equal(ATTENDU.finance.length, 5);
-assert.equal(ATTENDU.lecture.length, 10);
-assert.equal(new Set(Object.values(ATTENDU).flat()).size, 22);
+assert.equal(Object.keys(PERMISSIONS_PARTENAIRE).length, 31);
+assert.equal(ATTENDU.proprietaire.length, 31);
+assert.equal(ATTENDU.responsable.length, 29);
+assert.equal(ATTENDU.acquisition.length, 11);
+assert.equal(ATTENDU.catalogue.length, 15);
+assert.equal(ATTENDU.relation.length, 19);
+assert.equal(ATTENDU.logistique.length, 15);
+assert.equal(ATTENDU.finance.length, 10);
+assert.equal(ATTENDU.lecture.length, 14);
+for (const role of ["acquisition", "finance", "lecture"]) assert.ok(!ATTENDU[role].includes("partenaire.clients.voir"));
+assert.equal(new Set(Object.values(ATTENDU).flat()).size, 31);
 
 for (const role of ROLES) {
   assert.deepEqual([...ROLES_PARTENAIRE[role].permissions].sort(), [...ATTENDU[role]].sort());
@@ -250,7 +302,7 @@ assert.equal(aPermissionPartenaire("inconnu", "partenaire.tableau.voir"), false)
   };
   const inconnues = [
     "partenaire.inconnue",
-    "partenaire.clients.voir",
+    "partenaire.clients.exporter",
     "partenaire.equipe.supprimer",
     "tableau.voir",
     "boutiques.voir",

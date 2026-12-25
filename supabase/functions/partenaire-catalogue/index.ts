@@ -1,5 +1,6 @@
 // GET /partenaire-catalogue?organisation_id=&boutique_id=&page=&limite= : produits, offres et variantes des boutiques.
 import { decouper, lecturePartenaire, lirePage, lireProduits, lireTout, pagination } from "../_shared/partenaire.ts";
+import { cleVente, offreDeBase, produitsAVariantes } from "../_shared/variantes.ts";
 
 type Fiche = {
   boutique_id: string;
@@ -32,15 +33,16 @@ Deno.serve(lecturePartenaire({ permission: "partenaire.catalogue.voir", module: 
     return f;
   };
   for (const p of propres) fiche(p.boutique_proprietaire_id, p.id).propre = true;
+  const aVariantes = produitsAVariantes(offres, variantes);
   for (const o of offres) {
     const f = fiche(o.boutique_id, o.produit_id);
     const commun = {
       offre_id: o.id, sku: o.sku_boutique, prix_xof: o.prix_xof, prix_promotionnel_xof: o.prix_promotionnel_xof ?? null,
       stock: o.gestion_stock ? o.stock_disponible ?? 0 : null, est_disponible: o.est_disponible, statut: o.statut, maj: o.updated_at ?? null,
     };
-    if (o.couleur || o.taille) {
+    if (!offreDeBase(o)) {
       f.variantes.push({ ...commun, options: { ...(o.couleur ? { couleur: o.couleur } : {}), ...(o.taille ? { taille: o.taille } : {}) }, couleur_hex: o.couleur_hex ?? null, image: o.image_variante ?? null });
-    } else f.offre ??= { ...commun, mis_en_avant: o.mis_en_avant === true };
+    } else f.offre ??= { ...commun, ...(aVariantes.has(cleVente(o)) ? { stock: null } : {}), mis_en_avant: o.mis_en_avant === true };
   }
   for (const v of variantes) {
     fiche(v.boutique_id, v.produit_id).variantes.push({
@@ -56,10 +58,11 @@ Deno.serve(lecturePartenaire({ permission: "partenaire.catalogue.voir", module: 
     if (!p || p.actif !== true) return []; // produit archivé
     const ventes = [...(f.offre ? [f.offre] : []), ...f.variantes];
     const actives = ventes.filter((v) => v.statut === "active");
+    const stockees = aVariantes.has(cleVente(f)) ? actives.filter((v) => v !== f.offre) : actives;
     return [{
       ...f, boutique: c.nomBoutique(f.boutique_id), nom: p.name, categorie: p.category, image: p.img,
       en_vente: actives.length > 0,
-      disponible: actives.some((v) => v.est_disponible === true && (v.stock === null || Number(v.stock) > 0)),
+      disponible: stockees.some((v) => v.est_disponible === true && (v.stock === null || Number(v.stock) > 0)),
       en_promotion: actives.some((v) => v.prix_promotionnel_xof !== null),
     }];
   }).sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr") || a.boutique_id.localeCompare(b.boutique_id) || a.produit_id.localeCompare(b.produit_id));
