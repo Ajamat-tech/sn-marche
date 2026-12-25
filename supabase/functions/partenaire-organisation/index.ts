@@ -1,6 +1,7 @@
 // GET /partenaire-organisation?organisation_id=&boutique_id= : profil de l'organisation, boutiques et modules.
 import { MODULES_PARTENAIRES, MODULE_TABLEAU, valeurDesactiveModule } from "../_shared/configuration.ts";
 import { compter, lecturePartenaire, lire, lireTout } from "../_shared/partenaire.ts";
+import { boutiquesHorsPlan } from "../_shared/plans.ts";
 import { permissionsPartenaire } from "../_shared/permissions.ts";
 
 Deno.serve(lecturePartenaire({ permission: "partenaire.organisation.voir", module: MODULE_TABLEAU }, async (c) => {
@@ -25,10 +26,15 @@ Deno.serve(lecturePartenaire({ permission: "partenaire.organisation.voir", modul
 
   // Clé absente = module actif.
   const desactives = new Set(config.filter((x) => valeurDesactiveModule(x.valeur)).map((x) => x.cle));
+  const ouverts = await Promise.all(MODULES_PARTENAIRES.map(async (m) => {
+    if (desactives.has(m)) return false;
+    const horsPlan = await boutiquesHorsPlan(db, portee.organisation, c.boutiques, m);
+    return horsPlan.size === 0 || horsPlan.size < c.boutiques.length;
+  }));
   return {
     organisation: { ...organisation, role: portee.role, membre_depuis: portee.depuis },
     permissions: permissionsPartenaire(portee.role),
-    modules: Object.fromEntries(MODULES_PARTENAIRES.map((m) => [m, !desactives.has(m)])),
+    modules: Object.fromEntries(MODULES_PARTENAIRES.map((m, i) => [m, ouverts[i]])),
     resume: {
       nb_boutiques: c.boutiques.length,
       nb_boutiques_actives: c.boutiques.filter((b) => b.statut === "active").length,

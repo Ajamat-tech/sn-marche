@@ -449,7 +449,9 @@
     zone.classList.remove("en-chargement");
     if (r.status === 200) {
       if (!(params && params.boutique_id) && Array.isArray(r.data.boutiques)) etat.boutiques = r.data.boutiques.map(function (b) { return { id: b.id, nom: b.nom || b.nom_public }; });
-      return zone.replaceChildren(h("div", { class: "pile" }, afficher(r.data)));
+      const horsPlan = r.data.boutiques_hors_plan || [];
+      return zone.replaceChildren(h("div", { class: "pile" },
+        horsPlan.length ? h("p", { class: "aide", text: "Non compris, car hors de leur plan : " + horsPlan.join(", ") + "." }) : null, afficher(r.data)));
     }
     if (discret && r.status === 403) return zone.replaceChildren();
     if (r.status === 403 || r.status === 404) return zone.replaceChildren(vide(r.data.error || "Cette information n'est pas accessible.", r.status === 404 ? "fa-compass" : "fa-lock"));

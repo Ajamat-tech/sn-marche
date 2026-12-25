@@ -1,5 +1,6 @@
 // GET /partenaire-catalogue?organisation_id=&boutique_id=&page=&limite= : produits, offres et variantes des boutiques.
-import { cleVente, decouper, lecturePartenaire, lirePage, lireProduits, lireTout, offreDeBase, pagination, produitsAVariantes } from "../_shared/partenaire.ts";
+import { decouper, lecturePartenaire, lirePage, lireProduits, lireTout, pagination } from "../_shared/partenaire.ts";
+import { cleVente, offreDeBase, produitsAVariantes } from "../_shared/variantes.ts";
 
 type Fiche = {
   boutique_id: string;

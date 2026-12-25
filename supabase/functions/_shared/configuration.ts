@@ -63,6 +63,10 @@ export function messageModuleDesactive(cle: ModulePartenaire): string {
   return `${LIBELLES[cle]} est désactivé pour votre organisation. Contactez la plateforme pour l'activer.`;
 }
 
+export function messageModuleHorsPlan(cle: ModulePartenaire): string {
+  return `${LIBELLES[cle]} n'est pas inclus dans votre plan. Contactez SN Market pour changer de plan.`;
+}
+
 export function valeurDesactiveModule(valeur: unknown): boolean {
   return Boolean(
     valeur

@@ -1,5 +1,6 @@
 // GET /partenaire-stock?organisation_id=&boutique_id=&etat=&seuil=&page=&limite= : état du stock et 50 derniers mouvements.
-import { cleVente, decouper, lecturePartenaire, lireEntier, lirePage, lireParIds, lireProduits, lireTout, offreDeBase, pagination, parametreInvalide, plusRecent, produitsAVariantes } from "../_shared/partenaire.ts";
+import { decouper, lecturePartenaire, lireEntier, lirePage, lireParIds, lireProduits, lireTout, pagination, parametreInvalide, plusRecent } from "../_shared/partenaire.ts";
+import { cleVente, offreDeBase, produitsAVariantes } from "../_shared/variantes.ts";
 
 const NB_MOUVEMENTS = 50;
 // Du plus urgent au moins urgent.
