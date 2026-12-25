@@ -3,6 +3,7 @@ import { verifyClient } from "../_shared/client.ts";
 import { getDb, lireParametres } from "../_shared/db.ts";
 import { organisationDeBoutique } from "../_shared/journal.ts";
 import { JOURS_LONGS, creneauJour, jourDeDate, planningBoutique } from "../_shared/horaires.ts";
+import { cleVente, offreDeBase, produitsAVariantes } from "../_shared/variantes.ts";
 
 const ZONE_B_LAT_MAX = 14.72;
 const MAX_COMMANDES_PAR_CLIENT = 10;
@@ -217,7 +218,7 @@ Deno.serve(async (req) => {
 
   const [reqOffres, reqVariantes] = await Promise.all([
     offreIds.length
-      ? db.from("offres_boutique").select("id,boutique_id,prix_xof,prix_promotionnel_xof,statut,est_disponible").in("id", offreIds)
+      ? db.from("offres_boutique").select("id,boutique_id,produit_id,couleur,taille,prix_xof,prix_promotionnel_xof,statut,est_disponible").in("id", offreIds)
       : Promise.resolve({ data: [], error: null }),
     skus.length
       ? db.from("product_variants").select("id,boutique_id,produit_id,sku,price_fcfa,promo_price_fcfa,stock,actif,est_disponible").in("sku", skus)
@@ -240,6 +241,26 @@ Deno.serve(async (req) => {
   }
   const parProduitDb = new Map((produitsDb ?? []).map((p) => [String(p.id), p]));
 
+  // Un produit vendu par variantes ne se commande pas sur son offre de base : le mauvais stock baisserait.
+  const bases = (reqOffres.data ?? []).filter(offreDeBase);
+  let aVariantes = new Set<string>();
+  if (bases.length) {
+    const idsProduits = [...new Set(bases.map((o) => o.produit_id))];
+    const idsBoutiques = [...new Set(bases.map((o) => o.boutique_id))];
+    const [offresLiees, variantesLiees] = await Promise.all([
+      db.from("offres_boutique").select("boutique_id,produit_id,couleur,taille,statut")
+        .in("produit_id", idsProduits).in("boutique_id", idsBoutiques).eq("statut", "active"),
+      db.from("product_variants").select("boutique_id,produit_id,options")
+        .in("produit_id", idsProduits).in("boutique_id", idsBoutiques).eq("actif", true),
+    ]);
+    if (offresLiees.error || variantesLiees.error) {
+      console.error("Variantes commande :", offresLiees.error?.message ?? variantesLiees.error?.message);
+      return json({ error: "Erreur serveur" }, 500);
+    }
+    // Un produit simple du nouvel éditeur a une ligne interne sans option : le client n'a rien à choisir, sa commande passe.
+    aVariantes = produitsAVariantes(offresLiees.data ?? [], (variantesLiees.data ?? []).filter((v) => Object.keys(v.options ?? {}).length > 0));
+  }
+
   for (const sc of sousCommandes) {
     for (const ligne of sc.lignes) {
       if (ligne.offre_id) {
@@ -249,6 +270,9 @@ Deno.serve(async (req) => {
         }
         if (o.statut !== "active" || o.est_disponible !== true) {
           return json({ error: "Un article n'est plus disponible", code: "indisponible" }, 409);
+        }
+        if (offreDeBase(o) && aVariantes.has(cleVente(o))) {
+          return json({ error: "Un article se vend maintenant par variante. Choisissez sa couleur ou sa taille.", code: "variante_requise" }, 409);
         }
         const prixServeur = Number(o.prix_promotionnel_xof ?? o.prix_xof);
         if (!Number.isInteger(prixServeur) || prixServeur <= 0) {
