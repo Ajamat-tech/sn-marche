@@ -1,5 +1,5 @@
 // GET /partenaire-stock?organisation_id=&boutique_id=&etat=&seuil=&page=&limite= : état du stock et 50 derniers mouvements.
-import { decouper, lecturePartenaire, lireEntier, lirePage, lireParIds, lireProduits, lireTout, pagination, parametreInvalide, plusRecent } from "../_shared/partenaire.ts";
+import { cleVente, decouper, lecturePartenaire, lireEntier, lirePage, lireParIds, lireProduits, lireTout, offreDeBase, pagination, parametreInvalide, plusRecent, produitsAVariantes } from "../_shared/partenaire.ts";
 
 const NB_MOUVEMENTS = 50;
 // Du plus urgent au moins urgent.
@@ -32,10 +32,12 @@ Deno.serve(lecturePartenaire({ permission: "partenaire.stock.voir", module: "mod
     : [[], []];
 
   const produits = await lireProduits(db, [...offres, ...variantes].map((x) => x.produit_id));
+  const aVariantes = produitsAVariantes(offres, variantes.filter((v) => v.actif === true));
   const articles = [
     ...offres.map((o) => ({
       ligne: o, cle: { offre_id: o.id }, sku: o.sku_boutique, options: [o.couleur, o.taille].filter(Boolean).join(", "),
-      stock: o.gestion_stock === true ? Number(o.stock_disponible ?? 0) : null, enVente: o.statut === "active",
+      stock: o.gestion_stock === true ? Number(o.stock_disponible ?? 0) : null,
+      enVente: o.statut === "active" && !(offreDeBase(o) && aVariantes.has(cleVente(o))),
     })),
     ...variantes.map((v) => ({
       ligne: v, cle: { variante_id: v.id }, sku: v.sku, options: Object.values(v.options ?? {}).join(", "),

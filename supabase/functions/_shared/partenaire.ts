@@ -157,6 +157,13 @@ export async function lireProduits(db: any, ids: string[]): Promise<Map<string, 
   return new Map(produits.map((p) => [p.id, p]));
 }
 
+type LigneVente = Record<string, unknown>;
+export const cleVente = (x: LigneVente): string => `${x.boutique_id}|${x.produit_id}`;
+export const offreDeBase = (o: LigneVente): boolean => !o.couleur && !o.taille;
+/** Produits vendus par variantes : leur stock se lit par variante, sinon sur l'offre (décision D5). */
+export const produitsAVariantes = (offres: LigneVente[], variantes: LigneVente[]): Set<string> =>
+  new Set([...offres.filter((o) => o.statut === "active" && !offreDeBase(o)), ...variantes].map(cleVente));
+
 // ---------- Paramètres ----------
 
 export function lireEntier(params: URLSearchParams, nom: string, defaut: number, min: number, max: number): number {

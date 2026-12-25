@@ -15,6 +15,11 @@ const FONCTIONS = {
   "partenaire-finances": ["partenaire.finance.voir", "module.finance"],
   "partenaire-avis": ["partenaire.avis.voir", "module.avis"],
   "partenaire-journal": ["partenaire.journal.voir", "module.journal"],
+  "partenaire-clients": ["partenaire.clients.voir", "module.clients"],
+  "partenaire-equipe": ["partenaire.equipe.voir", "module.equipe"],
+  "partenaire-promotions": ["partenaire.promotions.voir", "module.promotions"],
+  "partenaire-assistance": ["partenaire.assistance.voir", "module.assistance"],
+  "partenaire-notifications": ["partenaire.notifications.voir", "module.notifications"],
 };
 
 const H = {};
@@ -35,7 +40,7 @@ const PROPRIO = await jetonDe(compteDe.proprietaire);
 const lireA = async (f, params = {}, token = PROPRIO) => (await attendre(get(f, { organisation_id: ORG_A, ...params }, token), 200)).d;
 const avant = JSON.stringify(db.t);
 
-// ---------- Contrôles communs aux huit fonctions ----------
+// ---------- Contrôles communs à toutes les fonctions ----------
 for (const [f, [permission, module]] of Object.entries(FONCTIONS)) {
   assert.equal((await get(f, {}, null, "OPTIONS")).status, 204);
   for (const m of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal((await get(f, {}, PROPRIO, m)).status, 405, `${f} ${m}`);
@@ -229,6 +234,99 @@ await attendre(get("partenaire-journal", { organisation_id: ORG_A, action: "a,b"
   db.t.journal = [jrn(1, ORG_A, A1, "commande.creee", "client", "SECRET_CLIENT", T("08")), jrn(2, ORG_A, A1, "mission.livree", "livreur", "SECRET_LIVREUR", T("09"))];
   assert.deepEqual((await lireA("partenaire-journal")).evenements.map((e) => e.auteur), ["Livreur", "Client"]);
   db.t.journal = journal;
+}
+
+// ---------- Clients ----------
+d = await lireA("partenaire-clients");
+assert.deepEqual(d.resume, { nb_clients: 3, nb_fideles: 2 });
+assert.deepEqual(d.clients.map((x) => [x.nom, x.telephone_masque, x.nb_commandes, x.nb_livrees, x.achats_xof, x.reference]), [
+  ["Awa", "77*****00", 2, 1, 2000, "CMD-H2"], ["Fatou", "77*****33", 4, 2, 9000, "SMC-S4"], ["Ibou", "77*****66", 1, 1, 3000, "SMC-S2"],
+]);
+assert.doesNotMatch(JSON.stringify(d), /771112233|774445566|778889900|Rue/, "liste : ni téléphone complet ni adresse");
+for (const [q, noms] of [["FATOU", ["Fatou"]], ["+221 77 444", ["Ibou"]], ["7788", ["Awa"]], ["zzz", []], ["+", []], ["a,b", []]]) {
+  assert.deepEqual((await lireA("partenaire-clients", { q })).clients.map((x) => x.nom), q.startsWith("+221") ? [] : noms, q);
+}
+assert.deepEqual((await lireA("partenaire-clients", { q: "+221 774445566" })).clients.map((x) => x.nom), ["Ibou"]);
+assert.deepEqual((await lireA("partenaire-clients", { page: 2, limite: 2 })).clients.map((x) => x.nom), ["Ibou"]);
+d = await lireA("partenaire-clients", { client: "SMC-S1" });
+assert.deepEqual([d.client.nom, d.client.telephone, d.client.adresse, d.client.nb_commandes], ["Fatou", "771112233", "Rue 10", 4]);
+assert.deepEqual(d.commandes.map((x) => x.reference), ["SMC-S4", "SMC-S3", "SMC-S1", "SMC-S5"], "la commande du même client chez Beta reste invisible");
+for (const client of ["SMC-SB", "CMD-B", "SMC-INCONNUE"]) await attendre(get("partenaire-clients", { organisation_id: ORG_A, client }, PROPRIO), 404, "client_introuvable");
+await attendre(get("partenaire-clients", { organisation_id: ORG_A, boutique_id: A2, client: "SMC-S1" }, PROPRIO), 404);
+for (const p of [{ client: "a,b" }, { q: "x".repeat(61) }]) await attendre(get("partenaire-clients", { organisation_id: ORG_A, ...p }, PROPRIO), 400, "parametre_invalide");
+{
+  // Le même numéro écrit autrement désigne le même client ; un numéro absent ne regroupe rien.
+  const commandes = db.t.commandes;
+  db.t.commandes = [...commandes, { ...commandes[0], id: "CMD-H3", tel: "+221 77 888 99 00" }, { ...commandes[0], id: "CMD-H4", tel: "" }, { ...commandes[0], id: "CMD-H5", tel: "" }];
+  assert.equal((await lireA("partenaire-clients")).resume.nb_clients, 5);
+  assert.equal((await lireA("partenaire-clients", { client: "CMD-H3" })).client.nb_commandes, 3);
+  db.t.commandes = commandes;
+}
+
+// ---------- Équipe ----------
+d = await lireA("partenaire-equipe");
+assert.deepEqual(d.resume, { nb_membres: 12, nb_actifs: 10, nb_proprietaires: 2 });
+assert.deepEqual(d.membres.filter((m) => m.vous).map((m) => [m.role, m.role_libelle, m.actif]), [["proprietaire", "Propriétaire", true]]);
+assert.equal(d.membres.filter((m) => m.pin_a_changer).length, 1);
+assert.ok(d.membres.slice(-2).every((m) => !m.actif), "accès désactivés en fin de liste");
+assert.doesNotMatch(JSON.stringify(d), /pin_salt|pin_hash|token_version|compte_id/);
+d = await lireA("partenaire-equipe", {}, await jetonDe(compteDe.lecture));
+assert.ok(d.membres.every((m) => !("pin_a_changer" in m)));
+
+// ---------- Promotions ----------
+d = await lireA("partenaire-promotions");
+assert.deepEqual([d.campagnes_disponibles, d.resume], [false, { nb_prix_promotionnels: 1, nb_produits: 1, remise_max_pct: 10 }]);
+assert.deepEqual(d.promotions.map((p) => [p.nom, p.boutique, p.prix_xof, p.prix_promotionnel_xof, p.remise_pct]), [["Riz", "Deux", 1000, 900, 10]]);
+db.t.product_variants[0].promo_price_fcfa = 1500;
+assert.deepEqual((await lireA("partenaire-promotions", { boutique_id: A1 })).promotions.map((p) => [p.options, p.remise_pct]), [["M", 25]]);
+db.t.product_variants[0].promo_price_fcfa = null;
+
+// ---------- Assistance ----------
+d = await lireA("partenaire-assistance");
+assert.equal(d.suivi_disponible, false);
+assert.match(d.contact.whatsapp, /^\d+$/);
+assert.equal(d.contact.email, null);
+
+// ---------- Notifications ----------
+const jour = { du: JOUR, au: JOUR };
+d = await lireA("partenaire-notifications", jour);
+assert.deepEqual(d.types, ["commande", "avis", "releve"]);
+assert.equal(d.pagination.total, 12);
+assert.deepEqual(d.notifications.slice(0, 2).map((n) => [n.type, n.cible]), [["commande", "CMD-H2"], ["commande", "CMD-H1"]]);
+d = await lireA("partenaire-notifications", { ...jour, type: "releve" });
+assert.deepEqual(d.notifications.map((n) => n.reference), ["REL-53", "REL-51", "REL-54"], "relevé annulé exclu");
+for (const [role, types] of [["acquisition", []], ["catalogue", ["avis"]], ["finance", ["commande", "releve"]], ["logistique", ["commande"]]]) {
+  d = await lireA("partenaire-notifications", jour, await jetonDe(compteDe[role]));
+  assert.deepEqual(d.types, types, role);
+  assert.ok(d.notifications.every((n) => types.includes(n.type)));
+}
+db.t.organisation_configuration = [{ organisation_id: ORG_A, cle: "module.reglements", valeur: { actif: false } }];
+assert.deepEqual((await lireA("partenaire-notifications", jour)).types, ["commande", "avis"]);
+db.t.organisation_configuration = [];
+await attendre(get("partenaire-notifications", { organisation_id: ORG_A, type: "toString" }, PROPRIO), 400, "parametre_invalide");
+assert.equal((await lireA("partenaire-notifications")).periode.au, new Date().toISOString().slice(0, 10));
+
+// ---------- Stock par variante (décision D5) ----------
+{
+  // Un produit à variantes ignore le stock de son offre de base ; sans variante active, l'offre compte.
+  const offres = db.t.offres_boutique;
+  const base = { ...offres[0], id: "oS", produit_id: "seul", sku_boutique: "base", stock_disponible: 0 };
+  db.t.offres_boutique = [...offres, base];
+  const stock = async () => (await lireA("partenaire-stock", { boutique_id: A1 })).articles.filter((a) => a.nom === "Sans offre").map((a) => a.sku);
+  const fiche = async () => (await lireA("partenaire-catalogue", { boutique_id: A1 })).produits.find((p) => p.nom === "Sans offre");
+  assert.deepEqual(await stock(), ["seul-m"]);
+  assert.deepEqual([(await fiche()).disponible, (await fiche()).offre.stock], [true, null]);
+  db.t.product_variants[0].stock = 0; base.stock_disponible = 9;
+  assert.equal((await fiche()).disponible, false);
+  db.t.product_variants[0].actif = false;
+  assert.deepEqual(await stock(), ["base"]);
+  assert.deepEqual([(await fiche()).disponible, (await fiche()).offre.stock], [true, 9]);
+  db.t.product_variants[0].actif = true; db.t.product_variants[0].stock = 20;
+  db.t.offres_boutique = [...offres, base, { ...base, id: "oT", sku_boutique: "taille-s", taille: "S" }];
+  db.t.product_variants[0].actif = false;
+  assert.deepEqual(await stock(), ["taille-s"], "variantes portées par les offres");
+  db.t.product_variants[0].actif = true;
+  db.t.offres_boutique = offres;
 }
 
 // ---------- Lecture seule et colonnes ----------
