@@ -1272,6 +1272,11 @@ form textarea:focus {
   flex-shrink: 0;
 }
 
+/* Logo Wave horizontal : pastille élargie pour que « wave » reste lisible. */
+#waveBtn .logo-pay {
+  width: 62px;
+}
+
 .payment-hint {
   font-size: 0.8em;
   color: #888;
