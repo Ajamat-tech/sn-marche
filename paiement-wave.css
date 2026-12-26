@@ -1,0 +1,47 @@
+/* Paiement Wave déclaré : boutique, suivi, espace vendeur et admin. */
+.pw-bloc { border: 1px solid #e8e2da; border-radius: 12px; padding: 12px; margin: 10px 0; background: #fff; }
+.pw-boutique { font-weight: 700; color: #4A1700; margin-bottom: 4px; overflow-wrap: anywhere; }
+.pw-montant { margin: 0 0 8px; color: #4A1700; }
+.pw-montant strong { display: block; font-size: 1.35rem; }
+.pw-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.pw-btn { flex: 1 1 130px; min-height: 44px; padding: 9px 12px; border: 1px solid #d9d0c5; border-radius: 10px; background: #fff; color: #4A1700; font: inherit; font-weight: 600; cursor: pointer; }
+.pw-btn:disabled { opacity: .6; cursor: wait; }
+.pw-btn:focus-visible, .pw-aide summary:focus-visible { outline: 3px solid #FF7800; outline-offset: 2px; }
+.pw-btn.pw-principal { background: #B84600; border-color: #B84600; color: #fff; }
+.pw-btn.pw-ok { background: #14703c; border-color: #14703c; color: #fff; }
+.pw-btn.pw-non { color: #b32020; border-color: #e5b5b5; }
+.pw-btn.pw-large { display: block; width: 100%; margin: 8px 0 0; }
+.pw-bloc label, .pw-boite label { display: block; font-size: .88rem; color: #5f5148; margin: 10px 0 4px; }
+.pw-bloc input, .pw-boite input { width: 100%; box-sizing: border-box; padding: 11px; border: 1px solid #d9d0c5; border-radius: 10px; font: inherit; font-size: 16px; }
+.pw-bloc input { text-transform: uppercase; }
+.pw-boite input { text-transform: none; }
+.pw-erreur { color: #b32020; font-size: .88rem; margin: 6px 0 0; }
+.pw-erreur:empty { display: none; }
+.pw-note { font-size: .84rem; color: #5f5148; margin: 6px 0 0; line-height: 1.4; }
+.pw-aide { margin: 10px 0; font-size: .92rem; }
+.pw-aide summary { cursor: pointer; color: #B84600; font-weight: 600; padding: 6px 0; }
+.pw-aide ol { margin: 6px 0; padding-left: 1.3em; line-height: 1.5; }
+.pw-recu { max-width: 330px; border: 1px solid #d9d0c5; border-radius: 14px; padding: 10px 12px; background: #f7fbfd; color: #333; }
+.pw-recu-tete { font-weight: 700; padding-bottom: 6px; color: #17607a; }
+.pw-recu > div:not(.pw-recu-tete) { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid #e3e9ec; font-size: .88rem; }
+.pw-recu > div > b { margin-left: auto; overflow-wrap: anywhere; text-align: right; }
+.pw-recu > .pw-cible { background: #fff3cd; border: 2px solid #FF7800 !important; border-radius: 8px; }
+.pw-recu .pw-cible i { color: #B84600; }
+.pw-suivi, .pw-vendeur { border: 1px solid #e8e2da; border-left: 5px solid #b9aea3; border-radius: 12px; padding: 12px; margin: 10px 0; background: #fff; color: #4A1700; }
+.pw-suivi p { margin: 6px 0; line-height: 1.45; font-size: .92rem; overflow-wrap: anywhere; }
+.pw-suivi.attente, .pw-vendeur.attente { border-left-color: #FF7800; background: #fff8ec; }
+.pw-suivi.ok, .pw-vendeur.ok { border-left-color: #14703c; background: #eef8f1; }
+.pw-suivi.refus, .pw-vendeur.refus { border-left-color: #b32020; background: #fdf0f0; }
+.pw-titre { font-weight: 700; }
+.pw-vendeur dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: .92rem; }
+.pw-vendeur dt { color: #5f5148; }
+.pw-vendeur dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.pw-vendeur dd.pw-gros { font-size: 1.2rem; }
+.pw-vendeur dd.pw-ref { font-family: ui-monospace, Consolas, monospace; user-select: all; }
+.pw-bandeau { display: block; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 0; border-radius: 12px; background: #B84600; color: #fff; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.pw-bandeau[hidden] { display: none; }
+.pw-fond { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pw-boite { background: #fff; color: #4A1700; border-radius: 16px; padding: 18px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
+.pw-boite h2 { margin: 0; font-size: 1.15rem; }
+#waveModal .modal-content { max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
+@media (max-width: 480px) { #waveModal .modal-content { padding: 1.2em; width: 94%; } }

@@ -1,8 +1,10 @@
-// POST /paiement-verifier {paiement_id, statut:"confirme"|"echec", motif?} (staff ou admin).
+// POST /paiement-verifier {paiement_id, statut:"confirme"|"echec", motif?, reference?} (staff, ou admin avec « commandes.gerer »).
+// `reference` : celle affichée à l'écran ; si le client l'a changée entre-temps, rien n'est décidé.
 // Vérification manuelle d'un paiement Wave déclaré : aucune confirmation automatique.
 import { json, preflight, verifyActeur } from "../_shared/auth.ts";
 import { boutiqueParDefaut, getDb } from "../_shared/db.ts";
 import { journaliser } from "../_shared/journal.ts";
+import { exiger } from "../_shared/permissions.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUTS = ["confirme", "echec"];
@@ -12,18 +14,21 @@ Deno.serve(async (req) => {
   if (pre) return pre;
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
   const db = getDb();
-  const acteur = await verifyActeur(req, ["staff", "admin"], db);
+  const acteur = await verifyActeur(req, ["staff", "admin"], db, { equipe: true });
   if (!acteur) return json({ error: "Non autorisé" }, 401);
 
-  let paiementId = "", cible = "", motif = "";
+  let paiementId = "", cible = "", motif = "", reference = "";
   try {
     const b = await req.json();
     paiementId = String(b.paiement_id ?? "");
     cible = String(b.statut ?? "");
+    reference = typeof b.reference === "string" ? b.reference.trim() : "";
     motif = typeof b.motif === "string" ? b.motif.trim().slice(0, 200) : "";
   } catch { return json({ error: "JSON invalide" }, 400); }
   if (!UUID.test(paiementId) || !STATUTS.includes(cible)) return json({ error: "Données invalides" }, 400);
   if (cible === "echec" && !motif) return json({ error: "Le motif de rejet est obligatoire", code: "motif_requis" }, 400);
+
+  if (acteur.role === "admin") { const r = await exiger(db, acteur, "commandes.gerer", true); if (r) return r; }
 
   const { data: paiements, error: ePaiement } = await db.from("paiements").select("*").eq("id", paiementId);
   if (ePaiement) { console.error("Paiement :", ePaiement.message); return json({ error: "Erreur serveur" }, 500); }
@@ -31,7 +36,7 @@ Deno.serve(async (req) => {
   if (!paiement) return json({ error: "Paiement introuvable" }, 404);
 
   const { data: scs, error: eSc } = await db.from("sous_commandes")
-    .select("id,reference,boutique_id,statut,paiement_statut").eq("id", paiement.sous_commande_id);
+    .select("id,reference,boutique_id,statut,paiement_statut,total_a_payer_xof").eq("id", paiement.sous_commande_id);
   if (eSc) { console.error("Sous-commande :", eSc.message); return json({ error: "Erreur serveur" }, 500); }
   const sc = scs?.[0];
   if (!sc) return json({ error: "Sous-commande introuvable" }, 404);
@@ -41,6 +46,9 @@ Deno.serve(async (req) => {
     if (!boutiqueId || sc.boutique_id !== boutiqueId) return json({ error: "Non autorisé" }, 403);
   }
 
+  if (reference && reference !== paiement.reference_prestataire) {
+    return json({ error: "Le client a changé la référence. Actualisez avant de décider.", code: "conflit" }, 409);
+  }
   if (paiement.statut === cible) {
     return json({ ok: true, inchange: true, paiement_id: paiement.id, statut: cible, sous_commande_id: sc.id, reference: sc.reference });
   }
@@ -87,7 +95,8 @@ Deno.serve(async (req) => {
   await journaliser(db, acteur, cible === "confirme" ? "paiement.verifie" : "paiement.rejete",
     "paiement", paiement.id,
     { statut: paiement.statut, sous_commande_id: sc.id },
-    { statut: cible, motif: cible === "echec" ? motif : null, reouverture_admin: reouvertureAdmin },
+    { statut: cible, sous_commande: sc.reference, reference: paiement.reference_prestataire ?? null, montant_attendu: sc.total_a_payer_xof ?? null,
+      motif: cible === "echec" ? motif : null, reouverture_admin: reouvertureAdmin },
     sc.boutique_id);
 
   return json({ ok: true, paiement_id: paiement.id, statut: cible, sous_commande_id: sc.id, reference: sc.reference });
