@@ -3,8 +3,8 @@ const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
 const API_ENABLED = Boolean(API_URL) && !API_URL.includes("TON-PROJECT-REF");
 const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221762063629";
 const OM_NUMBER = "784079827";
-// Lien Wave de Maison Casa, utilisé seulement sans marketplace ; sinon chaque boutique a le sien (boutiques.wave_link).
 const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
+// Ce lien Wave est celui de Maison Casa, utilisé seulement sans marketplace ; sinon chaque boutique a le sien (boutiques.wave_link).
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
 let deliveryFee = DELIVERY_FEES["Zone A"];
 
