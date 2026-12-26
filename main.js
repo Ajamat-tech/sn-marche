@@ -445,6 +445,7 @@ function normaliserCatalogue(article) {
     boutique_id: article.boutique_id || null,
     offres: Array.isArray(article.offres) ? article.offres : [],
     variantes: Array.isArray(article.variantes) ? article.variantes : [],
+    variantes_produit: Array.isArray(article.variantes_produit) ? article.variantes_produit : [],
     public_cible: article.public_cible || null,
     description: article.description || "",
     cree_le: article.cree_le || null
@@ -2186,7 +2187,7 @@ async function finaliserCommandeMarketplace(commande) {
     if (onglet) onglet.close();
     showToast(res.message, "error");
     if (res.code === "connexion_requise") ouvrirCompte("connexion");
-    if (["prix_modifies", "frais_modifies", "indisponible", "article_inconnu", "boutique_fermee", "stock_insuffisant"].includes(res.code)) {
+    if (["prix_modifies", "frais_modifies", "indisponible", "variante_requise", "article_inconnu", "boutique_fermee", "stock_insuffisant"].includes(res.code)) {
       await chargerCatalogue();
       retirerArticlesIndisponibles();
     }
@@ -2433,7 +2434,10 @@ async function envoyerCommande(commande) {
 
 function retirerArticlesIndisponibles() {
   const avant = panier.length;
-  const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => [...(p.offres || []), ...(p.variantes || [])]);
+  // L'offre de base d'un produit vendu par variantes ne se commande pas : le client choisit une variante.
+  const parVariantes = (p, o) => (p.variantes || []).some(v => v.boutique_id === o.boutique_id)
+    || (p.variantes_produit || []).some(v => v.boutique_id === o.boutique_id && Object.keys(v.options || {}).length > 0);
+  const offres = [...catalogueComplet.produits, ...catalogueComplet.packs].flatMap(p => [...(p.offres || []).filter(o => !parVariantes(p, o)), ...(p.variantes || [])]);
   panier = panier.filter(item => {
     if (!item.offre_id) return item.variant_sku ? true : !estIndisponible(item.name);
     const offre = offres.find(o => o && o.offre_id === item.offre_id);

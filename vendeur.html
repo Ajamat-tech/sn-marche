@@ -645,6 +645,52 @@ function carte(c) {
 }
 
 /* ---------- Stock ---------- */
+/* Variantes créées par l'éditeur de produits (table product_variants), distinctes des offres couleur/taille. */
+function variantesEditeur(p, boutiqueId) {
+  return ((p && p.variantes_produit) || []).filter(v => !boutiqueId || v.boutique_id === boutiqueId);
+}
+/* Règle D5 : avec des variantes, une ligne de stock par variante ; sinon le stock de l'offre. */
+function lignesStock(data, boutiqueId) {
+  return (data.produits || []).flatMap(p => {
+    const variantes = (p.variantes || []).filter(v => !boutiqueId || v.boutique_id === boutiqueId);
+    const nouvelles = variantesEditeur(p, boutiqueId);
+    if (variantes.length || nouvelles.length) {
+      return [...variantes.map(v => ({
+        ...p,
+        key: `${p.id}|${v.offre_id}`,
+        libelle: [v.couleur, v.taille].filter(Boolean).join(" · "),
+        prix_vente: Number(v.prix),
+        stock_offre: v.gestion_stock ? Number(v.stock_disponible ?? 0) : null,
+        stock_epuise: v.gestion_stock === true && Number(v.stock_disponible ?? 0) <= 0,
+        disponible: v.est_disponible !== false && v.epuise !== true,
+        offre_id: v.offre_id
+      })), ...nouvelles.map(v => ({
+        ...p,
+        key: `${p.id}|${v.sku}`,
+        libelle: Object.values(v.options || {}).join(" · "),
+        prix_vente: Number(v.promo_price_fcfa ?? v.price_fcfa),
+        stock_offre: v.stock ?? null,
+        stock_epuise: v.stock != null && Number(v.stock) <= 0,
+        disponible: v.est_disponible !== false && !(v.stock != null && Number(v.stock) <= 0),
+        offre_id: null,
+        lecture: true
+      }))];
+    }
+    const offres = p.offres_toutes || p.offres || [];
+    const offre = boutiqueId ? offres.find(o => o.boutique_id === boutiqueId) : (p.offres?.[0] || offres[0]);
+    if (boutiqueId && !offre) return [];
+    return [{
+      ...p,
+      key: `${p.id}|${offre?.offre_id || "base"}`,
+      libelle: "",
+      prix_vente: offre ? Number(offre.prix ?? offre.prix_promotionnel_xof ?? offre.prix_xof) : Number(p.price),
+      stock_offre: offre && offre.gestion_stock ? Number(offre.stock_disponible ?? 0) : null,
+      stock_epuise: Boolean(offre && offre.gestion_stock === true && Number(offre.stock_disponible ?? 0) <= 0),
+      disponible: offre ? offre.est_disponible !== false && !(offre.gestion_stock === true && Number(offre.stock_disponible ?? 0) <= 0) : p.disponible,
+      offre_id: offre?.offre_id || p.offre_id || null
+    }];
+  });
+}
 async function chargerStock() {
   const info = $("stockInfo");
   if (!API_ENABLED) {
@@ -656,35 +702,7 @@ async function chargerStock() {
     const r = await fetch(`${API_URL}/catalogue`);
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
-    const boutiqueId = store.get("boutiqueId", "");
-    produitsStock = (data.produits || []).flatMap(p => {
-      const variantes = (p.variantes || []).filter(v => !boutiqueId || v.boutique_id === boutiqueId);
-      if (variantes.length) {
-        return variantes.map(v => ({
-          ...p,
-          key: `${p.id}|${v.offre_id}`,
-          libelle: [v.couleur, v.taille].filter(Boolean).join(" · "),
-          prix_vente: Number(v.prix),
-          stock_offre: v.gestion_stock ? Number(v.stock_disponible ?? 0) : null,
-          stock_epuise: v.gestion_stock === true && Number(v.stock_disponible ?? 0) <= 0,
-          disponible: v.est_disponible !== false && v.epuise !== true,
-          offre_id: v.offre_id
-        }));
-      }
-      const offres = p.offres_toutes || p.offres || [];
-      const offre = boutiqueId ? offres.find(o => o.boutique_id === boutiqueId) : (p.offres?.[0] || offres[0]);
-      if (boutiqueId && !offre) return [];
-      return [{
-        ...p,
-        key: `${p.id}|${offre?.offre_id || "base"}`,
-        libelle: "",
-        prix_vente: offre ? Number(offre.prix ?? offre.prix_promotionnel_xof ?? offre.prix_xof) : Number(p.price),
-        stock_offre: offre && offre.gestion_stock ? Number(offre.stock_disponible ?? 0) : null,
-        stock_epuise: Boolean(offre && offre.gestion_stock === true && Number(offre.stock_disponible ?? 0) <= 0),
-        disponible: offre ? offre.est_disponible !== false && !(offre.gestion_stock === true && Number(offre.stock_disponible ?? 0) <= 0) : p.disponible,
-        offre_id: offre?.offre_id || p.offre_id || null
-      }];
-    });
+    produitsStock = lignesStock(data, store.get("boutiqueId", ""));
     renderStock();
   } catch { toast("Impossible de charger le catalogue"); }
 }
@@ -700,14 +718,14 @@ function renderStock() {
     const details = `${fcfa(p.prix_vente ?? p.price)}${p.stock_offre != null ? ` · Stock ${p.stock_offre}` : " · Stock non géré"}${p.disponible ? "" : " · Indisponible"}`;
     html += `<div class="stock-row ${p.disponible ? "" : "off"}">
       <div class="nm"><b>${esc(p.name)}${p.libelle ? ` · ${esc(p.libelle)}` : ""}</b><span>${details}</span></div>
-      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-key="${esc(p.key)}" role="switch" aria-checked="${p.disponible}"${p.stock_epuise ? ' disabled title="Stock à 0 : réapprovisionnez d’abord"' : ""}>
+      <button type="button" class="sw ${p.disponible ? "on" : "off"}" data-key="${esc(p.key)}" role="switch" aria-checked="${p.disponible}"${p.lecture ? ' disabled title="Se modifie dans la fiche du produit"' : p.stock_epuise ? ' disabled title="Stock à 0 : réapprovisionnez d’abord"' : ""}>
         <i class="fa-solid ${p.disponible ? "fa-circle-check" : "fa-ban"}"></i> ${p.disponible ? "Disponible" : "En rupture"}
       </button></div>`;
   }
   $("stockList").innerHTML = html;
 }
 async function basculerStock(key) {
-  const p = produitsStock.find(x => x.key === key); if (!p || p.stock_epuise) return;
+  const p = produitsStock.find(x => x.key === key); if (!p || p.stock_epuise || p.lecture) return;
   const nouveau = !p.disponible; p.disponible = nouveau; renderStock();
   try {
     const r = await fetch(`${API_URL}/vendeur-stock`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ id: p.id, disponible: nouveau, offre_id: p.offre_id || "" }) });
@@ -727,23 +745,36 @@ async function chargerCatalogue() {
   }
   info.classList.add("hidden");
   try {
-    const r = await fetch(`${API_URL}/vendeur-catalogue`, { headers: { Authorization: `Bearer ${token}` } });
+    // Les variantes de l'éditeur ne sont que dans le catalogue public ; sans lui, la liste s'affiche quand même.
+    const [r, publics] = await Promise.all([
+      fetch(`${API_URL}/vendeur-catalogue`, { headers: { Authorization: `Bearer ${token}` } }),
+      fetch(`${API_URL}/catalogue`).then(x => x.ok ? x.json() : null).catch(() => null)
+    ]);
     if (r.status === 401 || r.status === 403) { toast("Session expirée"); return logout(); }
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
-    produitsCatalogue = data.produits || [];
+    const parId = new Map(((publics && publics.produits) || []).map(p => [p.id, p]));
+    produitsCatalogue = (data.produits || []).map(p => ({ ...p, nouvelles: variantesEditeur(parId.get(p.id), data.boutique_id) }));
     renderCatalogue();
   } catch { toast("Impossible de charger le catalogue"); }
 }
 
+function resumeVariantes(offres, nouvelles) {
+  const stocks = [...offres.map(v => v.gestion_stock ? Number(v.stock_disponible ?? 0) : null), ...nouvelles.map(v => v.stock ?? null)];
+  const suivis = stocks.filter(s => s != null);
+  // Un produit simple de l'éditeur a une seule ligne, sans option à choisir.
+  const simple = stocks.length === 1 && nouvelles.length === 1 && !Object.keys(nouvelles[0].options || {}).length;
+  return `${simple ? "Produit simple" : `${stocks.length} variante${stocks.length > 1 ? "s" : ""}`} · ${suivis.length ? `Stock ${suivis.reduce((n, s) => n + Number(s), 0)}` : "Stock non géré"}`;
+}
+const enVente = p => Boolean(p.offre || (p.nouvelles || []).length);
 function renderCatalogue() {
   const q = $("catalogueSearch").value.toLowerCase().trim();
   const liste = produitsCatalogue.filter(p => {
-    if (filtreCatalogue === "offre" && !p.offre) return false;
-    if (filtreCatalogue === "sans" && p.offre) return false;
+    if (filtreCatalogue === "offre" && !enVente(p)) return false;
+    if (filtreCatalogue === "sans" && enVente(p)) return false;
     return !q || p.name.toLowerCase().includes(q);
   });
-  const nbOffres = produitsCatalogue.filter(p => p.offre).length;
+  const nbOffres = produitsCatalogue.filter(enVente).length;
   $("catalogueTabs").querySelector('[data-cf="offre"]').innerHTML = `Mes offres<span class="n">${nbOffres}</span>`;
   if (!liste.length) { $("catalogueList").innerHTML = '<div class="empty">Aucun produit dans votre catalogue.</div>'; return; }
   let html = "", cat = null;
@@ -754,17 +785,20 @@ function renderCatalogue() {
     const vars = p.variantes || [];
     const gerees = vars.filter(v => v.gestion_stock);
     const stockTotal = gerees.length ? gerees.reduce((s, v) => s + Number(v.stock_disponible ?? 0), 0) : null;
-    const details = o
+    const nouvelles = p.nouvelles || [];
+    const details = nouvelles.length
+      ? resumeVariantes(vars, nouvelles)
+      : o
       ? vars.length
         ? `${vars.length} variante${vars.length > 1 ? "s" : ""} · ${new Set(vars.map(v => v.couleur).filter(Boolean)).size} couleur(s) · ${new Set(vars.map(v => v.taille).filter(Boolean)).size} taille(s) · ${stockTotal != null ? `Stock ${stockTotal}` : "Stock non géré"}`
         : `Ma vente ${fcfa(prixVente)} · ${o.gestion_stock ? `Stock ${Number(o.stock_disponible ?? 0)}` : "Stock non géré"}${o.est_disponible === false ? " · Indisponible" : ""}`
       : `Prix produit ${fcfa(p.price)} · Aucune offre`;
-    html += `<div class="stock-row offer-row ${o ? "has-offer" : "no-offer"}">
+    html += `<div class="stock-row offer-row ${enVente(p) ? "has-offer" : "no-offer"}">
       <div class="nm"><b>${esc(p.name)} ${o ? `<span class="offer-tag ${esc(o.statut)}">${esc(LABEL_OFFRE[o.statut] || o.statut)}</span>` : ""}</b>
         <span>${details}</span></div>
       ${p.mien ? `<button type="button" class="prod-action" data-prod="${esc(p.id)}" aria-label="Modifier le produit"><i class="fa-solid fa-pen"></i></button>` : ""}
       ${o ? `<button type="button" class="prod-action" data-var="${esc(p.id)}" aria-label="Couleurs et tailles" title="Couleurs et tailles"><i class="fa-solid fa-palette"></i>${(p.variantes || []).length ? ` ${(p.variantes || []).length}` : ""}</button>` : ""}
-      <button type="button" class="offer-action" data-offer-product="${esc(p.id)}">${o ? "Modifier" : "Créer l'offre"}</button>
+      ${o || !nouvelles.length ? `<button type="button" class="offer-action" data-offer-product="${esc(p.id)}">${o ? "Modifier" : "Créer l'offre"}</button>` : ""}
     </div>`;
   }
   $("catalogueList").innerHTML = html;
