@@ -28,6 +28,8 @@ const assets = [
   "./medias-boutique.js",
   "./visuels-site.js",
   "./alertes.js",
+  "./paiement-wave.js",
+  "./paiement-wave.css",
   "./suivi.html",
   "./manifest.json",
   "./manifest-vendeur.json",

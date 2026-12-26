@@ -1,5 +1,6 @@
 // POST /commande : enregistre une commande. Prix, stock et frais sont vérifiés côté serveur.
 import { clientIp, json, preflight } from "../_shared/auth.ts";
+import { journaliserDeclaration, MESSAGE_DOUBLON, MESSAGE_REFERENCE, normaliserReference, referenceUtilisee } from "../_shared/paiement-wave.ts";
 import { boutiqueOuverte, boutiqueParDefaut, getDb, lireParametres, messageFermeture } from "../_shared/db.ts";
 
 const MAX_COMMANDES_PAR_IP = 10; // par fenêtre de 10 minutes
@@ -86,11 +87,9 @@ Deno.serve(async (req) => {
   // Paiement déclaré par le client (informatif : le vendeur le vérifie dans son application Wave)
   let paiementMode: string | null = null, paiementRef: string | null = null;
   if (b.paiement !== undefined && b.paiement !== null) {
-    const ref = txt(b.paiement.ref, 40);
-    if (b.paiement.mode !== "wave" || !/^[A-Za-z0-9_-]{4,30}$/.test(ref)) {
-      return json({ error: "Référence de paiement invalide", code: "paiement_invalide" }, 400);
-    }
-    paiementMode = "wave"; paiementRef = ref.toUpperCase();
+    paiementRef = normaliserReference(b.paiement.ref);
+    if (b.paiement.mode !== "wave" || !paiementRef) return json({ error: MESSAGE_REFERENCE, code: "paiement_invalide" }, 400);
+    paiementMode = "wave";
   }
   // Zone calculée côté serveur depuis la position (même règle que le site : latitude < 14.72 = zone B,
   // sans position = zone A). Le tarif envoyé par le client doit correspondre, sinon refus.
@@ -112,6 +111,10 @@ Deno.serve(async (req) => {
     ? String(b.id)
     : "CMD-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
 
+  if (paiementRef && await referenceUtilisee(db, paiementRef, boutiqueId, { commande: id })) {
+    return json({ error: MESSAGE_DOUBLON, code: "reference_utilisee" }, 409);
+  }
+
   const { error } = await db.from("commandes").insert({
     id, nom, tel, adresse, heure, date_livraison: dateLivraison || null, boutique_id: boutiqueId,
     lat, lng: coord(b.lng, 180),
@@ -123,6 +126,9 @@ Deno.serve(async (req) => {
     if (error.code === "23505") return json({ id, total, deja: true }, 200);
     console.error("Insertion commande :", error.message);
     return json({ error: "Erreur serveur" }, 500);
+  }
+  if (paiementRef) {
+    await journaliserDeclaration(db, { acteurId: "client", acteurNom: nom, boutiqueId, ressource: "commande", ressourceId: id, reference: paiementRef, montant: total });
   }
   return json({ id, total }, 201);
 });

@@ -381,7 +381,7 @@
     "produit.cree": "Produit créé", "produit.modifie": "Produit modifié", "produit.archive": "Produit archivé", "produit.supprime": "Produit supprimé",
     "offre.creee": "Offre créée", "offre.modifiee": "Offre modifiée", "variantes.synchronisees": "Variantes mises à jour", "image.envoyee": "Photo envoyée",
     "commande.creee": "Commande reçue", "commande.statut": "Statut de commande modifié", "sous_commande.statut": "Statut de commande modifié",
-    "paiement.verifie": "Paiement vérifié", "paiement.rejete": "Paiement rejeté",
+    "paiement.declare": "Paiement déclaré par le client", "paiement.verifie": "Paiement vérifié", "paiement.rejete": "Paiement rejeté",
     "mission.affectee": "Livreur affecté", "mission.annulee": "Mission de livraison annulée",
     "releve.emis": "Relevé émis", "releve.regle": "Relevé réglé", "releve.annule": "Relevé annulé",
     "avis.approuve": "Avis publié", "avis.refuse": "Avis refusé", "avis.masque": "Avis masqué",

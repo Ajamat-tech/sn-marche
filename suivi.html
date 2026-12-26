@@ -12,6 +12,7 @@
   <link rel="icon" href="images/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" /><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="paiement-wave.css" />
   <style>
     :root { --orange:#FF7800; --orange-d:#E65600; --green:#1f9d55; --red:#d64545; --ink:#4A1700; --muted:#777; --line:#e8e2da; --bg:#FDF2D4; }
     * { box-sizing: border-box; }
@@ -77,6 +78,7 @@
       <div class="num" id="rId"></div>
       <div class="sub" id="rSub"></div>
       <div id="rCancel" class="cancelled hidden"><i class="fa-solid fa-ban"></i><span id="rCancelTxt">Cette commande a été annulée.</span></div>
+      <div id="rPaiements" aria-live="polite"></div>
       <ol class="steps" id="steps"></ol>
       <div id="rCodes" class="delivery-code hidden"></div>
       <div class="items" id="rItems" style="margin-top:14px"></div>
@@ -87,6 +89,7 @@
 
 <script src="config.js"></script>
 <script src="visuels-site.js"></script>
+<script src="paiement-wave.js"></script>
 <script>
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
 const WA = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "";
@@ -183,10 +186,31 @@ function afficher(d) {
         return `<div class="dc-row">${codes.length > 1 ? `<span class="dc-ref">${esc(c.reference || "")}</span>` : ""}<strong>${esc(affiche)}</strong></div>`;
       }).join("")}<small>À communiquer au livreur uniquement au moment de recevoir le colis.</small>`
     : "";
+  afficherPaiements(d.paiements || []);
   $("rItems").innerHTML = (d.articles || []).map(a => `<div><span>${esc(a.name)}</span><span>x${esc(a.quantity)}</span></div>`).join("");
   $("wa").href = WA ? `https://wa.me/${WA}?text=${encodeURIComponent("Bonjour, je souhaite des nouvelles de ma commande " + d.id)}` : "#";
   $("wa").classList.toggle("hidden", !WA);
   $("rAuto").textContent = ["livree", "annulee"].includes(d.statut) ? "" : `Mise à jour automatique · dernière vérification à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+}
+// Reconstruit seulement si l'état change : l'actualisation automatique n'efface pas une référence en cours de saisie.
+let paiementsAffiches = "";
+function afficherPaiements(liste) {
+  const cle = courant.id + JSON.stringify(liste);
+  if (cle === paiementsAffiches) return;
+  paiementsAffiches = cle;
+  $("rPaiements").replaceChildren(...liste.map(p => SNMPaiementWave.blocSuivi(p, liste.length > 1, declarerPaiement)));
+}
+async function declarerPaiement(sousCommande, reference) {
+  let r;
+  try {
+    r = await fetch(`${API_URL}/client-paiement`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: courant.id, tel: courant.tel, sous_commande: sousCommande, reference })
+    });
+  } catch { throw new Error("Connexion impossible. Vérifiez internet."); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Envoi impossible");
+  await chercher(courant.id, courant.tel, true);
 }
 document.addEventListener("DOMContentLoaded", () => {
   const p = new URLSearchParams(location.search);

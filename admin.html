@@ -224,6 +224,7 @@
     #toast.err { background: var(--red); }
   h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 </style>
+  <link rel="stylesheet" href="paiement-wave.css" />
 </head>
 <body>
 
@@ -805,6 +806,7 @@
 <script src="config.js"></script>
 <script src="medias-boutique.js"></script>
 <script src="alertes.js"></script>
+<script src="paiement-wave.js"></script>
 <script>
 /* ===== CONFIGURATION ===== */
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";   // défini dans config.js
@@ -941,6 +943,8 @@ function calculerAlertes() {
   const retard = (statut, seuil) => commandes.filter(c => c.statut === statut && age(c) > seuil).length;
   let n = retard("nouvelle", SEUIL.nouvelle);
   if (n) out.push({ niveau: "rouge", icone: "fa-bell", texte: `${n} commande(s) en attente d'acceptation depuis plus de ${SEUIL.nouvelle} min`, cible: "nouvelle" });
+  n = commandes.filter(SNMPaiementWave.aVerifier).length;
+  if (n) out.push({ niveau: "orange", icone: "fa-mobile-screen-button", texte: `${n} paiement(s) Wave déclaré(s) à vérifier`, cible: "paiement" });
   n = retard("preparation", SEUIL.preparation);
   if (n) out.push({ niveau: "orange", icone: "fa-clock", texte: `${n} commande(s) en préparation depuis plus de ${SEUIL.preparation} min`, cible: "preparation" });
   n = retard("livraison", SEUIL.livraison);
@@ -969,11 +973,13 @@ function renderAlertes() {
 /* ===== COMMANDES ===== */
 function renderCmd() {
   const q = $("cmdSearch").value.toLowerCase().trim();
-  $("cmdFilters").innerHTML = STATUTS.map(s => `<button type="button" data-cs="${s.key}" class="${!q && filtreCmd === s.key ? "sel" : ""}">${s.label} ${commandes.filter(c => c.statut === s.key).length}</button>`).join("");
+  const dans = (c, cle) => cle === "paiement" ? SNMPaiementWave.aVerifier(c) : c.statut === cle;
+  $("cmdFilters").innerHTML = [{ key: "paiement", label: "Paiements à vérifier" }, ...STATUTS].map(s => `<button type="button" data-cs="${s.key}" class="${!q && filtreCmd === s.key ? "sel" : ""}">${s.label} ${commandes.filter(c => dans(c, s.key)).length}</button>`).join("");
   const liste = commandes.filter(c => q
-    ? [c.id, c.nom, c.tel].some(v => String(v || "").toLowerCase().includes(q))
-    : c.statut === filtreCmd);
-  $("cmdList").innerHTML = liste.length ? liste.slice(0, 150).map(carteCmd).join("") : '<div class="empty">Aucune commande.</div>';
+    ? [c.id, c.nom, c.tel, c.paiement?.ref].some(v => String(v || "").toLowerCase().includes(q))
+    : dans(c, filtreCmd)).sort((a, b) => SNMPaiementWave.aVerifier(b) - SNMPaiementWave.aVerifier(a)).slice(0, 150);
+  $("cmdList").innerHTML = liste.length ? liste.map(carteCmd).join("") : '<div class="empty">Aucune commande.</div>';
+  SNMPaiementWave.completer($("cmdList"), liste, { decider: verifierPaiement, peutDecider: peut("commandes.gerer"), admin: true });
 }
 function livraisonTexteCmd(c) {
   const jour = c.dateLivraison
@@ -1027,7 +1033,7 @@ function carteCmd(c) {
     <div class="o-head"><div><div class="o-id">${esc(c.id)}</div><div class="o-time">${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${esc(livraisonTexteCmd(c))}${c.boutique ? ` · ${esc(c.boutique)}` : ""}</div></div>
       <span class="st ${esc(c.statut)}">${esc(STATUTS.find(s => s.key === c.statut)?.label || c.statut)}</span></div>
     <div class="o-client"><i class="fa-solid fa-user"></i> <b>${esc(c.nom)}</b>${tel ? ` <button class="lien-client" type="button" data-client="${esc(c.tel)}">Fiche client</button>` : ""}<br><i class="fa-solid fa-phone"></i> ${esc(c.tel)}<br><i class="fa-solid fa-location-dot"></i> ${esc(c.adresse)}</div>
-    ${c.paiement ? `<div class="o-client"><i class="fa-solid fa-mobile-screen-button"></i> Wave déclaré (non vérifié), réf. <b>${esc(c.paiement.ref)}</b></div>` : `<div class="o-client" style="color:var(--muted)"><i class="fa-solid fa-hand-holding-dollar"></i> Aucun paiement déclaré</div>`}
+    <div data-paiement="${esc(c.id)}"></div>
     ${c.statut === "annulee" && c.motif ? `<div class="o-motif"><i class="fa-solid fa-ban"></i> Motif : ${esc(c.motif)}</div>` : ""}
     <div class="o-items">${(c.panier || []).map(p => `<div><span>${esc(p.name)} x ${esc(p.quantity)}</span><span>${fcfa(p.price * p.quantity)}</span></div>`).join("")}
       <div><span>Livraison</span><span>${fcfa(c.fraisLivraison)}</span></div><div class="tot"><span>TOTAL</span><span>${fcfa(c.total)}</span></div></div>
@@ -1047,6 +1053,13 @@ async function changerStatut(id, statut, motif = "") {
   c.statut = statut; c.motif = statut === "annulee" && motif ? motif : null; renderCmd(); renderAlertes(); renderDash();
   try { await api("vendeur-statut", "POST", { id, statut, motif }); toast("Statut mis à jour"); }
   catch (e) { Object.assign(c, ancien); renderCmd(); renderAlertes(); renderDash(); if (e.message !== "session") { toast(e.message || "Échec de la mise à jour", true); chargerCommandes(true); } }
+}
+async function verifierPaiement(p, statut, motif) {
+  try {
+    await api("paiement-verifier", "POST", { paiement_id: p.id, statut, motif, reference: p.ref });
+    toast(statut === "confirme" ? "Paiement confirmé" : "Paiement refusé, le client est informé");
+  } catch (e) { if (e.message === "session") return; toast(e.message || "Échec de la vérification", true); }
+  await chargerCommandes(true);
 }
 function ouvrirAnnulation(id) {
   const c = commandes.find(x => x.id === id); if (!c) return;
@@ -1501,6 +1514,7 @@ async function sauverFrais() {
 /* ===== EQUIPE ET JOURNAL ===== */
 const ROLES = { admin: "Administrateur", staff: "Staff", partner: "Partenaire", livreur: "Livreur" };
 const ACTIONS = {
+  "paiement.declare": "Paiement déclaré par le client", "paiement.verifie": "Paiement confirmé", "paiement.rejete": "Paiement refusé",
   "commande.statut": "Statut de commande", "stock.modifie": "Stock", "produit.cree": "Produit créé", "produit.modifie": "Produit modifié", "produit.supprime": "Produit supprimé",
   "parametres.modifie": "Réglages", "connexion": "Connexion", "compte.cree": "Compte créé", "compte.pin": "PIN réinitialisé",
   "compte.active": "Compte activé", "compte.desactive": "Compte désactivé", "compte.boutique": "Boutique du compte",
@@ -1558,6 +1572,8 @@ function resumeJournal(j) {
     case "commande.statut": return `${j.ressource_id} : ${av.statut} -> ${ap.statut}${ap.motif ? " (" + ap.motif + ")" : ""}`;
     case "stock.modifie": return `${j.ressource_id} : ${ap.disponible ? "remis en stock" : "mis en rupture"}`;
     case "produit.cree": case "produit.modifie": return `${ap.name || j.ressource_id}${av.price !== undefined && av.price !== ap.price ? " : prix " + av.price + " -> " + ap.price : ""}`;
+    case "paiement.declare": return `${j.ressource_id} : ${ap.reference}, ${fcfa(ap.montant_attendu)}`;
+    case "paiement.verifie": case "paiement.rejete": return `${ap.sous_commande || ""}${ap.reference ? " : " + ap.reference : ""}${ap.motif ? " (" + ap.motif + ")" : ""}`;
     case "produit.supprime": return av.name || j.ressource_id;
     case "parametres.modifie": return Object.keys(ap).join(", ");
     case "compte.cree": return `${ap.nom} (${ap.login}), ${ROLES[ap.role] || ap.role}${ap.boutique_id ? " · " + nomBoutique(ap.boutique_id) : ""}`;

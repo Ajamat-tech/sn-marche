@@ -73,6 +73,7 @@ jobs:
           npx --yes tsx@4.23.15 suivi.test.mjs
           npx --yes tsx@4.23.15 avis.test.mjs ../main.js
           npx --yes tsx@4.23.15 avis-boutiques.test.mjs ../main.js
+          npx --yes tsx@4.23.15 paiement-wave.test.mjs ../main.js
 
       - name: Migrations
         run: |
