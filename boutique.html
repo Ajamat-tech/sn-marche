@@ -98,7 +98,7 @@
     </form>
 
     <!-- BOUTONS DE PAIEMENT -->
-    <button id="orangeMoneyBtn" type="button">
+    <button id="orangeMoneyBtn" type="button" hidden>
       <img src="images/orange-money.png" alt="Orange Money" class="logo-pay">
       <span>Payer avec Orange Money</span>
     </button>
@@ -108,7 +108,7 @@
       <span>Payer avec Wave</span>
     </button>
 
-    <button id="qrOmBtn" type="button" class="qr-btn" onclick="openQrModal()">
+    <button id="qrOmBtn" type="button" class="qr-btn" onclick="openQrModal()" hidden>
       <i class="fa-solid fa-qrcode"></i> Payer par QR Orange Money
     </button>
     <p class="payment-hint" id="paymentHint">Orange Money : montant pré-rempli ou QR. Wave : suivez les étapes pour payer le montant exact.</p>
@@ -168,12 +168,9 @@
 
   <div id="qrModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
     <div class="modal-content qr-modal-content">
-      <h2 id="qrModalTitle">Payer par QR Orange Money</h2>
-      <img src="images/qr-orange-money.png" alt="QR code Orange Money business" class="qr-image">
-      <p class="qr-amount">Montant à payer : <strong id="qrTotal">0 FCFA</strong></p>
-      <p class="qr-help">Scannez ce QR code avec l’application Orange Money, ou enregistrez-le pour le scanner depuis un autre téléphone.</p>
+      <h2 id="qrModalTitle">Payer avec Orange Money</h2>
+      <div id="omBlocs"></div>
       <div class="modal-actions">
-        <a class="qr-download" href="images/qr-orange-money.png" download="QR-Orange-Money-Ajamat.png">Enregistrer</a>
         <button type="button" class="cancel" onclick="closeQrModal()">Fermer</button>
       </div>
     </div>

@@ -1142,21 +1142,19 @@ form textarea:focus {
   color: #666;
   margin: 0.4em 0 1em;
 }
-.modal-actions .qr-download {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.6em 1em;
+.om-bloc { border-top: 1px solid #eee; padding: 0.8em 0; }
+.om-bloc:first-child { border-top: 0; padding-top: 0; }
+.om-bloc h3 { margin: 0; font-size: 1.05em; color: #4A1700; overflow-wrap: anywhere; }
+.om-appel {
+  display: block;
+  padding: 0.75em 1em;
   border-radius: 8px;
-  background: #FF7800;
+  background: #B84600;
   color: #fff;
   font-weight: 600;
   text-decoration: none;
 }
-.modal-actions .qr-download:hover {
-  background: #E65600;
-}
+.om-lien { color: #B84600; font-weight: 600; }
 /* STYLE POUR LA MODALE PACK LIBRE */
 #customPackModal .modal-content {
   max-height: 80vh;
