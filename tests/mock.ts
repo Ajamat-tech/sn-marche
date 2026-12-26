@@ -114,6 +114,10 @@ const pk: Record<string, string> = {
   push_config: "id", push_abonnements: "id",
 };
 let seq = 0;
+/** Index unique de la base : une référence par prestataire (paiements_provider_reference_unique). */
+const DOUBLON_REFERENCE = { code: "23505", message: 'duplicate key value violates unique constraint "paiements_provider_reference_unique"' };
+const referencePrise = (r: any) => Boolean(r.reference_prestataire) && tables.paiements.some((x) =>
+  x.id !== r.id && x.prestataire === r.prestataire && x.reference_prestataire === r.reference_prestataire);
 class Q {
   op = "select"; payload: any; filters: ((r: any) => boolean)[] = []; opts: any = {}; _order: any; _limit = 1e9; _res: any; _single = false; _cols: string[] | null = null;
   constructor(public t: string) {}
@@ -132,6 +136,7 @@ class Q {
     if (this.t === "produits") r.cree_le ??= new Date().toISOString();
     if (this.t === "livreurs_dossiers" && tables.livreurs_dossiers.some((x) => x.telephone === r.telephone && x.statut !== "archive")) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t === "livreurs_documents" && tables.livreurs_documents.some((x) => x.dossier_id === r.dossier_id && x.type === r.type)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
+    if (this.t === "paiements" && referencePrise(r)) { this._res = { data: null, error: DOUBLON_REFERENCE }; return this; }
     if (this.t === "push_envois" && tables.push_envois.some((x) => x.abonnement_id === r.abonnement_id && x.cle_evenement === r.cle_evenement)) { this._res = { error: { code: "23505", message: "dup" } }; return this; }
     if (this.t !== "login_attempts" && pk[this.t] && tables[this.t].some((x) => x[pk[this.t]] === r[pk[this.t]])) {
       this._res = { error: { code: "23505", message: "dup" } };
@@ -180,6 +185,7 @@ class Q {
       return this._res;
     }
     const m = tables[this.t].filter((r) => this.filters.every((f) => f(r)));
+    if (this.op === "update" && this.t === "paiements" && m.some((r) => referencePrise({ ...r, ...this.payload }))) return { data: null, error: DOUBLON_REFERENCE };
     if (this.op === "update") { m.forEach((r) => Object.assign(r, this.payload)); return { data: m.map((r) => ({ ...r })), error: null }; }
     if (this.op === "delete") { tables[this.t] = tables[this.t].filter((r) => !m.includes(r)); return { error: null }; }
     if (this.opts.count) return { count: m.length, error: null };
@@ -204,6 +210,9 @@ const rpcCreerCommande = (p: any) => {
       },
       error: null,
     };
+  }
+  if (p.sous_commandes.some((raw: any) => raw.paiement?.reference && referencePrise({ prestataire: raw.paiement.mode, reference_prestataire: String(raw.paiement.reference).toUpperCase() }))) {
+    return { data: null, error: DOUBLON_REFERENCE };
   }
   const maintenant = new Date().toISOString();
   const cp: any = {

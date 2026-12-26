@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="boutique-polish.css" />
   <link rel="stylesheet" href="product.css" />
+  <link rel="stylesheet" href="paiement-wave.css" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,23 +151,18 @@
   <div id="waveModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="waveTitle">
     <div class="modal-content" style="text-align:left">
       <h2 id="waveTitle"><img src="images/wave-logo.png" alt="" style="height:1.2em;vertical-align:-0.2em"> Payer avec Wave</h2>
-      <p class="qr-amount">Montant exact à payer : <strong id="waveAmount">0 FCFA</strong></p>
       <ol class="wave-steps">
-        <li>Copiez le montant ci-dessous.</li>
-        <li>Ouvrez Wave et saisissez <strong>exactement</strong> ce montant.</li>
-        <li>Une fois le paiement fait, revenez ici et indiquez la référence de la transaction (reçue par SMS ou visible dans Wave).</li>
+        <li>Ouvrez Wave et payez <strong>exactement</strong> le montant indiqué.</li>
+        <li>Revenez ici et saisissez la référence de la transaction.</li>
+        <li>Validez votre commande : la boutique vérifie, puis confirme.</li>
       </ol>
-      <div class="modal-actions" style="margin-bottom:10px">
-        <button type="button" id="waveCopy"><i class="fa-solid fa-copy"></i> Copier le montant</button>
-        <button type="button" id="waveOpen"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ouvrir Wave</button>
-      </div>
-      <label for="waveRef" style="display:block;font-size:.9em;color:#666;margin:8px 0 4px">Référence de la transaction</label>
-      <input type="text" id="waveRef" maxlength="30" autocomplete="off" placeholder="Ex. T_XXXXXXXX" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;text-transform:uppercase">
+      <div id="waveBlocs"></div>
+      <div id="waveAide"></div>
       <div class="modal-actions" style="margin-top:14px">
-        <button type="button" class="cancel" id="waveClose">Fermer</button>
-        <button type="button" id="waveConfirm"><i class="fa-solid fa-check"></i> J'ai payé</button>
+        <button type="button" id="waveClose">Fermer</button>
+        <button type="button" class="pw-btn pw-principal" id="waveConfirm"><i class="fa-solid fa-check"></i> J'ai payé</button>
       </div>
-      <p style="font-size:.8em;color:#888;margin:10px 0 0">Votre commande sera préparée après vérification du paiement par la boutique.</p>
+      <p style="font-size:.8em;color:#888;margin:10px 0 0">La référence ne vaut pas confirmation : la boutique vérifie le paiement avant de préparer la commande.</p>
     </div>
   </div>
 
@@ -299,6 +295,7 @@
   <script src="catalogue-store.js"></script>
   <script src="product.js"></script>
   <script src="boutique-catalogue.js"></script>
+  <script src="paiement-wave.js"></script>
   <script src="main.js"></script>
   <script src="boutique-vitrine.js"></script>
   <script src="avis-boutique.js"></script>

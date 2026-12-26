@@ -1,30 +1,13 @@
 // GET /suivi?id=CMD-XXXX&tel=1234 : statut d'une commande pour le client (public).
 // Accepte aussi les références marketplace MC-… (commande principale) et SMC-… (sous-commande).
 // Le client doit connaître le numéro de commande ET les 4 derniers chiffres de son téléphone.
-// Réponse minimale : aucune adresse ni nom n'est renvoyé.
-import { clientIp, json, preflight } from "../_shared/auth.ts";
+// Réponse minimale : aucune adresse ni nom de client n'est renvoyé. L'état du paiement Wave et le motif d'un refus y figurent.
+import { json, preflight } from "../_shared/auth.ts";
 import { getDb } from "../_shared/db.ts";
 import { codeLivraisonValide, MISSION_ACTIFS } from "../_shared/missions.ts";
+import { DECLARES, lienWave } from "../_shared/paiement-wave.ts";
 import { statutAffiche, statutCommande } from "../_shared/statuts.ts";
-
-const MAX_REQUETES = 30; // par adresse IP et par 10 minutes
-
-function normalizePhoneInput(value: unknown): string {
-  let digits = String(value ?? "").replace(/\D/g, "");
-  if (digits.length === 14 && digits.startsWith("00221")) digits = digits.slice(5);
-  else if (digits.length === 12 && digits.startsWith("221")) digits = digits.slice(3);
-  return digits;
-}
-
-function isPhoneMatching(stored: unknown, provided: unknown): boolean {
-  const reference = normalizePhoneInput(stored);
-  const saisie = normalizePhoneInput(provided);
-  if (!reference || !saisie) return false;
-  if (saisie.length === 9) return reference === saisie;
-  if (saisie.length === 4) return reference.endsWith(saisie);
-  return false;
-}
-
+import { isPhoneMatching, limiteur, normalizePhoneInput, telSaisiValide, trouverCommande } from "../_shared/suivi-acces.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -34,19 +17,17 @@ Deno.serve(async (req) => {
   const q = new URL(req.url).searchParams;
   const id = (q.get("id") ?? "").trim().toUpperCase();
   const tel = normalizePhoneInput(q.get("tel") ?? "");
-  if (!/^(CMD|MC|SMC)-[A-Z0-9]{4,14}$/.test(id) || (!/^\d{4}$/.test(tel) && !/^\d{9}$/.test(tel))) {
+  if (!/^(CMD|MC|SMC)-[A-Z0-9]{4,14}$/.test(id) || !telSaisiValide(tel)) {
     return json({ error: "Numéro de commande ou téléphone invalide" }, 400);
   }
 
   const db = getDb();
-  const cle = `suivi:${clientIp(req)}`;
-  const depuis = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const { count } = await db.from("login_attempts").select("id", { count: "exact", head: true }).eq("ip", cle).gte("created_at", depuis);
-  if ((count ?? 0) >= MAX_REQUETES) return json({ error: "Trop de recherches. Réessayez dans quelques minutes." }, 429);
+  const limite = await limiteur(db, req);
+  if (limite.bloque) return json({ error: "Trop de recherches. Réessayez dans quelques minutes." }, 429);
   // Seules les recherches ratées comptent dans la limite : un client qui suit sa commande
   // (rafraîchissement automatique) ne doit jamais être bloqué.
   const repondre = async (rep: Response): Promise<Response> => {
-    if (rep.status === 404) await db.from("login_attempts").insert({ ip: cle });
+    if (rep.status === 404) await limite.rate();
     return rep;
   };
 
@@ -68,33 +49,9 @@ Deno.serve(async (req) => {
 
 // deno-lint-ignore no-explicit-any
 async function suiviMarketplace(db: any, id: string, tel: string): Promise<Response> {
-  // deno-lint-ignore no-explicit-any
-  let sousCommande: any = null;
-  // deno-lint-ignore no-explicit-any
-  let parent: any = null;
-
-  if (id.startsWith("SMC-")) {
-    const { data } = await db.from("sous_commandes").select("*").eq("reference", id);
-    sousCommande = data?.[0] ?? null;
-    if (!sousCommande) return json({ error: "Commande introuvable" }, 404);
-    const { data: ps } = await db.from("commandes_principales").select("*").eq("id", sousCommande.commande_principale_id);
-    parent = ps?.[0] ?? null;
-  } else {
-    const { data: ps } = await db.from("commandes_principales").select("*").eq("reference", id);
-    parent = ps?.[0] ?? null;
-    if (!parent) return json({ error: "Commande introuvable" }, 404);
-  }
-
-  if (!parent || !isPhoneMatching(parent.client_telephone, tel)) return json({ error: "Commande introuvable" }, 404); // même réponse dans les deux cas
-
-  // deno-lint-ignore no-explicit-any
-  let sousCommandes: any[] = [];
-  if (sousCommande) {
-    sousCommandes = [sousCommande];
-  } else {
-    const { data } = await db.from("sous_commandes").select("*").eq("commande_principale_id", parent.id);
-    sousCommandes = data ?? [];
-  }
+  const trouvee = await trouverCommande(db, id, tel);
+  if (!trouvee) return json({ error: "Commande introuvable" }, 404);
+  const { parent, sousCommande, sousCommandes } = trouvee;
 
   const ids = sousCommandes.map((s: { id: string }) => s.id);
   // deno-lint-ignore no-explicit-any
@@ -140,5 +97,35 @@ async function suiviMarketplace(db: any, id: string, tel: string): Promise<Respo
     articles: lignes.map((l: any) => ({ name: l.nom_produit_snapshot, quantity: l.quantite })),
     code_livraison: codesLivraison[0]?.code_livraison ?? null,
     codes_livraison: codesLivraison,
+    paiements: await suiviPaiements(db, sousCommandes),
+  });
+}
+
+/** État du paiement de chaque boutique. La référence déclarée est masquée, sauf ses 4 derniers caractères. */
+// deno-lint-ignore no-explicit-any
+async function suiviPaiements(db: any, sousCommandes: any[]) {
+  if (!sousCommandes.length) return [];
+  const [{ data: boutiques }, { data: paiements }] = await Promise.all([
+    db.from("boutiques").select("id,nom_public,wave_link").in("id", [...new Set(sousCommandes.map((s) => s.boutique_id))]),
+    db.from("paiements").select("id,sous_commande_id,mode_paiement,reference_prestataire,statut,motif_rejet,created_at")
+      .in("sous_commande_id", sousCommandes.map((s) => s.id)).order("created_at", { ascending: false }),
+  ]);
+  return sousCommandes.flatMap((s) => {
+    // deno-lint-ignore no-explicit-any
+    const boutique = (boutiques ?? []).find((b: any) => b.id === s.boutique_id);
+    // deno-lint-ignore no-explicit-any
+    const p = (paiements ?? []).find((x: any) => x.sous_commande_id === s.id);
+    const lien = lienWave(boutique?.wave_link);
+    const annulee = ["annulee", "refusee", "echec"].includes(s.statut);
+    if (!p && (!lien || annulee)) return [];
+    const statut = !p || (DECLARES.includes(p.statut) && !p.reference_prestataire) ? "a_payer"
+      : DECLARES.includes(p.statut) ? "declare" : p.statut === "echec" ? "refuse" : p.statut;
+    const declarable = !annulee && ["a_payer", "refuse"].includes(statut);
+    return [{
+      sous_commande: s.reference, boutique: boutique?.nom_public ?? "", montant: s.total_a_payer_xof, mode: p?.mode_paiement ?? "wave", statut,
+      reference_fin: p?.reference_prestataire ? String(p.reference_prestataire).slice(-4) : null,
+      motif: statut === "refuse" ? (p.motif_rejet ?? null) : null,
+      declarable, lien_wave: declarable ? lien : null,
+    }];
   });
 }

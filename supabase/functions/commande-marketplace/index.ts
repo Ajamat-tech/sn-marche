@@ -2,6 +2,7 @@ import { json, preflight } from "../_shared/auth.ts";
 import { verifyClient } from "../_shared/client.ts";
 import { getDb, lireParametres } from "../_shared/db.ts";
 import { organisationDeBoutique } from "../_shared/journal.ts";
+import { journaliserDeclaration, MESSAGE_DOUBLON, MESSAGE_REFERENCE, normaliserReference } from "../_shared/paiement-wave.ts";
 import { JOURS_LONGS, creneauJour, jourDeDate, planningBoutique } from "../_shared/horaires.ts";
 import { cleVente, offreDeBase, produitsAVariantes } from "../_shared/variantes.ts";
 
@@ -191,7 +192,12 @@ Deno.serve(async (req) => {
       if (modePaiement === "especes_livraison") {
         return json({ error: "Le paiement à la livraison sera disponible prochainement", code: "paiement_indisponible" }, 400);
       }
-      const reference = txt(raw.paiement.reference, 40);
+      const wave = modePaiement === "wave";
+      const reference = wave ? normaliserReference(raw.paiement.reference) : txt(raw.paiement.reference, 40);
+      if (wave && !reference) return json({ error: MESSAGE_REFERENCE, code: "paiement_invalide" }, 400);
+      if (wave && sousCommandes.some((sc) => sc.paiement?.mode === "wave" && sc.paiement.reference === reference)) {
+        return json({ error: "Chaque boutique est payée à part : donnez une référence Wave par boutique", code: "reference_utilisee" }, 409);
+      }
       if (reference && !/^[A-Za-z0-9_-]{4,40}$/.test(reference)) {
         return json({ error: "Référence de paiement invalide", code: "paiement_invalide" }, 400);
       }
@@ -368,6 +374,9 @@ Deno.serve(async (req) => {
     if (msg.includes("STOCK_INSUFFISANT")) {
       return json({ error: "Stock insuffisant pour un article", code: "stock_insuffisant" }, 409);
     }
+    if (error.code === "23505" && msg.includes("provider_reference")) {
+      return json({ error: MESSAGE_DOUBLON, code: "reference_utilisee" }, 409);
+    }
     if (error.code === "23505") {
       return json({ error: "Cette commande ou ce paiement existe déjà", code: "conflit" }, 409);
     }
@@ -407,6 +416,13 @@ Deno.serve(async (req) => {
         organisation_id: await organisationDeBoutique(db, sc.boutique_id),
       });
       if (eJournal) console.error("Journal commande :", eJournal.message);
+      const paiement = sousCommandes.find((x) => x.boutique_id === sc.boutique_id)?.paiement;
+      if (paiement?.mode === "wave") {
+        await journaliserDeclaration(db, {
+          acteurId: client.user_id, acteurNom: nom, boutiqueId: sc.boutique_id ?? null, ressource: "sous_commande",
+          ressourceId: sc.reference, reference: paiement.reference, montant: sc.total,
+        });
+      }
     }
   }
   return json({

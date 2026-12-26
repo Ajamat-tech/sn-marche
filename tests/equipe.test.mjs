@@ -256,7 +256,7 @@ const importateursPermissions = readdirSync(dossierFonctions, { withFileTypes: t
   .sort();
 assert.deepEqual(importateursPermissions, [
   ...FONCTIONS_ADMIN_TESTEES,
-  "boutique-media",
+  "boutique-media", "paiement-verifier",
   "partenaire-assistance",
   "partenaire-auth",
   "partenaire-avis",

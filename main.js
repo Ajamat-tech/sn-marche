@@ -3,6 +3,7 @@ const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
 const API_ENABLED = Boolean(API_URL) && !API_URL.includes("TON-PROJECT-REF");
 const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221762063629";
 const OM_NUMBER = "784079827";
+// Lien Wave de Maison Casa, utilisé seulement sans marketplace ; sinon chaque boutique a le sien (boutiques.wave_link).
 const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
 let deliveryFee = DELIVERY_FEES["Zone A"];
@@ -1733,7 +1734,7 @@ function libelleStatut(statut) {
 
 function libellePaiement(statut) {
   if (statut === "confirme") return "";
-  if (statut === "echec") return "Paiement refusé";
+  if (statut === "echec") return "Paiement refusé : voir le motif dans le suivi";
   if (statut === "annule") return "Paiement annulé";
   return "Paiement à vérifier";
 }
@@ -2111,8 +2112,8 @@ function construirePayloadMarketplace(commande) {
       boutique_id,
       mode_livraison: modeLivraisonMarketplace(),
       lignes,
-      paiement: paiementDeclare
-        ? { mode: paiementDeclare.mode, reference: paiementDeclare.ref }
+      paiement: paiementDeclare && paiementDeclare.refs[boutique_id]
+        ? { mode: paiementDeclare.mode, reference: paiementDeclare.refs[boutique_id] }
         : null
     }))
   };
@@ -2187,6 +2188,7 @@ async function finaliserCommandeMarketplace(commande) {
     if (onglet) onglet.close();
     showToast(res.message, "error");
     if (res.code === "connexion_requise") ouvrirCompte("connexion");
+    if (res.code === "reference_utilisee") ouvrirModaleWave();
     if (["prix_modifies", "frais_modifies", "indisponible", "variante_requise", "article_inconnu", "boutique_fermee", "stock_insuffisant"].includes(res.code)) {
       await chargerCatalogue();
       retirerArticlesIndisponibles();
@@ -2256,10 +2258,10 @@ async function handleOrderSubmit(e) {
 
   // Le paiement déclaré n'est valable que si le montant correspond toujours au panier
   let paiementValide = paiementDeclare;
-  if (paiementValide && paiementValide.montant !== total) {
+  if (paiementValide && (paiementValide.montant !== total || paiementValide.cle !== cleGroupesWave(groupesPaiementWave()))) {
     paiementValide = null;
     paiementDeclare = null;
-    showToast("Le panier a changé depuis le paiement Wave. Refaites le paiement ou validez sans référence.", "warning");
+    showToast("Le panier a changé depuis le paiement Wave. Rouvrez Wave pour vérifier le montant, ou validez sans référence.", "warning");
     return;
   }
 
@@ -2466,56 +2468,86 @@ function handleOrangeMoneyPayment() {
   window.location.href = `tel:${encodeURIComponent(ussdCode)}`;
 }
 
-// === PAIEMENT WAVE ===
+// === PAIEMENT WAVE : le client paie chaque boutique directement, puis donne la référence ===
+let paiementDeclare = null;   // { mode: "wave", ref, refs: { boutique_id: référence }, montant, cle }
+let champsWave = [];
+
+// Un paiement par boutique : le même découpage que la commande (la livraison est portée par la première boutique).
+function groupesPaiementWave() {
+  if (!marketplaceDisponible()) {
+    return [{ boutique_id: "", nom: "", montant: calculerTotal() + deliveryFee, lien: SNMPaiementWave.lienSur(WAVE_PAYMENT_LINK) }];
+  }
+  const montants = new Map();
+  panier.forEach(p => montants.set(p.boutique_id, (montants.get(p.boutique_id) || 0) + p.price * p.quantity));
+  return [...montants.entries()].map(([id, montant], i) => {
+    const bq = boutiqueParId(id);
+    return { boutique_id: id, nom: bq ? bq.nom_public : "Boutique", montant: montant + (i === 0 ? deliveryFee : 0), lien: SNMPaiementWave.lienSur(bq && bq.wave_link) };
+  });
+}
+const cleGroupesWave = groupes => groupes.map(g => `${g.boutique_id}:${g.montant}`).join("|");
+
 function handleWavePayment() {
   if (!boutiqueOuverteOuAlerte()) return;
   if (calculerTotal() <= 0) {
     showToast("Votre panier est vide", "error");
     return;
   }
-  const total = calculerTotal() + deliveryFee;
-  
-  if (!WAVE_PAYMENT_LINK) {
-    showToast("Lien de paiement Wave bientôt disponible. Commandez via WhatsApp.", "warning");
+  if (!groupesPaiementWave().some(g => g.lien)) {
+    showToast("Cette boutique n'accepte pas encore Wave. Validez votre commande : elle vous dira comment payer.", "warning");
     return;
   }
-  
-  ouvrirModaleWave(total);
+  ouvrirModaleWave();
 }
 
-// === PAIEMENT WAVE GUIDE : montant exact + référence de transaction ===
-let paiementDeclare = null;   // { mode: "wave", ref, montant }
-
-function ouvrirModaleWave(total) {
-  document.getElementById("waveAmount").textContent = `${total} FCFA`;
-  document.getElementById("waveRef").value = paiementDeclare && paiementDeclare.montant === total ? paiementDeclare.ref : "";
-  document.getElementById("waveModal").dataset.total = String(total);
-  document.getElementById("waveModal").classList.add("active");
+function ouvrirModaleWave() {
+  const groupes = groupesPaiementWave(), cle = cleGroupesWave(groupes);
+  const deja = paiementDeclare && paiementDeclare.cle === cle ? paiementDeclare.refs : {};
+  champsWave = [];
+  const blocs = groupes.map((g, i) => {
+    if (!g.lien) {
+      const info = document.createElement("p");
+      info.className = "pw-bloc";
+      info.textContent = `${g.nom} n'accepte pas encore Wave : ne la payez pas ici, elle vous contactera.`;
+      return info;
+    }
+    const f = SNMPaiementWave.blocPayer({ boutique: g.nom, montant: g.montant, lien: g.lien, valeur: deja[g.boutique_id], suffixe: i });
+    champsWave.push({ ...f, groupe: g });
+    return f.bloc;
+  });
+  document.getElementById("waveBlocs").replaceChildren(...blocs);
+  document.getElementById("waveAide").replaceChildren(SNMPaiementWave.aide());
+  const modal = document.getElementById("waveModal");
+  modal.dataset.cle = cle;
+  modal.dataset.total = String(calculerTotal() + deliveryFee);
+  modal.classList.add("active");
 }
 
 function fermerModaleWave() {
   document.getElementById("waveModal").classList.remove("active");
 }
 
-async function copierMontantWave() {
-  const total = document.getElementById("waveModal").dataset.total;
-  try {
-    await navigator.clipboard.writeText(String(total));
-    showToast(`Montant copié : ${total}`, "success");
-  } catch (e) {
-    showToast(`Saisissez exactement ${total} FCFA dans Wave`, "info");
-  }
-}
-
 function confirmerPaiementWave() {
-  const ref = document.getElementById("waveRef").value.trim().toUpperCase();
-  if (!/^[A-Z0-9_-]{4,30}$/.test(ref)) {
-    showToast("Référence invalide : 4 à 30 lettres ou chiffres", "error");
-    return;
+  const modal = document.getElementById("waveModal"), refs = {}, vues = new Set();
+  let erreur = null;
+  champsWave.forEach(({ champ, erreur: zone, groupe }) => {
+    zone.textContent = "";
+    if (!champ.value.trim()) return;
+    const ref = SNMPaiementWave.normaliser(champ.value);
+    if (!ref) zone.textContent = "Référence invalide : 8 à 30 lettres et chiffres, comme dans le reçu Wave.";
+    else if (vues.has(ref)) zone.textContent = "Chaque boutique est payée à part : cette référence est déjà saisie.";
+    else { vues.add(ref); refs[groupe.boutique_id] = ref; return; }
+    erreur = erreur || champ;
+  });
+  if (!erreur && !vues.size) {
+    erreur = champsWave[0].champ;
+    champsWave[0].erreur.textContent = "Saisissez la référence de votre paiement Wave.";
   }
-  paiementDeclare = { mode: "wave", ref, montant: Number(document.getElementById("waveModal").dataset.total) };
+  if (erreur) { erreur.focus(); return; }
+  paiementDeclare = { mode: "wave", ref: [...vues].join(", "), refs, montant: Number(modal.dataset.total), cle: modal.dataset.cle };
   fermerModaleWave();
-  showToast("Référence enregistrée. Validez maintenant votre commande.", "success");
+  showToast(vues.size < champsWave.length
+    ? "Référence enregistrée. Vous pourrez déclarer l'autre paiement depuis le suivi. Validez maintenant votre commande."
+    : "Référence enregistrée. Validez maintenant votre commande.", "success");
 }
 
 // === INITIALISATION ===
@@ -2545,7 +2577,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const paymentHint = document.getElementById("paymentHint");
   if (paymentHint) {
     paymentHint.textContent = WAVE_PAYMENT_LINK
-      ? "Orange Money : montant pré-rempli ou QR. Wave : suivez les étapes pour payer le montant exact."
+      ? "Orange Money : montant pré-rempli ou QR. Wave : payez le montant exact, puis donnez la référence."
       : "Orange Money : montant pré-rempli ou QR. Wave : lien bientôt disponible.";
   }
   
@@ -2710,8 +2742,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   
   const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
-  bind("waveCopy", copierMontantWave);
-  bind("waveOpen", () => window.open(WAVE_PAYMENT_LINK, "_blank", "noopener"));
   bind("waveConfirm", confirmerPaiementWave);
   bind("waveClose", fermerModaleWave);
 

@@ -74,6 +74,7 @@ supabase functions deploy commande --no-verify-jwt
 supabase functions deploy commande-marketplace --no-verify-jwt
 supabase functions deploy client-compte --no-verify-jwt
 supabase functions deploy client-commandes --no-verify-jwt
+supabase functions deploy client-paiement --no-verify-jwt
 supabase functions deploy client-avis --no-verify-jwt
 supabase functions deploy avis-boutique --no-verify-jwt
 supabase functions deploy admin-avis --no-verify-jwt
@@ -142,10 +143,11 @@ Puis incrémenter la version du cache dans `sw.js` et redéployer le site.
 | `commande-marketplace` | client connecté | commande multi-boutiques via la RPC v9, paiement déclaré, jour et heure enregistrés sur la commande principale |
 | `client-compte` | public / client | inscription, connexion, session, profil, adresses et historique des 20 dernières commandes (`GET ?commandes=1`, avec identifiant de sous-commande et note boutique éventuelle) |
 | `client-commandes` | client connecté | historique des 20 dernières commandes du client, sans données d’un autre client |
+| `client-paiement` | numéro de commande et téléphone | déclare ou corrige la référence d'un paiement Wave ; ne confirme jamais |
 | `client-avis` | client connecté | note une boutique de 1 à 5 après une sous-commande livrée, avec commentaire facultatif de 500 caractères maximum, une seule fois par sous-commande ; le nouvel avis reste `en_attente` ; limite 20 refus par IP et 10 minutes |
 | `avis-boutique` | public (lecture) | derniers commentaires publiés d'une boutique active (`GET ?b=slug`), 20 maximum, sans identité client |
 | `admin-avis` | admin avec `avis.modérer` | liste, statistiques et modération des avis (`approuver`, `refuser`, `masquer`, rétablir), motifs et journalisation |
-| `paiement-verifier` | staff ou admin | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
+| `paiement-verifier` | staff, ou admin avec `commandes.gerer` | confirme ou rejette un paiement Wave déclaré, avec motif et audit |
 | `vendeur-login` / `admin-login` | identifiant + PIN | délivre un jeton signé (12 h) au nom du compte |
 | `vendeur-commandes`, `vendeur-statut`, `vendeur-stock`, `vendeur-catalogue` | staff ou admin | commandes historiques et marketplace (avec jour/heure de livraison), statuts, ruptures, offres du catalogue de la boutique ; admin avec `toutes=1` : toutes les boutiques, avec leur nom |
 | `vendeur-produit`, `vendeur-image` | staff ou admin | créer/modifier/archiver ses produits privés et téléverser une photo (700 Ko maximum) |

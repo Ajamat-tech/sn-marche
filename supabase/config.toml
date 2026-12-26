@@ -11,6 +11,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.client-commandes]
 verify_jwt = false
+[functions.client-paiement]
+verify_jwt = false
 [functions.paiement-verifier]
 verify_jwt = false
 [functions.vendeur-login]
