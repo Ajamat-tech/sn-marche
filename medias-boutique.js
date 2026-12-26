@@ -10,6 +10,7 @@
     portrait_accueil: { largeur: 960, hauteur: 1200, mode: "cover", ajuster: true, libelle: "la bannière portrait", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 4/5 pour le téléphone." },
     affiche_accueil: { largeur: 960, hauteur: 1200, mode: "cover", ajuster: true, libelle: "l’affiche", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 4/5." },
     categorie_accueil: { largeur: 640, hauteur: 480, mode: "cover", ajuster: true, libelle: "la photo de la catégorie", aide: "Déplacez l’image pour choisir la partie visible. Le cadre est en 4/3." },
+    qr_paiement: { largeur: 900, hauteur: 1200, mode: "contain", qualites: [0.95, 0.9, 0.86] },   // QR code net, envoyé tel quel
     document: { largeur: 1600, hauteur: 1600, mode: "contain", max: 1400 * 1024, qualites: [0.86, 0.78, 0.7, 0.62] }   // pièce d'identité lisible
   };
   var MAX_SORTIE = 850 * 1024;

@@ -456,6 +456,9 @@
             <div id="bBannieres" style="margin-top:10px"></div>
             <input type="file" id="bBanniereFile" accept="image/*" />
             <p style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Chaque image s'ouvre dans un cadre d'ajustement (zoom et position) avant l'envoi, enregistré tout de suite. 3 bannières maximum.</p>
+            <h4 style="margin:14px 0 6px"><i class="fa-solid fa-qrcode"></i> QR code Orange Money</h4>
+            <div class="vignette"><img id="bQrImg" alt="QR code Orange Money de la boutique" width="96" height="128" class="hidden" style="object-fit:contain" /><label class="hidden" for="bQrFile">QR code Orange Money</label><input type="file" id="bQrFile" accept="image/*" /><button class="btn danger hidden" type="button" id="bQrRetirer"><i class="fa-solid fa-trash"></i> Retirer le QR code</button></div>
+            <p id="bQrAide" style="margin:6px 0 0;font-size:.78rem;color:var(--muted)">Celui du compte Orange Money de cette boutique, et d'aucune autre. Après l'envoi, scannez-le pour vérifier le bénéficiaire. Sans QR code, le bouton n'apparaît pas aux clients.</p>
           </div>
           <p class="row" style="margin:12px 0 0">
             <button class="btn primary" id="saveBoutiqueBtn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
@@ -1327,7 +1330,7 @@ async function ouvrirBoutiqueForm(id = null) {
   await categoriesFormBoutique();
   const b = id ? boutiques.find(x => x.id === id) : null;
   if (id && !b) return;
-  $("bLogoFile").value = "";
+  $("bLogoFile").value = ""; $("bQrFile").value = "";
   $("bBanniereFile").value = "";
   $("bId").value = b?.id || "";
   $("btqFormTitle").textContent = b ? "Modifier la boutique" : "Nouvelle boutique";
@@ -1831,6 +1834,9 @@ function renderMedias(d) {
   const logo = urlImageSure(d.logo);
   $("bLogoImg").classList.toggle("hidden", !logo); if (logo) $("bLogoImg").src = logo;
   $("bLogoRetirer").classList.toggle("hidden", !logo);
+  const qr = urlImageSure(d.om_qr);
+  $("bQrImg").classList.toggle("hidden", !qr); if (qr) $("bQrImg").src = qr;
+  $("bQrRetirer").classList.toggle("hidden", !qr);
   $("bBannieres").innerHTML = d.bannieres.length ? d.bannieres.map((x, i) => `<div class="vignette" style="margin-bottom:8px">
       <img class="ban" src="${esc(urlImageSure(x.url))}" alt="${esc(x.alt)}" />
       <button class="btn" type="button" data-mb="haut" data-i="${i}" aria-label="Monter"${i === 0 ? " disabled" : ""}><i class="fa-solid fa-arrow-up"></i></button>
@@ -1846,7 +1852,7 @@ async function actionMedia(corps) {
 async function envoyerMedia(input, format, action) {
   const f = input.files[0]; input.value = ""; if (!f || !mediasId) return;
   const img = await televerserImage(f, format); if (!img) return;
-  if (await actionMedia({ action, data: img.base64 })) toast(action === "logo" ? "Logo enregistré" : "Bannière ajoutée");
+  if (await actionMedia({ action, data: img.base64 })) toast({ logo: "Logo enregistré", om_qr: "QR code enregistré : scannez-le pour le vérifier" }[action] || "Bannière ajoutée");
 }
 
 /* ===== CONTENU DU SITE ===== */
@@ -2688,6 +2694,8 @@ document.addEventListener("DOMContentLoaded", () => {
       try { await navigator.clipboard.writeText($("asFin").dataset.secret || ""); toast("Copié"); } catch { toast("Copie impossible : notez-les à la main", true); }
     }
   });
+  $("bQrFile").addEventListener("change", () => envoyerMedia($("bQrFile"), "qr_paiement", "om_qr"));
+  $("bQrRetirer").addEventListener("click", async () => { if (confirm("Retirer le QR code Orange Money de cette boutique ?") && await actionMedia({ action: "om_qr_retirer" })) toast("QR code retiré"); });
   $("bLogoFile").addEventListener("change", () => envoyerMedia($("bLogoFile"), "logo", "logo"));
   $("bBanniereFile").addEventListener("change", () => envoyerMedia($("bBanniereFile"), "banniere", "banniere_ajouter"));
   $("bLogoRetirer").addEventListener("click", async () => { if (confirm("Retirer le logo de cette boutique ?") && await actionMedia({ action: "logo_retirer" })) toast("Logo retiré"); });

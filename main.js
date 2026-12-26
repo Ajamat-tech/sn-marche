@@ -2,7 +2,6 @@
 const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
 const API_ENABLED = Boolean(API_URL) && !API_URL.includes("TON-PROJECT-REF");
 const WHATSAPP_NUMBER = (window.APP_CONFIG && window.APP_CONFIG.WHATSAPP_NUMBER) || "221762063629";
-const OM_NUMBER = "784079827";
 const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_12ozYFbVWHJd/c/sn/";
 const DELIVERY_FEES = { "Zone A": 1000, "Zone B": 1500 };
 let deliveryFee = DELIVERY_FEES["Zone A"];
@@ -74,6 +73,7 @@ function memoriserBoutique(bq) {
 }
 
 function renderShopInfo() {
+  majMoyensOrangeMoney();
   const el = document.getElementById("shopInfo");
   if (!el) return;
   const bq = boutiqueSelectionnee();
@@ -770,6 +770,7 @@ function createFlyAnimation(imgSrc, event) {
 }
 
 function updateCartDisplay() {
+  majMoyensOrangeMoney();
   const cartItems = document.getElementById("cart-items");
   if (!cartItems) return;
   
@@ -1437,11 +1438,7 @@ function openQrModal() {
     showToast("Votre panier est vide", "error");
     return;
   }
-  const total = calculerTotal() + deliveryFee;
-  const amount = document.getElementById("qrTotal");
-  if (amount) amount.textContent = `${total} FCFA`;
-  const modal = document.getElementById("qrModal");
-  if (modal) modal.classList.add("active");
+  ouvrirModaleOrangeMoney();
 }
 
 function closeQrModal() {
@@ -2453,17 +2450,84 @@ function retirerArticlesIndisponibles() {
   if (panier.length < avant) showToast("Certains articles indisponibles ont été retirés du panier", "warning");
 }
 
-// === PAIEMENT ORANGE MONEY ===
+// === PAIEMENT ORANGE MONEY : chaque boutique est payée sur son numéro ou son QR code, jamais sur ceux d'une autre ===
+function numeroOrangeMoney(v) {
+  const n = String(v || "").replace(/\D/g, "").replace(/^(00)?221(?=\d{9}$)/, "");
+  return /^7[05678]\d{7}$/.test(n) ? n : null;
+}
+function qrOrangeMoney(v) {
+  return typeof v === "string" && /^(https:\/\/|images\/)/.test(v) ? v : null;
+}
+
+// Un paiement par boutique du panier ; la livraison est portée par la première, comme dans la commande.
+// Panier vide : la boutique visitée, pour savoir quels moyens proposer.
+function groupesOrangeMoney() {
+  const montants = new Map();
+  panier.forEach(p => { const id = p.boutique_id || boutiqueSelectionneeId; montants.set(id, (montants.get(id) || 0) + p.price * p.quantity); });
+  if (!montants.size) montants.set(boutiqueSelectionneeId, 0);
+  return [...montants.entries()].map(([id, montant], i) => {
+    const bq = boutiqueParId(id);
+    return {
+      nom: bq ? bq.nom_public : "Cette boutique", montant: montant + (i === 0 ? deliveryFee : 0),
+      numero: numeroOrangeMoney(bq && bq.om_numero), qr: qrOrangeMoney(bq && bq.om_qr)
+    };
+  });
+}
+const lienUssd = g => `tel:${encodeURIComponent(`*144*2*1*${g.numero}*${g.montant}#`)}`;
+
+// Masque ce que les boutiques du panier n'ont pas configuré.
+function majMoyensOrangeMoney() {
+  const groupes = groupesOrangeMoney();
+  const numero = groupes.some(g => g.numero), qr = groupes.some(g => g.qr);
+  const bouton = document.getElementById("orangeMoneyBtn"), boutonQr = document.getElementById("qrOmBtn"), aide = document.getElementById("paymentHint");
+  if (bouton) bouton.hidden = !numero;
+  if (boutonQr) boutonQr.hidden = !qr;
+  if (aide) {
+    if (!aide.dataset.texte) aide.dataset.texte = aide.textContent;
+    const om = [numero && "montant pré-rempli", qr && "QR code"].filter(Boolean).join(" ou ");
+    aide.textContent = (om ? `Orange Money : ${om}. ` : "") + aide.dataset.texte.replace(/^Orange Money[^.]*\.\s*/, "");
+  }
+}
+
+function ouvrirModaleOrangeMoney() {
+  const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte) e.textContent = texte; return e; };
+  const groupes = groupesOrangeMoney();
+  document.getElementById("omBlocs").replaceChildren(...groupes.map(g => {
+    const bloc = el("section", "om-bloc");
+    bloc.append(el("h3", "", g.nom));
+    if (!g.numero && !g.qr) {
+      bloc.append(el("p", "qr-help", "N'accepte pas encore Orange Money : ne la payez pas ici."));
+      return bloc;
+    }
+    const montant = el("p", "qr-amount", "Montant à payer : ");
+    montant.append(el("strong", "", `${g.montant} FCFA`));
+    bloc.append(montant);
+    if (g.numero) {
+      const a = el("a", "om-appel"); a.href = lienUssd(g);
+      const i = el("i", "fa-solid fa-phone"); i.setAttribute("aria-hidden", "true");
+      a.append(i, " Payer depuis ce téléphone");
+      bloc.append(a);
+    }
+    if (g.qr) {
+      const img = el("img", "qr-image"); img.src = g.qr; img.alt = `QR code Orange Money de ${g.nom}`;
+      const lien = el("a", "om-lien", "Ouvrir le QR code pour l'enregistrer"); lien.href = g.qr; lien.target = "_blank"; lien.rel = "noopener";
+      bloc.append(img, el("p", "qr-help", "Scannez ce QR code avec l'application Orange Money, puis saisissez le montant exact."), lien);
+    }
+    return bloc;
+  }));
+  document.getElementById("qrModal").classList.add("active");
+}
+
 function handleOrangeMoneyPayment() {
   if (!boutiqueOuverteOuAlerte()) return;
   if (calculerTotal() <= 0) {
     showToast("Votre panier est vide", "error");
     return;
   }
-  const total = calculerTotal() + deliveryFee;
-  const ussdCode = `*144*2*1*${OM_NUMBER}*${total}#`;
-  showToast(`Orange Money : ${total} FCFA (livraison incluse)`);
-  window.location.href = `tel:${encodeURIComponent(ussdCode)}`;
+  const groupes = groupesOrangeMoney();
+  if (groupes.length !== 1 || !groupes[0].numero) { ouvrirModaleOrangeMoney(); return; }
+  showToast(`Orange Money : ${groupes[0].montant} FCFA à ${groupes[0].nom} (livraison incluse)`);
+  window.location.href = lienUssd(groupes[0]);
 }
 
 // === PAIEMENT WAVE ===

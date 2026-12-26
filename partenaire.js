@@ -377,7 +377,7 @@
     "connexion": "Connexion", "organisation.choisie": "Organisation ouverte", "organisation.cree": "Organisation créée",
     "organisation.configuration": "Module configuré", "organisation.configuration_supprimee": "Configuration de module retirée",
     "boutique.cree": "Boutique créée", "boutique.modifie": "Boutique modifiée", "boutique.rattachee": "Boutique rattachée", "boutique.supprime": "Boutique supprimée",
-    "media.logo": "Logo modifié", "media.banniere": "Bannière modifiée", "stock.modifie": "Disponibilité modifiée",
+    "media.logo": "Logo modifié", "media.om_qr": "QR code Orange Money modifié", "media.banniere": "Bannière modifiée", "stock.modifie": "Disponibilité modifiée",
     "produit.cree": "Produit créé", "produit.modifie": "Produit modifié", "produit.archive": "Produit archivé", "produit.supprime": "Produit supprimé",
     "offre.creee": "Offre créée", "offre.modifiee": "Offre modifiée", "variantes.synchronisees": "Variantes mises à jour", "image.envoyee": "Photo envoyée",
     "commande.creee": "Commande reçue", "commande.statut": "Statut de commande modifié", "sous_commande.statut": "Statut de commande modifié",

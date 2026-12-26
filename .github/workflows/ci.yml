@@ -52,6 +52,7 @@ jobs:
           npx --yes tsx@4.23.15 media.test.mjs
           npx --yes tsx@4.23.15 visuels.test.mjs
           npx --yes tsx@4.23.15 vitrine.test.mjs
+          npx --yes tsx@4.23.15 orange-money.test.mjs ../main.js
           npx --yes tsx@4.23.15 equipe.test.mjs
           npx --yes tsx@4.23.15 partenaire-auth.test.mjs
           npx --yes tsx@4.23.15 partenaire-scope.test.mjs
@@ -161,6 +162,7 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220130000_lot1_organisation_configuration.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_lot1_comptes_securite.sql
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222100000_lot1_transactions_comptes.sql
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_boutiques_om_qr.sql
           done
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_tables where schemaname = 'public'")" = "44"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_views where schemaname = 'public'")" = "6"
@@ -291,6 +293,17 @@ jobs:
           test "$(psql -h localhost -U postgres -tAc "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name in ('pin_a_changer', 'token_version')")" = "2"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")" = "19"
           test "$(psql -h localhost -U postgres -tAc "select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal")" = "11"
+
+      - name: Rollback QR Orange Money
+        env:
+          PGPASSWORD: postgres
+        run: |
+          colonne="select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'boutiques' and column_name = 'om_qr_path'"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261226100000_boutiques_om_qr_down.sql
+          test "$(psql -h localhost -U postgres -tAc "$colonne")" = "0"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_boutiques_om_qr.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_boutiques_om_qr.sql
+          test "$(psql -h localhost -U postgres -tAc "$colonne")" = "1"
 
       - name: Rollback transactions comptes
         env:

@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     return json({ error: "Slug de boutique invalide", code: "slug_invalide" }, 400);
   }
 
-  const [produits, boutiques, offres, ventes, variantesNouvelles] = await Promise.all([
+  const [produits, boutiques, offres, ventes, variantesNouvelles, qrOrange] = await Promise.all([
     db.from("produits").select("*").eq("actif", true).order("sort", { ascending: true }),
     db.from("boutiques")
       .select("id,slug,nom_public,logo_path,banniere_path,categories,quartier,whatsapp,wave_link,om_numero,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
     db.from("product_variants")
       .select("id,produit_id,boutique_id,sku,options,price_fcfa,promo_price_fcfa,stock,image_url,est_disponible")
       .eq("actif", true),
+    db.from("boutiques").select("id,om_qr_path").eq("statut", "active"),
   ]);
 
   const erreur = produits.error ?? boutiques.error ?? offres.error ?? ventes.error ?? variantesNouvelles.error;
@@ -39,6 +40,11 @@ Deno.serve(async (req) => {
     console.error("Catalogue :", erreur.message);
     return json({ error: "Erreur serveur" }, 500);
   }
+
+  // Lu à part : si la colonne manque encore, le QR code est masqué mais le catalogue reste servi.
+  if (qrOrange.error) console.error("QR Orange Money :", qrOrange.error.message);
+  // deno-lint-ignore no-explicit-any
+  const qrParBoutique = new Map(((qrOrange.data ?? []) as any[]).map((b) => [b.id, b.om_qr_path ?? null]));
 
   // deno-lint-ignore no-explicit-any
   const boutiquesActives = (boutiques.data ?? []) as any[];
@@ -155,6 +161,7 @@ Deno.serve(async (req) => {
         whatsapp: b.whatsapp,
         wave_link: b.wave_link,
         om_numero: b.om_numero,
+        om_qr: qrParBoutique.get(b.id) ?? null,
         statut: b.statut,
         est_boutique_proprietaire: b.est_boutique_proprietaire,
         accepte_commandes: b.accepte_commandes,
