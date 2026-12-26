@@ -115,9 +115,13 @@ const pk: Record<string, string> = {
 };
 let seq = 0;
 class Q {
-  op = "select"; payload: any; filters: ((r: any) => boolean)[] = []; opts: any = {}; _order: any; _limit = 1e9; _res: any; _single = false;
+  op = "select"; payload: any; filters: ((r: any) => boolean)[] = []; opts: any = {}; _order: any; _limit = 1e9; _res: any; _single = false; _cols: string[] | null = null;
   constructor(public t: string) {}
-  select(_c?: string, o?: any) { if (this.op === "select") this.opts = o ?? {}; return this; }
+  // Comme la vraie base : une colonne non demandée n'est pas renvoyée (jointures et alias laissés tels quels).
+  select(c?: string, o?: any) {
+    if (this.op === "select") { this.opts = o ?? {}; this._cols = c && /^[\w\s,]+$/.test(c) ? c.split(",").map((x) => x.trim()) : null; }
+    return this;
+  }
   insert(p: any) {
     const r: any = { created_at: new Date().toISOString(), ...(this.t === "commandes" ? { statut: "nouvelle" } : {}), ...p };
     if (this.t === "comptes") r.id = "uuid-" + (++seq);
@@ -182,6 +186,7 @@ class Q {
     let out = [...m];
     if (this._order) { const [k, asc] = this._order; out.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (asc ? 1 : -1)); }
     out = out.slice(0, this._limit);
+    if (this._cols) out = out.map((r) => Object.fromEntries(this._cols!.filter((k) => k in r).map((k) => [k, r[k]])));
     if (this._single) return { data: out[0] ?? null, error: null };
     return { data: out.map((r) => ({ ...r })), error: null };
   }

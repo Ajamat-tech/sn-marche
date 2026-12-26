@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
 
   const db = getDb();
   const { data, error } = await db.from("boutiques")
-    .select("slug,nom_public,description,logo_path,banniere_path,categories,quartier,whatsapp,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
+    .select("id,slug,nom_public,description,logo_path,banniere_path,categories,quartier,whatsapp,statut,est_boutique_proprietaire,accepte_commandes,ouverte,message_fermeture,horaire_debut,horaire_fin,jours_fermes,horaires_semaine,modes_livraison,frais_zone_a,frais_zone_b,ordre")
     .eq("statut", "active").order("ordre", { ascending: true });
 
   if (error) {
