@@ -54,7 +54,16 @@ function appliquerBanniereBoutique(bq) {
     hero.style.backgroundImage = "";
     hero.classList.remove("has-banner");
   }
+  placerBanniere();
 }
+
+// L'en-tête est fixe : sans ce décalage, il cacherait le haut de la bannière.
+function placerBanniere() {
+  const hero = document.querySelector(".hero"), entete = document.querySelector("header");
+  if (!hero || !entete) return;
+  hero.style.marginTop = hero.classList.contains("has-banner") ? `${Math.ceil(entete.getBoundingClientRect().bottom)}px` : "";
+}
+window.addEventListener("resize", placerBanniere);
 
 function memoriserBoutique(bq) {
   if (!bq) return;
@@ -295,6 +304,7 @@ function appliquerBoutique() {
   const bandeau = document.getElementById("shopClosed");
   const ferme = !boutique.ouvert_maintenant;
   document.body.classList.toggle("shop-is-closed", ferme);
+  placerBanniere();
   if (bandeau) {
     bandeau.classList.toggle("hidden", !ferme);
     bandeau.textContent = "";

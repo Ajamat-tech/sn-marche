@@ -98,7 +98,7 @@
   border-radius: 8px;
   background: #FDF2D4;
 }
-.shop-info img { object-fit: contain; }
+.shop-info img { object-fit: contain; padding: 3px; }
 .shop-info .si-nom { display: inline; font-size: 0.95em; }
 .shop-info .si-badge { display: none; }
 .shop-info .si-texte { flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4em; }
@@ -106,10 +106,14 @@
 .shop-info .si-note { margin-top: 0; font-size: 1em; }
 
 /* Bannière de la boutique : elle remplace l'image d'accueil quand elle existe. */
+/* La bannière est enregistrée en 3:1 : elle garde ce format sur tous les écrans, sans rognage. */
 .hero.has-banner {
   aspect-ratio: 3 / 1;
-  min-height: 220px;
-  max-height: 440px;
+  width: 100%;
+  max-width: 1320px;
+  min-height: 0;
+  max-height: none;
+  margin-inline: auto;
   padding: 0;
   background-color: #0b1b36;
   background-position: center;
@@ -117,9 +121,7 @@
   background-repeat: no-repeat;
   color: #fff;
 }
-.hero.has-banner::before {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.62));
-}
+.hero.has-banner::before { content: none; }
 .hero.has-banner #welcome,
 .hero.has-banner .hero-signature { display: none; }
 .hero.has-banner .hero-shop-name { display: none; }
@@ -143,14 +145,6 @@ body.boutique-non-alimentation .hero:not(.has-banner) .hero-shop-name {
 @media (max-width: 480px) {
   body.boutique-non-alimentation .hero:not(.has-banner) .hero-shop-name { font-size: 1.35em; }
 }
-@media (max-width: 640px) {
-  .hero.has-banner {
-    aspect-ratio: 16 / 9;
-    min-height: 0;
-    max-height: none;
-  }
-}
-
 /* Vignettes sans photo : fond crème et icône panier orange pâle. */
 .item.carte-sans-photo { position: relative; }
 .item.carte-sans-photo::before {

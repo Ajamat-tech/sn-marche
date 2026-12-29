@@ -277,7 +277,7 @@ header {
   width: 26px;
   height: 26px;
   flex: 0 0 auto;
-  border-radius: 50%;
+  border-radius: 6px;
   object-fit: contain;
   background: #FFF7E8;
   padding: 2px;

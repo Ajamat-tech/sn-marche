@@ -192,6 +192,7 @@
     .as-etapes span.ok { background: #1f7a3d; color: #fff; }
     .vignette { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .vignette img { border-radius: 10px; background: #FFF7E8; border: 1px solid var(--line); object-fit: contain; }
+    #asLogoApercu, #bLogoImg { padding: 4px; }
     .vignette img.ban { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; object-fit: cover; }
     .vignette img.logo-visuel { width: 100%; max-width: 200px; height: auto; min-height: 55px; object-fit: contain; }
     .vignette img.cat-visuel { width: 160px; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -1310,7 +1311,7 @@ function renderBoutiques() {
     return `<div class="card" style="margin-bottom:10px">
       <div class="row between" style="align-items:flex-start;gap:10px">
         <div style="min-width:0">
-          ${logo ? `<img src="${esc(logo)}" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:contain;background:#FFF7E8;vertical-align:middle;margin-right:8px">` : ""}
+          ${logo ? `<img src="${esc(logo)}" alt="" style="width:34px;height:34px;border-radius:8px;padding:3px;object-fit:contain;background:#FFF7E8;vertical-align:middle;margin-right:8px">` : ""}
           <b>${esc(b.nom_public)}</b>
           ${b.est_boutique_proprietaire ? '<span class="tag blue">Principale</span>' : ""}
           <span class="tag ${active ? "" : "red"}">${esc(STATUTS_BOUTIQUE[b.statut] || b.statut)}</span>${etat}<br>
