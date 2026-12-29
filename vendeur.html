@@ -166,6 +166,7 @@
   h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 </style>
   <link rel="stylesheet" href="seller-dashboard.css" />
+  <link rel="stylesheet" href="ajout-rapide.css" />
   <link rel="stylesheet" href="paiement-wave.css" />
 </head>
 <body>
@@ -369,6 +370,7 @@
 <script src="paiement-wave.js"></script>
 <script src="catalogue-store.js"></script>
 <script src="seller-dashboard.js"></script>
+<script src="ajout-rapide.js"></script>
 <script>
 /* =====================================================================
    CONFIGURATION
@@ -394,7 +396,7 @@ const REFRESH_MS = 15000;         // actualisation des commandes
 const RAPPEL_MS = 60000;          // rappel sonore tant qu'une commande attend
 
 let produitsStock = [], filtreStock = "all";
-let produitsCatalogue = [], filtreCatalogue = "all", offreActive = null;
+let produitsCatalogue = [], filtreCatalogue = "all", offreActive = null, categoriesBoutique = [];
 const STATUTS = [
   { key: "nouvelle",    label: "Nouvelles" },
   { key: "preparation", label: "En préparation" },
@@ -733,6 +735,7 @@ async function chargerCatalogue() {
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
     const parId = new Map(((publics && publics.produits) || []).map(p => [p.id, p]));
+    categoriesBoutique = (((publics && publics.boutiques) || []).find(b => b.id === data.boutique_id) || {}).categories || [];
     produitsCatalogue = (data.produits || []).map(p => ({ ...p, nouvelles: variantesEditeur(parId.get(p.id), data.boutique_id) }));
     renderCatalogue();
   } catch { toast("Impossible de charger le catalogue"); }
@@ -1159,6 +1162,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderVariantes();
   });
   $("newProductBtn").addEventListener("click", () => ouvrirProduit(null));
+  window.SNMAjoutRapide?.brancher({ api: API_URL, jeton: () => token, boutique: () => store.get("boutiqueId"), produits: () => produitsCatalogue, categoriesBoutique: () => categoriesBoutique, rafraichir: chargerCatalogue, fiche: ouvrirProduit, session: logout });
   $("catalogueList").addEventListener("click", e => { const b = e.target.closest("button[data-prod]"); if (b) ouvrirProduit(b.dataset.prod); });
   $("prodForm").addEventListener("submit", enregistrerProduit);
   $("prodCancel").addEventListener("click", fermerProduit);
