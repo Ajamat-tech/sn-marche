@@ -29,6 +29,7 @@ jobs:
             node --check "$fichier"
           done
           python3 tests/check-inline-js.py
+          python3 tests/check-pages.py
 
       - name: Edge Functions
         run: |
